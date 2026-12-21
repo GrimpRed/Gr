@@ -219,8 +219,65 @@ export function carnetAthlete(obj) {
 
 /**
  * @typedef {{seances: number, passages: number, salles: number, blocs: number, douleurs: number, mesures: number, prevues: number, cycles: number,
- *   objectifs: number, sansDate: number, autres: number, exercices: number, prenom: string, premiere: number, derniere: number}} ResumeGrimpe
+ *   objectifs: number, sansDate: number, autres: number, exercices: number, prenom: string, premiere: number, derniere: number, sautees: number, formes: number}} ResumeGrimpe
  */
+
+/** Raisons d'une séance sautée dans Grimpe → puces de Gᴿ (Q297). @type {Record<string, string>} */
+export const RAISONS = { '': '', Fatigue: 'Fatigue', Douleur: 'Douleur', 'Pas le temps': 'Temps', Temps: 'Temps', 'Pas de partenaire': 'Pas de partenaire', Partenaire: 'Pas de partenaire', Autre: 'Autre' };
+
+/** Heure locale → AAAA-MM-JJ (clé de Mon jour). @param {number} t */
+function isoLocal(t) { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+
+/** Titre d'un grand objectif sans texte (1.0.1, F4) : « Bloc 6B », « Voie 6a ». @param {any} g */
+export function titreObjectif(g) {
+  const cb = g?.bloc?.cot || (typeof g?.bloc === 'string' ? g.bloc : '');
+  const cv = g?.voie?.cot || (typeof g?.voie === 'string' ? g.voie : '');
+  return [cb ? `Bloc ${coteCommune('bloc', cb) || cb}` : '', cv ? `Voie ${coteCommune('voie', cv) || cv}` : ''].filter(Boolean).join(' et ');
+}
+
+/** L'objectif écrit d'un bloc construit (1.0.1, F2). @param {any} b */
+export function objectifBloc(b) {
+  const o = b?.plan?.objectif;
+  const d = o && DISC[o.disc];
+  const obj = d && o.cot ? `${d === 'voie' ? 'Voie' : 'Bloc'} ${coteCommune(d, o.cot) || o.cot}` : '';
+  const sec = (b?.plan?.secondaires || []).filter((/** @type {any} */ x) => x && x.niveau).map((/** @type {any} */ x) => `${x.type === 'devers' ? 'dévers' : String(x.type || '')} en ${x.niveau}`);
+  return [obj, ...sec].filter(Boolean).join(' · ');
+}
+
+/** Le fil rouge d'un bloc construit : le titre de son feu « fil », sinon son nom (1.0.1, F2). @param {any} b */
+export function filRougeBloc(b) {
+  const f = (b?.feux || []).find((/** @type {any} */ x) => x && x.role === 'fil');
+  return String(f?.titre || b?.plan?.fil || '');
+}
+
+/**
+ * Les feux verts d'un bloc construit (1.0.1, F3) : « n différents à une cote » sans inclinaison → feu de cote ;
+ * avec une inclinaison (Gᴿ ne la calcule pas dans un feu) ou un critère à cocher → feu écrit, coché comme dans
+ * Grimpe ; essais, taux et garde-fou douleur ne sont pas repris (règle des blocs différents de Gᴿ).
+ * @param {any} b
+ * @returns {Array<{type: 'cote', discipline: Discipline, cote: string, blocs: number}|{type: 'texte', texte: string, fait: boolean}>}
+ */
+export function feuxDe(b) {
+  /** @type {Array<any>} */
+  const out = [];
+  for (const f of b?.feux || []) {
+    if (!f) continue;
+    (f.criteres || []).forEach((/** @type {any} */ x, /** @type {number} */ i) => {
+      if (!x) return;
+      if (x.type === 'differents' && DISC[x.disc]) {
+        const d = DISC[x.disc];
+        const cote = coteCommune(d, x.cot);
+        if (!cote) return;
+        const n = Number(x.min) || 1;
+        if (x.profil) out.push({ type: 'texte', texte: `${f.titre || ''} : ${n} ${d === 'voie' ? 'voies' : 'blocs'} ${cote} différents en ${String(x.profil).toLowerCase() === 'devers' ? 'dévers' : x.profil}`.replace(/^ : /, ''), fait: Boolean(b.coches?.[`${f.id}-${i}`]) });
+        else out.push({ type: 'cote', discipline: d, cote, blocs: n });
+      } else if (x.type === 'coche' && (x.label || f.titre)) {
+        out.push({ type: 'texte', texte: String(x.label || f.titre), fait: Boolean(b.coches?.[`${f.id}-${i}`]) });
+      }
+    });
+  }
+  return out;
+}
 
 /**
  * Traduit un fichier de Grimpe.
@@ -230,12 +287,11 @@ export function carnetAthlete(obj) {
  */
 export function convertirGrimpe(obj, o) {
   const t = Date.parse(String(obj.exporteLe || '')) || o.maintenant || Date.now();
-  const auj = minuit(o.maintenant ?? Date.now());
   /** @type {Map<string, Element>} */
   const els = new Map();
   const { carnet: c, autres } = carnetAthlete(obj);
   /** @type {ResumeGrimpe} */
-  const resume = { seances: 0, passages: 0, salles: 0, blocs: 0, douleurs: 0, mesures: 0, prevues: 0, cycles: 0, objectifs: 0, sansDate: 0, autres, exercices: 0, prenom: c.prenom, premiere: 0, derniere: 0 };
+  const resume = { seances: 0, passages: 0, salles: 0, blocs: 0, douleurs: 0, mesures: 0, prevues: 0, cycles: 0, objectifs: 0, sansDate: 0, autres, exercices: 0, prenom: c.prenom, premiere: 0, derniere: 0, sautees: 0, formes: 0 };
   const carnet = o.carnet;
   /** @param {TypeElement} type @param {string} id @param {Record<string, unknown>} v */
   const mettre = (type, id, v) => { if (!els.has(id)) els.set(id, creer(type, v, { carnet, auteur: o.auteur, maintenant: t, id })); return id; };
@@ -303,6 +359,8 @@ export function convertirGrimpe(obj, o) {
   };
   const dater = (/** @type {number} */ x) => { if (!x) return; resume.premiere = resume.premiere ? Math.min(resume.premiere, x) : x; resume.derniere = Math.max(resume.derniere, x); };
 
+  /** @type {Map<string, number>} jour (AAAA-MM-JJ) → forme */
+  const formes = new Map();
   // --- Séances faites et leurs passages ---
   for (const [sid, sa] of Object.entries(doc.seances || {})) {
     if (!sa || typeof sa !== 'object' || sa.statut === 'sautee') continue;
@@ -318,13 +376,24 @@ export function convertirGrimpe(obj, o) {
     if (!act && ts.length) act = DISC[ts[0].disc] || 'bloc';
     if (!act) act = 'maison';
     const salle = String(sa.salle || ts.find((/** @type {any} */ x) => x.salle)?.salle || '');
+    // 1.0.1 (Q322) : une séance faite du programme reste reliée à sa séance prévue, reprise dans son cycle
+    const pp = prog.get(sid);
+    const relie = Boolean(pp && activiteDe(String(pp.activite || '')) && deIso(String(pp.date || '')) && !pp.bonus) ? `G-prevue-${sid}` : '';
     /** @type {Record<string, unknown>} */
     const v = { activite: act, salle: act === 'bloc' || act === 'voie' ? idSalle(salle) : '', debut, fin: finS, pauses: Number(sa.pauseTotale) > 0 ? [{ debut: finS - Number(sa.pauseTotale), fin: finS }] : [],
-      bilanFait: true, prevue: '', etapesFaites: [], importe: 'grimpe' };
+      bilanFait: true, prevue: relie, etapesFaites: [], importe: 'grimpe' };
     if (Number(sa.effort) > 0) v.effort = Math.min(10, Number(sa.effort));
     if (sa.notes) v.appris = String(sa.notes);
     const idS = mettre('seance', `G-seance-${sid}`, v);
     resume.seances++; dater(debut);
+    // 1.0.1 (Q323) : l'énergie notée dans la récupération (1 à 5) devient la forme de Mon jour, une par jour
+    // (la plus basse si plusieurs séances) ; doigts, coudes, épaules et motivation restent dans Grimpe.
+    const energie = Math.round(Number(sa.recup?.energie));
+    if (energie >= 1 && energie <= 5) {
+      const cle = isoLocal(debut);
+      const deja = formes.get(cle);
+      if (!deja || energie < deja) formes.set(cle, energie);
+    }
     ts.forEach((/** @type {any} */ tt, /** @type {number} */ i) => {
       const d = DISC[tt.disc] || (act === 'voie' ? 'voie' : 'bloc');
       mettre('passage', `G-passage-${sid}-${i}`, { seance: idS, heure: Number(tt.t) || debut + i * 60_000, ...passage(tt, d, salle) });
@@ -337,6 +406,8 @@ export function convertirGrimpe(obj, o) {
     (Array.isArray(dl.pendant) ? dl.pendant : []).forEach((/** @type {any} */ x, /** @type {number} */ i) => douleur(`pendant-${i}`, String(x.zone || ''), Number(x.niveau), Math.round((debut + finS) / 2)));
     douleur('apres', String(dl.zone || ''), Number(dl.apres), finS);
   }
+
+  for (const [cle, forme] of formes) { mettre('jour', `G-jour-${cle}`, { date: cle, forme }); resume.formes++; }
 
   // --- Passages anciens (sans séance dans Grimpe) : une séance passée par jour et par discipline ;
   //     sans date (Q168 = C) : rattachés à leur bloc, sans séance, heure 0 (ignorés des calculs) ---
@@ -383,7 +454,8 @@ export function convertirGrimpe(obj, o) {
   resume.exercices = new Set([...Object.keys(doc.exosSuivi || {}), ...(Array.isArray(doc.favoris) ? doc.favoris : [])]).size + (doc.exos || []).filter((/** @type {any} */ x) => x && x.nom).length;
 
   // --- Grand objectif → objectif de résultat ; jalons → objectifs qui le servent ---
-  const dateDebut = deIso(doc.reglages?.dateDebut || doc.programmeBase?.dateDebut || doc.profil?.debut || '') || 0;
+  // 1.0.1 (F1) : sans date de début réglée, la semaine 1 est celle du début du journal (ou du programme)
+  const dateDebut = deIso(doc.reglages?.dateDebut || doc.programmeBase?.dateDebut || doc.profil?.debut || doc.debutJournal || (/^\d{4}-\d{2}-\d{2}$/.test(String(doc.programmeId || '')) ? doc.programmeId : '') || '') || 0;
   const lundi0 = dateDebut ? lundiDe(dateDebut) : 0;
   const g = doc.grandObjectif;
   let idO = '';
@@ -402,7 +474,7 @@ export function convertirGrimpe(obj, o) {
       return l.filter(x => x.cote);
     };
     const base = { sorte: 'resultat', horizon: '', atteintLe: 0, abandonne: false, auto: 0, acquis: false, note: '' };
-    idO = mettre('objectif', 'G-objectif', { ...base, titre: String(g.texte || 'Grand objectif'), echeance: deIso(g.date) || plusJours(t, 365), criteres: criteres(g.bloc, g.voie), debut: dateDebut || t, sert: [] });
+    idO = mettre('objectif', 'G-objectif', { ...base, titre: String(g.texte || titreObjectif(g) || 'Grand objectif'), echeance: deIso(g.date) || plusJours(t, 365), criteres: criteres(g.bloc, g.voie), debut: dateDebut || t, sert: [] });
     resume.objectifs++;
     Object.entries(g.jalons || {}).sort((a, b) => Number(a[0]) - Number(b[0])).forEach(([n, j]) => {
       const cr = criteres(j?.bloc, j?.voie);
@@ -418,9 +490,11 @@ export function convertirGrimpe(obj, o) {
   const dateDe = (/** @type {any} */ s) => deIso(s.date) || (lundi0 && s.semaine ? plusJours(lundi0, (Number(s.semaine) - 1) * 7 + Math.max(0, JOURS.indexOf(s.jour))) : 0);
   const blocs = (doc.blocs || []).filter((/** @type {any} */ b) => b && Number(b.debut) > 0 && Number(b.nb) > 0);
   /** @type {any[]} */
-  let aVenir = c.programme ? c.programme.filter(s => !doc.seances?.[s.id]?.fin && !doc.seances?.[s.id]?.statut) :
+  // 1.0.1 (Q322) : les séances prévues passées sont reprises aussi (faites reliées, sautées avec leur raison,
+  // les autres « pas faites ») ; le cycle garde ainsi son prévu contre fait.
+  let aVenir = c.programme ? [...c.programme] :
     [...(doc.programmeBase?.seances || []), ...blocs.flatMap((/** @type {any} */ b) => b.seances || [])];
-  aVenir = aVenir.map(s => ({ ...s, quand: dateDe(s) })).filter(s => s.quand >= auj && activiteDe(String(s.activite || '')) && !s.bonus);
+  aVenir = aVenir.map(s => ({ ...s, quand: dateDe(s) })).filter(s => s.quand > 0 && activiteDe(String(s.activite || '')) && !s.bonus);
   /** @type {Array<{id: string, debut: number, fin: number, phases: string[], jours: Record<string, string[]>, exceptions: Record<string, unknown>, valeurs: Record<string, unknown>}>} */
   const cycles = [];
   for (const b of blocs) {
@@ -431,20 +505,14 @@ export function convertirGrimpe(obj, o) {
     /** @type {Record<string, string[]>} */
     const jours = {};
     JOURS.forEach((j, i) => { const a = ROLES[String(b.plan?.jours?.[j] || '')]; jours[String(i)] = a ? [a] : []; });
-    const feux = [];
-    for (const f of b.feux || []) {
-      for (const x of f.criteres || []) {
-        if (x.type !== 'differents' || !DISC[x.disc]) continue;
-        const cote = coteCommune(DISC[x.disc], x.cot);
-        if (cote) feux.push({ type: 'cote', discipline: DISC[x.disc], cote, blocs: Number(x.min) || 1 });
-      }
-    }
+    const feux = feuxDe(b);
     // le jalon du même numéro que le bloc (Grimpe : un jalon par bloc de 8 semaines), sinon le grand objectif
     const k = Math.floor((Number(b.debut) - 1) / 8) + 1;
     const objectifs = jalons.has(k) ? [/** @type {string} */ (jalons.get(k))] : idO ? [idO] : [];
     const id = `G-cycle-${b.id}`;
     cycles.push({ id, debut, fin: plusJours(debut, Number(b.nb) * 7), phases, jours, exceptions: {},
-      valeurs: { nom: String(b.titre || b.nom || 'Bloc'), source: 'moi', coach: '', texteCoach: '', depart: 'zero', debut, semaines: Number(b.nb), phases, jours, objectif: '', objectifs, filRouge: '', seances: {}, feux, termine: 0, aConstruire: false, bilan: '', importe: 'grimpe' } });
+      valeurs: { nom: String(b.titre || b.plan?.titre || b.nom || 'Bloc'), source: 'moi', coach: '', texteCoach: '', depart: 'zero', debut, semaines: Number(b.nb), phases, jours,
+        objectif: objectifBloc(b), objectifs, filRouge: filRougeBloc(b), seances: {}, feux, termine: 0, aConstruire: false, bilan: '', importe: 'grimpe' } });
     resume.cycles++;
   }
   for (const s of aVenir) {
@@ -454,6 +522,8 @@ export function convertirGrimpe(obj, o) {
     const gab = { titre: lu.titre, consigne: lu.consigne, etapes: lu.etapes, planB: lu.planB, duree: 0 };
     /** @type {Record<string, unknown>} */
     const v = { cycle: cy?.id ?? '', source: 'moi', coach: '', jour: s.quand, activite: act, salle: '', ...gab };
+    const sg = doc.seances?.[s.id];
+    if (sg && sg.statut === 'sautee' && !(Number(sg.fin) > 0)) { v.sautee = true; v.raisonSaut = RAISONS[String(sg.raison || '')] ?? ''; resume.sautees++; }
     if (cy) {
       // la séance garde son contenu dans le cycle (une séance de sa semaine) : modifier le cycle ne l'efface pas
       const w = Math.floor((s.quand - cy.debut) / (7 * JOUR));
