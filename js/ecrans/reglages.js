@@ -1,0 +1,105 @@
+// Réglages de Gᴿ 0.1 (Outils, dans le ⋯ de Moi) : mon profil, sauvegarde, mes données
+// (export en clair, tout effacer) et réglages (apparence, séance, code et verrou).
+
+import { h, afficher, panneau, message } from './dom.js';
+import { T } from '../textes.js';
+import * as theme from '../adaptateurs/theme.js';
+import * as coffre from '../stockage/coffre.js';
+import { lire } from '../noyau/modele.js';
+import { VERSION } from '../version.js';
+import { changer, ajouter, proprietaire } from '../session.js';
+import { etat as etatSauv, sauvegarder, fixerRappel, panneauCsv, chargerEtat } from './sauvegarde.js';
+import { revoirCle, creerCle } from './secours.js';
+import { changerCode, activerFaceId } from './code.js';
+import { ecranAllumeVoulu, fixerEcranAllume } from '../adaptateurs/eveil.js';
+import { sonVoulu, fixerSon } from '../adaptateurs/son.js';
+import { reposParDefaut, fixerRepos, reposAuto, fixerReposAuto } from './seance.js';
+import { derniereErreur, panneauErreur } from './aide.js';
+import { roue } from './roue.js';
+
+/** @typedef {'profil'|'sauvegarde'|'donnees'|'reglages'} Partie */
+
+/**
+ * @param {HTMLElement} racine
+ * @param {{retour: () => void, effacer: () => Promise<void>}} o
+ * @param {Partie} [partie]
+ */
+export async function afficherReglages(racine, o, partie = 'reglages') {
+  const t = await theme.lire();
+  const m = await coffre.meta();
+  const profil = coffre.liste('profil').find(p => p.carnet === proprietaire());
+  const disc = profil ? String(lire(profil, 'discipline', 'bloc')) : 'bloc';
+  const ici = () => afficherReglages(racine, o, partie);
+  await chargerEtat();
+  const secours = await coffre.metaSecours();
+  const R = T.reglages;
+  const jourCourt = (/** @type {number} */ t) => new Date(t).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'short' });
+  /** @param {Record<string, unknown>} v */
+  const sauver = async (v) => { if (profil) await changer(profil, v); else await ajouter('profil', v); ici(); };
+  /** @param {string} lib @param {string} val @param {() => void} f @param {string} [aide] */
+  const ligne = (lib, val, f, aide) => h('button.ligne', { on: { click: f } }, h('span.lib', lib, aide && h('span.petit', aide)), h('span.val', (val ? val + ' ' : '') + '›'));
+  /** Interrupteur sur une ligne. @param {string} lib @param {boolean} on @param {(v: boolean) => void} fixer @param {string} [aide] */
+  const interr = (lib, on, fixer, aide) => h('button.ligne', { role: 'switch', 'aria-checked': String(on), on: { click: () => { fixer(!on); ici(); } } },
+    h('span.lib', lib, aide ? h('span.petit', aide) : null), h('span.interrupteur', { 'aria-hidden': 'true', 'aria-checked': String(on) }));
+  /** @param {import('../adaptateurs/theme.js').Theme} v @param {string} lib */
+  const seg = (v, lib) => h('button', { 'aria-pressed': String(t === v), on: { click: async () => { await theme.choisir(v); ici(); } } }, lib);
+  const dureeRepos = (/** @type {string} */ act) => roue(R.reposDe(T.seance.activites[/** @type {'bloc'} */ (act)]), [{ valeurs: [1, 2, 3, 4, 5, 6, 8, 10].map(n => ({ v: n, t: R.minutes(n) })), choix: reposParDefaut(act) }],
+    ([n]) => { fixerRepos(act, Number(n)); ici(); });
+
+  const confirmer = () => {
+    const voile = h('div.voile', { role: 'dialog', 'aria-modal': 'true', 'aria-label': R.effacer },
+      h('div.bas',
+        h('p', { style: 'margin:0;font-weight:600' }, R.effacerConfirmer),
+        h('button.btn.danger', { on: { click: async () => { voile.remove(); await o.effacer(); } } }, R.effacerOui),
+        h('button.btn.moyen', { on: { click: () => voile.remove() } }, R.annuler)));
+    document.body.appendChild(voile);
+    /** @type {HTMLElement|null} */ (voile.querySelector('button.moyen'))?.focus();
+  };
+
+  const prenom = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 40, autocomplete: 'given-name', value: profil ? String(lire(profil, 'prenom', '')) : '', 'aria-label': R.prenom }));
+  const disciplines = /** @type {Array<[string, string]>} */ ([['bloc', 'Bloc'], ['voie', 'Voie'], ['deux', R.lesDeux]]);
+  const titres = { profil: R.monProfil, sauvegarde: R.sauvegarde, donnees: R.enClair, reglages: R.titre };
+  const groupes = {
+    profil: () => [
+      h('label.champ', R.prenom, prenom),
+      h('button.btn.moyen', { on: { click: async () => { await sauver({ prenom: prenom.value.trim() }); message(R.enregistre); } } }, T.enregistrer),
+      h('div.groupe', h('span.titre', R.discipline),
+        h('div.segments', { role: 'group', 'aria-label': R.discipline }, ...disciplines.map(([v, lib]) =>
+          h('button', { 'aria-pressed': String(disc === v), on: { click: () => sauver({ discipline: v }) } }, lib)))),
+      h('p.petit', R.profilPlusTard)],
+    reglages: () => [
+      h('div.groupe', h('span.titre', `${R.apparence} · ${R.autoAide}`),
+        h('div.segments', { role: 'group', 'aria-label': R.apparence }, seg('auto', R.auto), seg('clair', R.clair), seg('sombre', R.sombre))),
+      h('div.groupe', h('span.titre', R.seance),
+        h('div.lignes',
+          interr(R.reposAuto, reposAuto(), v => fixerReposAuto(v), R.reposAutoAide),
+          ligne(R.reposDe(T.seance.activites.bloc), R.minutes(reposParDefaut('bloc')), () => dureeRepos('bloc')),
+          ligne(R.reposDe(T.seance.activites.voie), R.minutes(reposParDefaut('voie')), () => dureeRepos('voie')),
+          interr(R.sonRepos, sonVoulu(), v => fixerSon(v)),
+          interr(R.ecranAllume, ecranAllumeVoulu(), v => fixerEcranAllume(v), R.ecranAllumeAide))),
+      h('div.groupe', h('span.titre', R.securite),
+        h('div.lignes',
+          h('div.ligne', h('span.lib', R.ouvrirAvec), h('span.val', m ? R.modes[m.mode] : '—')),
+          m?.mode !== 'sans' && ligne(R.changerCode, '', () => changerCode(racine, ici)),
+          m?.mode === 'code' && ligne(R.activerFaceId, '', () => activerFaceId(racine, ici), R.activerFaceIdAide),
+          m?.mode === 'faceid' && ligne(R.retirerFaceId, '', async () => { await coffre.retirerFaceId(); message(T.code.faceIdRetire); ici(); }),
+          m?.mode !== 'sans' && ligne(R.reverrouiller, R.minutes(Number(localStorage.getItem('gr-reverrouillage')) || 5), () => roue(R.reverrouiller, [{ valeurs: [1, 5, 15, 30].map(n => ({ v: n, t: R.minutes(n) })), choix: Number(localStorage.getItem('gr-reverrouillage')) || 5 }], ([n]) => { localStorage.setItem('gr-reverrouillage', String(n)); ici(); }), R.reverrouillerAide))),
+      h('div.lignes', ligne(T.aide.derniereErreur, derniereErreur() ? new Date(/** @type {any} */ (derniereErreur()).t).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' }) : '—', () => panneauErreur(ici), T.aide.derniereErreurAide)),
+      h('p.petit', { style: 'text-align:center' }, R.version(VERSION))],
+    sauvegarde: () => [
+      h('section.carte.etat-sauvegarde', h('b', etatSauv.derniere ? R.derniere(jourCourt(etatSauv.derniere)) : R.jamais)),
+      h('button.btn.principal', { on: { click: () => sauvegarder(racine, ici) } }, R.sauverMaintenant),
+      h('div.lignes',
+        ligne(R.rappel, R.frequences[String(etatSauv.rappel)] ?? R.frequences['7'], () => panneau(R.rappel, fermer => Object.entries(R.frequences).sort((a, b) => (Number(a[0]) || 999) - (Number(b[0]) || 999)).map(([v, lib]) =>
+          h('button.boite', { 'aria-pressed': String(Number(v) === etatSauv.rappel), style: 'min-height:48px;font-size:15px', on: { click: async () => { fermer(); await fixerRappel(Number(v)); ici(); } } }, lib))), R.rappelAide),
+        ligne(R.cle, secours ? R.revoir : R.creer, () => secours ? revoirCle(racine, ici) : creerCle(racine, { retour: ici, fini: ici }),
+          secours ? (secours.verifiee ? R.cleVerifiee(new Date(secours.verifiee).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' })) : '') : R.cleACreer))],
+    donnees: () => [
+      h('div.lignes', ligne(R.exporter, '', () => { panneauCsv(); }, R.exporterAide)),
+      h('div.carte', h('p.aide', R.donneesAide), h('button.btn.danger', { on: { click: confirmer } }, R.effacer))]
+  };
+
+  afficher(racine, h('section.ecran',
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: o.retour } }, '‹'), h('h1', titres[partie])),
+    h('div.contenu', ...groupes[partie]())));
+}
