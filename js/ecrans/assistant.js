@@ -81,8 +81,12 @@ function valeursModele(id) {
  */
 export function assistant(racine, retour, o = {}) {
   const existant = o.cycle;
+  // 1.0 (Q311) : un cycle « à construire » (posé par « Construire la saison ») se remplit avec les 4 départs
+  const remplir = Boolean(existant && lire(existant, 'aConstruire', false));
   const seances = mesSeances();
-  const precedent = mesCycles().filter(c => c.id !== existant?.id).at(-1);
+  // le cycle précédent : le dernier qui commence avant celui-ci (ou avant tout, pour un nouveau), déjà rempli
+  const avant = remplir && existant ? Number(lire(existant, 'debut', 0)) : Infinity;
+  const precedent = mesCycles().filter(c => c.id !== existant?.id && !lire(c, 'aConstruire', false) && Number(lire(c, 'debut', 0)) < avant).at(-1);
   /** @type {Brouillon} */
   let b = existant ? PL.brouillonDe(existant) : PL.brouillonDe({}, { depart: o.depart ?? 'zero', source: o.depart === 'coach' ? 'coach' : 'moi', jours: PL.joursHabituels(seances) });
   if (existant) b.feux = /** @type {Feu[]} */ (structuredClone(lire(existant, 'feux', [])));
@@ -90,17 +94,21 @@ export function assistant(racine, retour, o = {}) {
   if (!existant && o.depart === 'coach' && !b.coach) b.coach = mesCoachs().at(-1)?.id ?? '';
   const etat = { etape: o.etape ?? 0, vues: new Set(existant ? [0, 1, 2, 3, 4, 5] : []), pinceau: /** @type {string} */ ('construction'), semaine: 0, aussiModele: false, change: false };
 
+  /** Ce que garde un cycle à construire, quel que soit le départ (Q311) : dates, phases, objectifs, nom, feux. */
+  const gardeRemplir = () => remplir && existant ? { debut: b.debut, semaines: b.semaines, phases: [...b.phases], objectifs: [...b.objectifs], nom: b.nom,
+    exceptions: {}, ...(b.feux.length ? { feux: b.feux } : {}) } : {};
   /** @param {string} id */
   function appliquerModele(id) {
     const v = valeursModele(id);
     if (!v) return;
     const garde = { debut: b.debut, source: b.source, coach: b.coach, texteCoach: b.texteCoach || String(v.texteCoach ?? '') };
-    b = PL.brouillonDe(v, { ...garde, depart: 'modele', modele: id, nom: String(v.nom ?? '') });
+    b = PL.brouillonDe(v, { ...garde, depart: 'modele', modele: id, nom: String(v.nom ?? ''), ...gardeRemplir() });
   }
   const dePrecedent = () => {
     if (!precedent) return;
     const debut = Math.max(PL.prochainLundi(), PL.finCycle(precedent));
-    b = PL.brouillonDe(precedent, { depart: 'precedent', debut, nom: '' });
+    // ses jours et ses séances viennent avec sa source (un programme de coach reste le sien)
+    b = PL.brouillonDe(precedent, { depart: 'precedent', debut, nom: '', ...gardeRemplir() });
   };
 
   const ici = () => dessiner();
@@ -132,10 +140,11 @@ export function assistant(racine, retour, o = {}) {
       ici();
     };
     return [
-      !existant && h('div.boites.departs', { role: 'group', 'aria-label': C.etapes[0] },
+      remplir && existant && h('p.petit', { style: 'margin:0', 'data-nom': 'remplir-garde' }, C.remplirGarde(P.du(jourMois(b.debut), jourMois(PL.plusJours(b.debut, 7 * b.semaines - 1))), b.semaines, [...new Set(b.phases)].map(nomPhase).join(', '))),
+      (!existant || remplir) && h('div.boites.departs', { role: 'group', 'aria-label': C.etapes[0] },
         ...(/** @type {const} */ (['zero', 'modele', 'precedent', 'coach'])).map(d => h('button.boite.depart', { 'aria-pressed': String(b.depart === d), disabled: d === 'precedent' && !precedent, on: { click: () => choisirDepart(d) } },
           h('b', C.departs[d][0]), h('span.petit', d === 'precedent' && !precedent ? C.pasDePrecedent : C.departs[d][1])))),
-      b.depart === 'modele' && !existant && h('section.carte', { style: 'gap:6px' }, h('h2', C.lesModeles),
+      b.depart === 'modele' && (!existant || remplir) && h('section.carte', { style: 'gap:6px' }, h('h2', C.lesModeles),
         h('div.lignes.lignes-plates', ...tousModeles().map(m => h('button.ligne', { 'aria-pressed': String(b.modele === m.id), on: { click: () => { marquer(); appliquerModele(m.id); ici(); } } },
           h('span.lib', m.nom, h('span.petit', m.sous)), h('span.val', b.modele === m.id ? '✓' : '›'))))),
       (b.depart === 'coach' || b.source === 'coach') && h('section.carte', { style: 'gap:10px' }, h('h2', C.departs.coach[0]),
@@ -326,7 +335,7 @@ export function assistant(racine, retour, o = {}) {
     const derniere = etat.etape === 6;
     afficher(racine, h('section.ecran.assistant',
       h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: quitter } }, '‹'),
-        h('div.titres', h('h1', existant ? C.titreModifier : C.titre), h('span.sous-titre', sous))),
+        h('div.titres', h('h1', remplir ? C.titreRemplir : existant ? C.titreModifier : C.titre), h('span.sous-titre', sous))),
       h('nav.points-etapes', { 'aria-label': C.titre },
         ...C.etapes.map((nom, i) => h('button.point-etape', { class: [i === etat.etape ? 'actif' : '', etat.vues.has(i) && i !== etat.etape ? 'fait' : ''].filter(Boolean).join(' '), 'aria-current': i === etat.etape ? 'step' : undefined, 'aria-label': C.etapeN(i + 1, nom),
           on: { click: () => { etat.vues.add(etat.etape); aller(i); } } }, h('b', etat.vues.has(i) && i !== etat.etape ? '✓' : String(i + 1)), h('span', nom)))),

@@ -125,8 +125,10 @@ export function tableaux(tous, carnet) {
 
   // 0.3 · le cap : objectifs, mesures, bilans
   const titreObj = (/** @type {unknown} */ id) => { const o = par.get(String(id ?? '')); return o ? String(lire(o, 'titre', '')) : ''; };
+  // 1.0 (Q306) : la fenêtre d'un critère de résultat (4 semaines glissantes par défaut, 0 = depuis le début)
+  const fen = (/** @type {any} */ c) => { const n = Number(c.semaines ?? 4); return n === 0 ? ', depuis le début' : `, sur ${n} sem.`; };
   /** @param {any} c */
-  const critere = (c) => c.type === 'cote' ? `${c.n} × ${c.cote} (${lib(S.activites, c.discipline)}${c.inclinaison ? ', ' + lib(Object.fromEntries(Object.entries(INCLINAISONS).map(([k, x]) => [k, x.nom])), c.inclinaison) : ''})`
+  const critere = (c) => c.type === 'cote' ? `${c.n} × ${c.cote} (${lib(S.activites, c.discipline)}${c.inclinaison ? ', ' + lib(Object.fromEntries(Object.entries(INCLINAISONS).map(([k, x]) => [k, x.nom])), c.inclinaison) : ''}${fen(c)})`
     : c.type === 'test' ? `${c.test} ${c.sens === 'bas' ? '≤' : '≥'} ${c.cible}${c.unite ? ' ' + c.unite : ''}` : c.type === 'regularite' ? `${c.n} séances/semaine${c.activite ? ' ' + lib(S.activites, c.activite) : ''}`
     : c.type === 'auto' ? `auto-évaluation ${c.cible}/5` : c.type === 'acquis' ? 'acquis' : `${c.texte ?? ''}${c.fait ? ' ✓' : ''}`;
   const objectifs = miens('objectif').sort((a, b) => (Number(lire(a, 'echeance', 0)) || 9e15) - (Number(lire(b, 'echeance', 0)) || 9e15)).map(o => [o.id, String(lire(o, 'titre', '')), lib(T.cap.sorteCourt, lire(o, 'sorte', '')),

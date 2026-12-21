@@ -2,6 +2,8 @@
 // dès la v0.1). Le fichier ne contient que la salle, ses secteurs et ses blocs ;
 // jamais un passage, une séance ou une donnée de santé.
 
+import { CLES_INTERDITES } from './fusion.js';
+
 /** @typedef {import('./modele.js').Element} Element */
 
 export const FORMAT_SALLE = 'gr-salle';
@@ -46,7 +48,7 @@ export function lireSalle(texte, maintenant = Date.now()) {
     for (const [k, c] of Object.entries(e.champs)) {
       const ch = /** @type {any} */ (c);
       if (!ch || typeof ch.t !== 'number' || typeof ch.a !== 'string') throw new Error('champ refusé');
-      if (CHAMPS_REFUSES.has(k)) continue;
+      if (CHAMPS_REFUSES.has(k) || CLES_INTERDITES.has(k)) continue;
       champs[k] = { v: ch.v, t: Math.min(ch.t, maintenant), a: ch.a };
     }
     return /** @type {Element} */ ({ id: e.id, type: e.type, carnet: String(e.carnet ?? ''), auteur: String(e.auteur ?? ''), champs });

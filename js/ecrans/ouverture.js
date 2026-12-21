@@ -12,8 +12,9 @@ import { ouvrirSauvegarde, ecranResume } from './sauvegarde.js';
  * @param {HTMLElement} racine
  * @param {(prenom: string, restaure?: {contenu: import('../noyau/sauvegarde.js').Contenu, entropie: Uint8Array<ArrayBuffer>}, profil?: {discipline: string}) => Promise<void>} fini
  *   appelé quand le coffre est créé et ouvert (avec la sauvegarde ouverte, si on restaure)
+ * @param {{passkeyARetirer?: boolean}} [o] A9 : juste après « Tout effacer », dire où retirer la passkey
  */
-export async function demarrer(racine, fini) {
+export async function demarrer(racine, fini, o = {}) {
   const faceidPossible = await passkey.disponible();
   /** @type {{prenom: string, mode: import('../stockage/coffre.js').ModeOuverture, discipline: string}} */
   const choix = { prenom: '', mode: faceidPossible ? 'faceid' : 'code', discipline: 'bloc' };
@@ -46,6 +47,7 @@ export async function demarrer(racine, fini) {
     afficher(racine, h('section.ecran.nuit',
       h('div.accueil-nuit',
         h('div.nom.grand', T.app),
+        o.passkeyARetirer && h('div.efface-nuit', { role: 'status', 'data-nom': 'passkey-a-retirer' }, h('b', T.bienvenue.efface), h('span', T.bienvenue.passkeyARetirer)),
         h('p', { style: 'margin:0;line-height:1.5;text-align:center' }, T.bienvenue.intro1, h('b', T.bienvenue.intro2), T.bienvenue.intro3),
         h('span', { style: 'flex:1' }),
         h('button.btn.principal.large', { on: { click: etapePrenom } }, T.bienvenue.commencer),

@@ -6,6 +6,9 @@
 /** @typedef {import('./modele.js').Element} Element */
 /** @typedef {import('./modele.js').Champ} Champ */
 
+/** Noms de champ refusés (audit 1.0) : ils changeraient le prototype d'un objet JavaScript. */
+export const CLES_INTERDITES = new Set(['__proto__', 'constructor', 'prototype']);
+
 /**
  * @param {Champ} a
  * @param {Champ} b
@@ -27,6 +30,7 @@ export function fusionnerElement(a, b) {
   /** @type {Record<string, Champ>} */
   const champs = { ...a.champs };
   for (const [k, cb] of Object.entries(b.champs)) {
+    if (CLES_INTERDITES.has(k)) continue;   // audit 1.0 : un fichier reçu ne touche jamais au prototype
     const ca = champs[k];
     champs[k] = ca ? plusRecent(ca, cb) : cb;
   }

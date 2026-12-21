@@ -20,15 +20,16 @@ import { minuit, plusJours, finCycle, genreCycle } from './plan.js';
 /** @typedef {(id: string) => Element|undefined} Trouver */
 /** @typedef {'resultat'|'performance'|'processus'|'apprentissage'} Sorte */
 /** @typedef {'vision'|'saison'|'cycle'|'semaine'} Horizon */
-/** @typedef {'nonevalue'|'avenir'|'encours'|'atteint'|'nonatteint'|'abandonne'} EtatObjectif */
+/** @typedef {'nonevalue'|'avenir'|'encours'|'aconfirmer'|'atteint'|'nonatteint'|'abandonne'} EtatObjectif */
 /**
  * Un critère (Q264, toujours facultatif) :
- * - cote : n blocs ou voies différents réussis à une cote commune ou plus dure, depuis le début de l'objectif ;
+ * - cote : n blocs ou voies différents réussis à une cote commune ou plus dure, sur les `semaines` dernières
+ *   semaines (4 glissantes par défaut, comme les feux verts ; 0 = depuis le début de l'objectif) (1.0, Q306) ;
  * - coche : un critère écrit, coché à la main (classement, croix en falaise… en attendant leurs versions) ;
  * - test : un test qui atteint une valeur (dernière mesure) ;
  * - regularite : au moins n séances par semaine, sur les `semaines` dernières semaines finies ;
  * - auto : auto-évaluation de 1 à 5 qui atteint `cible` ; acquis : case cochée.
- * @typedef {{type: 'cote', discipline: Discipline, cote: string, n: number, inclinaison?: string}
+ * @typedef {{type: 'cote', discipline: Discipline, cote: string, n: number, inclinaison?: string, semaines?: number}
  *  | {type: 'coche', texte: string, fait?: boolean}
  *  | {type: 'test', test: string, cible: number, unite?: string, sens: 'haut'|'bas'}
  *  | {type: 'regularite', n: number, activite?: string, semaines?: number}
@@ -46,6 +47,10 @@ export const HORIZONS = /** @type {const} */ (['vision', 'saison', 'cycle', 'sem
 export const CRITERES_DE = /** @type {const} */ ({ resultat: ['cote', 'coche'], performance: ['test'], processus: ['regularite', 'coche'], apprentissage: ['auto', 'acquis'] });
 /** Semaines regardées par un critère de régularité (Q264 : 4 semaines). */
 export const SEMAINES_REGULARITE = 4;
+/** Fenêtre par défaut d'un critère de résultat (1.0, Q306 : 4 semaines glissantes, comme les feux verts). */
+export const SEMAINES_RESULTAT = 4;
+/** Fenêtres proposées pour un critère de résultat (0 = depuis le début de l'objectif). */
+export const FENETRES_RESULTAT = /** @type {const} */ ([1, 2, 3, 4, 6, 8, 12, 26, 52, 0]);
 
 const vivants = (/** @type {Element[]} */ l) => l.filter(e => !estSupprime(e));
 
@@ -135,6 +140,28 @@ export function seancesParSemaine(seances, activite, n, maintenant) {
 }
 
 /**
+ * Fenêtre d'un critère de résultat (1.0, Q306) : elle finit maintenant, ou à la fin du jour de l'échéance
+ * quand elle est passée ; elle couvre les `semaines` dernières semaines (4 par défaut), ou tout depuis
+ * le début de l'objectif quand `semaines` vaut 0. Une fenêtre glissante ne regarde pas « Commence » :
+ * c'est le niveau qui tient sur ces semaines qui compte.
+ * @param {{semaines?: number}} c @param {Element} o @param {number} maintenant
+ * @returns {{de: number, a: number, depuisDebut: boolean}}
+ */
+export function fenetreCote(c, o, maintenant) {
+  const fin = Number(lire(o, 'echeance', 0));
+  const a = fin ? Math.min(maintenant, plusJours(fin, 1)) : maintenant;
+  const n = semainesCote(c);
+  if (n === 0) return { de: Number(lire(o, 'debut', 0)) || 0, a, depuisDebut: true };
+  return { de: a - n * 7 * JOUR, a, depuisDebut: false };
+}
+
+/** Semaines regardées par un critère de résultat (0 = depuis le début). @param {{semaines?: number}} c */
+export function semainesCote(c) {
+  const n = Number(c.semaines ?? SEMAINES_RESULTAT);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : SEMAINES_RESULTAT;
+}
+
+/**
  * Où en est un critère.
  * @param {Critere} c @param {Element} o l'objectif @param {Contexte} x
  * @returns {{atteint: boolean, part: number, compte: string, calcule: boolean, valeur?: number}}
@@ -143,10 +170,8 @@ export function seancesParSemaine(seances, activite, n, maintenant) {
 export function etatCritere(c, o, x) {
   const maintenant = x.maintenant ?? Date.now();
   if (c.type === 'cote') {
-    const de = Number(lire(o, 'debut', 0)) || 0;
-    const fin = Number(lire(o, 'echeance', 0));
-    const a = fin ? Math.min(maintenant, plusJours(fin, 1)) : maintenant;
-    const n = blocsReussis(c, x.passages, x.trouver, de, a).size;
+    const f = fenetreCote(c, o, maintenant);
+    const n = blocsReussis(c, x.passages, x.trouver, f.de, f.a).size;
     const req = Math.max(1, c.n);
     return { atteint: n >= req, part: Math.min(1, n / req), compte: `${Math.min(n, req)} / ${req}`, calcule: true };
   }
@@ -187,8 +212,10 @@ export function avancement(o, x) {
 }
 
 /**
- * État d'un objectif. Un objectif atteint le reste (atteintLe gardé) ; « non atteint » quand
- * l'échéance est passée sans l'avoir atteint ; « à venir » quand son début est plus tard.
+ * État d'un objectif. L'app ne marque jamais un objectif atteint seule (1.0, Q307) : quand tous ses
+ * critères sont remplis, il est « à confirmer » ; il devient « atteint » quand l'athlète le confirme
+ * (atteintLe), et il le reste. « Non atteint » quand l'échéance est passée sans l'avoir atteint ;
+ * « à venir » quand son début est plus tard.
  * @param {Element} o @param {Contexte} x
  * @returns {EtatObjectif}
  */
@@ -196,21 +223,21 @@ export function etatObjectif(o, x) {
   const maintenant = x.maintenant ?? Date.now();
   if (lire(o, 'abandonne', false)) return 'abandonne';
   if (Number(lire(o, 'atteintLe', 0))) return 'atteint';
+  if (Number(lire(o, 'debut', 0)) > maintenant) return 'avenir';
   const a = avancement(o, x);
-  if (a.atteint) return 'atteint';
+  if (a.atteint) return 'aconfirmer';
   const fin = Number(lire(o, 'echeance', 0));
   if (fin && plusJours(fin, 1) <= maintenant) return 'nonatteint';
-  if (Number(lire(o, 'debut', 0)) > maintenant) return 'avenir';
   return a.evalue ? 'encours' : 'nonevalue';
 }
 
 /**
- * Les objectifs dont tous les critères viennent d'être atteints, à marquer « atteint le … »
- * (une fois pour toutes, comme les jalons de l'ancienne GrimpRed).
+ * Les objectifs dont tous les critères sont remplis et qui attendent la confirmation de l'athlète
+ * (1.0, Q307 : « Atteint ? Confirmer » dans Cap, sur la fiche et dans Plan).
  * @param {Element[]} objectifs @param {Contexte} x
  */
-export function aMarquerAtteints(objectifs, x) {
-  return vivants(objectifs).filter(o => !Number(lire(o, 'atteintLe', 0)) && !lire(o, 'abandonne', false) && avancement(o, x).atteint);
+export function aConfirmer(objectifs, x) {
+  return vivants(objectifs).filter(o => etatObjectif(o, x) === 'aconfirmer');
 }
 
 /** Les objectifs qui servent `o` (ses « jalons »). @param {Element} o @param {Element[]} objectifs */

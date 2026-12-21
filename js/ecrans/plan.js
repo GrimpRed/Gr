@@ -23,7 +23,9 @@ import { P, C, date, jourMois, nomAct, nomPhase, mesSeances, mesPrevues, mesCycl
 import { fichePrevue, editeurPrevue, lignePrevue, deplacer, deplacerVers, sauter } from './prevue.js';
 import { assistant, ficheCycle, ecranModeles, texteAlerte } from './assistant.js';
 import { choisirFichier } from '../adaptateurs/fichiers.js';
-import { majObjectifs } from './cap.js';
+import { majObjectifs, contexte as contexteCap, ficheObjectif } from './cap.js';
+import { aConfirmer } from '../noyau/cap.js';
+import { mesObjectifs } from './plancommun.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {{revenir: () => void, ouvrirSeance: (id: string) => void, bilan: (id: string) => void, effacer: () => Promise<void>}} Nav */
@@ -60,6 +62,8 @@ export function rappels(racine, nav) {
     if (!lire(c, 'aConstruire', false) || PL.genreCycle(c) === 'passe' || Number(lire(c, 'debut', 0)) > Date.now() + 14 * JOUR) continue;
     r.push({ titre: P.aConstruire(nomCycle(c)), sous: P.aConstruireAide(date(Number(lire(c, 'debut', 0)), { weekday: 'long', day: 'numeric', month: 'short' })), f: () => assistant(racine, nav.revenir, { cycle: c, etape: 0 }) });
   }
+  // 1.0 (Q307) : un objectif dont tous les critères sont remplis attend la confirmation de l'athlète
+  for (const o of aConfirmer(mesObjectifs(), contexteCap())) r.push({ titre: P.objectifAConfirmer(String(lire(o, 'titre', ''))), sous: P.objectifAConfirmerAide, f: () => ficheObjectif(racine, o.id, nav.revenir) });
   if (!etatSauv.cle) r.push({ titre: T.secours.aCreer, sous: T.secours.aCreerAide, f: () => creerCle(racine, { retour: nav.revenir, fini: () => { etatSauv.cle = true; nav.revenir(); } }) });
   else if (rappelDu()) r.push({ titre: T.sauvegarde.rappel, sous: etatSauv.derniere ? T.sauvegarde.ilYa(Math.floor((Date.now() - etatSauv.derniere) / JOUR)) : T.sauvegarde.jamais, f: () => sauvegarder(racine, nav.revenir) });
   return r;

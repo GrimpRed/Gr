@@ -23,7 +23,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 export function batterie(remplissage) {
   const s = document.createElementNS(SVG, 'svg');
   s.setAttribute('width', '26'); s.setAttribute('height', '14'); s.setAttribute('viewBox', '0 0 26 14'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('fill', 'none');
-  s.innerHTML = `<rect x="1" y="1" width="21" height="12" rx="3" stroke="currentColor" stroke-width="1.8"/><rect x="23" y="4.5" width="2" height="5" rx="1" fill="currentColor"/><rect x="3.5" y="3.5" width="${remplissage}" height="7" rx="1.5" fill="currentColor"/>`;
+  s.innerHTML = `<rect x="1" y="1" width="21" height="12" rx="3" stroke="currentColor" stroke-width="1.8"/><rect x="23" y="4.5" width="2" height="5" rx="1" fill="currentColor"/><rect x="3.5" y="3.5" width="${Math.max(0, Math.min(17, Number(remplissage) || 0))}" height="7" rx="1.5" fill="currentColor"/>`;
   return s;
 }
 

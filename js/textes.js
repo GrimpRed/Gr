@@ -4,6 +4,9 @@ export const T = {
   app: 'Gᴿ',
   bienvenue: {
     titre: 'Bienvenue dans Gᴿ',
+    // A9 : la passkey reste dans le trousseau après « Tout effacer »
+    efface: 'Tes données sont effacées.',
+    passkeyARetirer: 'Ta passkey « Gᴿ » reste dans le trousseau du téléphone : retire-la dans Réglages › Mots de passe (cherche « Gᴿ »).',
     intro1: 'Ton carnet d\'athlète : tes séances, ton corps et ta progression restent ',
     intro2: 'sur ce téléphone, chiffrés',
     intro3: '. Pas de compte, pas de serveur.',
@@ -51,6 +54,8 @@ export const T = {
     faceid: 'Ouvrir avec Face ID',
     code: 'Ton code',
     faux: 'Ce code ne convient pas.',
+    // A8 : après 5 codes faux, l'attente s'allonge (30 s, 1, 2, 5, 15 min)
+    attendre: (/** @type {number} */ s) => `Trop de codes faux. Réessaie dans ${s < 60 ? `${s} s` : `${Math.ceil(s / 60)} min`}.`,
     faceidEchec: 'Face ID n\'a pas ouvert l\'app. Utilise ton code.'
   },
   attente: 'Un instant…',
@@ -107,6 +112,7 @@ export const T = {
     seances: 'séances', feux: 'feux verts', effortMoyen: 'effort moyen', ficheCycle: 'Fiche du cycle', ficheCycleAide: 'tout ce qui a été réglé · ✎ par section',
     autresCycles: 'Autres cycles', choisirCycle: 'Choisir le cycle', du: (/** @type {string} */ a, /** @type {string} */ b) => `${a} → ${b}`, nSemaines: (/** @type {number} */ n) => `${n} semaine${n > 1 ? 's' : ''}`,
     bientotTests: 'Journée tests : avec la 1.1',
+    objectifAConfirmer: (/** @type {string} */ t) => `Objectif atteint ? ${t}`, objectifAConfirmerAide: 'tous ses critères sont remplis : à toi de confirmer',
     aConstruire: (/** @type {string} */ n) => `Cycle à construire : ${n}`, aConstruireAide: (/** @type {string} */ d) => `commence ${d} · jours et séances à choisir`
   },
   ajouterPlan: {
@@ -120,7 +126,9 @@ export const T = {
     recu: (/** @type {string} */ n) => `Modèle reçu : ${n}`, pasProgramme: 'Ce fichier n\'est pas un programme Gᴿ.'
   },
   cycle: {
-    titre: 'Construire un cycle', titreModifier: 'Modifier le cycle', toutFacultatif: 'tout est facultatif', duCoach: (/** @type {string} */ n) => `programme de ${n}`,
+    titre: 'Construire un cycle', titreModifier: 'Modifier le cycle', titreRemplir: 'Remplir le cycle',
+    // 1.0 (Q311) : un cycle « à construire » se remplit à partir de l'un des 4 départs, en gardant ses dates, sa phase et ses objectifs
+    remplirGarde: (/** @type {string} */ d, /** @type {number} */ n, /** @type {string} */ ph) => `Gardés : ${d}, ${n} semaine${n > 1 ? 's' : ''}${ph ? `, ${ph}` : ''} et les objectifs visés. Le départ choisi apporte les jours et les séances.`, toutFacultatif: 'tout est facultatif', duCoach: (/** @type {string} */ n) => `programme de ${n}`,
     etapes: ['Départ', 'Objectif', 'Jours', 'Phases', 'Séances', 'Feux verts', 'Récap.'], etapeN: (/** @type {number} */ n, /** @type {string} */ t) => `Étape ${n} : ${t}`,
     passer: 'Passer', suivant: 'Suivant ›', precedent: '‹ Précédent', pourquoi: 'Pourquoi ?', creer: 'Créer le cycle', enregistrer: 'Enregistrer le cycle', annuler: 'Annuler',
     abandonner: 'Abandonner ce cycle ?', abandonnerAide: 'Rien n\'est enregistré tant que tu n\'as pas touché « Créer le cycle ».', abandonnerOui: 'Abandonner', continuer: 'Continuer',
@@ -170,7 +178,7 @@ export const T = {
     modeleEnregistre: 'Modèle enregistré.', nomModele: 'Nom du modèle', aucunObjectif: 'pas d\'objectif écrit', aucunFil: 'pas de fil rouge',
     // 0.3 : liens avec Cap, cycle à construire, bilan de fin de cycle
     objectifsCap: 'Objectifs de Cap', objectifsCapAide: 'Coche ceux que ce cycle sert (facultatif, plusieurs possibles).', aucunObjectifCap: 'Aucun objectif dans Cap pour l\'instant : ils se fixent dans l\'onglet Cap.',
-    feuObjectif: '+ Un objectif de Cap atteint', feuObjectifAide: 'Le feu passe au vert quand cet objectif est atteint dans Cap.', feuObjectifTexte: (/** @type {string} */ t) => `Objectif atteint : ${t || 'objectif retiré'}`,
+    feuObjectif: '+ Un objectif de Cap atteint', feuObjectifAide: 'Le feu passe au vert quand tu as confirmé cet objectif atteint dans Cap.', feuObjectifTexte: (/** @type {string} */ t) => `Objectif atteint : ${t || 'objectif retiré'}`,
     aConstruire: 'Cycle à construire', aConstruireAide: 'Posé par « Construire la saison » : ses dates et sa phase sont là, ses jours et ses séances restent à choisir.', remplir: 'Remplir avec l\'assistant',
     bilanCycle: 'Bilan du cycle', ecrireBilan: 'Écrire le bilan', bilanVide: 'Pas encore de bilan écrit.', plusTard: 'Plus tard',
     bilanAide: 'Ce qui a marché, ce qui a coincé, ce que tu changes pour la suite…', bilanQuestions: 'Ce qui a marché ? Ce qui a coincé ? Ce que tu gardes ou changes pour le cycle suivant ?',
@@ -223,14 +231,19 @@ export const T = {
     sorteCourt: { resultat: 'résultat', performance: 'perf.', processus: 'processus', apprentissage: 'apprentissage' },
     horizons: { vision: 'Vision', saison: 'Saison', cycle: 'Cycle', semaine: 'Semaine' },
     horizonsCourt: { vision: 'vision', saison: 'saison', cycle: 'cycle', semaine: 'semaine' },
-    etats: { nonevalue: 'non évalué', avenir: 'à venir', encours: 'en cours', atteint: 'atteint', nonatteint: 'non atteint', abandonne: 'abandonné' },
+    etats: { nonevalue: 'non évalué', avenir: 'à venir', encours: 'en cours', aconfirmer: 'atteint ?', atteint: 'atteint', nonatteint: 'non atteint', abandonne: 'abandonné' },
     // carte
     videTitre: 'Où vas-tu ?', vide: 'Fixe ta vision (sur des années) puis les objectifs qui y mènent : une saison, un cycle, une habitude, un savoir-faire.', premier: 'Fixer un premier objectif',
     aideCarte: 'Seulement les objectifs en cours et à venir. Toucher un objectif ouvre sa fiche ; appui long pour le relier à un autre.',
     passes: (/** @type {number} */ n) => `Objectifs passés · ${n}`, passesAide: 'dans Liste',
     sert: 'sert', servi: (/** @type {number} */ n) => `${n} lien${n > 1 ? 's' : ''}`, sansDate: 'sans date',
     // liste
-    groupes: { encours: 'En cours', avenir: 'À venir', nonevalue: 'Sans critère', atteint: 'Atteints', nonatteint: 'Non atteints', abandonne: 'Abandonnés' },
+    groupes: { aconfirmer: 'Atteints ? À confirmer', encours: 'En cours', avenir: 'À venir', nonevalue: 'Sans critère', atteint: 'Atteints', nonatteint: 'Non atteints', abandonne: 'Abandonnés' },
+    // 1.0 (Q307) : l'app ne marque jamais un objectif atteint seule
+    aConfirmerTitre: (/** @type {number} */ n) => n > 1 ? `${n} objectifs atteints ? À toi de confirmer` : 'Objectif atteint ? À toi de confirmer',
+    aConfirmerAide: 'Tous ses critères sont remplis. Gᴿ ne le marque pas atteint sans toi.', confirmer: 'Confirmer', voir: 'Voir',
+    confirmerAtteint: 'Atteint ? Confirmer', confirmerAide: 'Tous les critères sont remplis : confirme-le, et il restera atteint, même si les chiffres bougent ensuite.', confirme: 'Objectif atteint, bravo.',
+    pasEncore: 'Pas d\'accord ? Ajoute un critère ou change la fenêtre d\'un critère (⋯ › Modifier l\'objectif).',
     // relier
     relier: 'Relier à un autre objectif', relierAide: (/** @type {string} */ t) => `« ${t} » sert…`, relierBoucle: 'impossible : il le sert déjà, de près ou de loin', relie: 'Lien enregistré.', delie: 'Lien retiré.',
     // fiche
@@ -244,7 +257,7 @@ export const T = {
     // nouvel objectif
     enMots: 'En quelques mots', enMotsAide: 'ex. 7a en dévers, Doigts +10 %, 3 séances par semaine', sorte: 'Sorte', critere: 'Critère', ajouterCritere: '+ Un autre critère', retirer: 'Retirer',
     quand: 'Quand', echeance: 'Échéance', sansEcheance: 'Sans date', horizon: 'Horizon', horizonDeduit: (/** @type {string} */ h) => `${h} · déduit de la date`, horizonChoisi: (/** @type {string} */ h) => `${h} · choisi`, horizonAuto: 'Déduire de la date',
-    horizonAide: 'Moins de 3 mois : cycle ; moins de 18 mois : saison ; au-delà ou sans date : vision.', commence: 'Commence', commenceAide: 'les passages comptent à partir de ce jour ; plus tard = à venir',
+    horizonAide: 'Moins de 3 mois : cycle ; moins de 18 mois : saison ; au-delà ou sans date : vision.', commence: 'Commence', commenceAide: 'avant ce jour, l\'objectif est « à venir » ; un critère « depuis le début » compte à partir de ce jour',
     ilSert: 'Il sert', note: 'Note', noteAide: 'pourquoi c\'est important pour toi', enregistre: 'Objectif enregistré.', titreManque: 'Donne-lui quelques mots.',
     // critères
     c: {
@@ -252,11 +265,14 @@ export const T = {
       discipline: 'Discipline', bloc: 'Bloc', voie: 'Voie', cote: 'Cote (ou plus dure)', combien: 'Combien de différents', inclinaison: 'Inclinaison', toute: 'toutes',
       texte: 'Le critère', texteAide: 'ex. finale de l\'Open de Namur', nomTest: 'Test', nomTestAide: 'ex. Suspension 20 mm, Planche', cible: 'Atteindre', unite: 'Unité', uniteAide: 's, kg, cm…', sens: 'Mieux quand', haut: 'plus haut', bas: 'plus bas',
       seancesSem: 'Séances par semaine', activite: 'Activité', toutes: 'toutes', cibleAuto: 'Niveau visé',
-      phraseCote: (/** @type {number} */ n, /** @type {string} */ c, /** @type {string} */ d, /** @type {string} */ i) => `${n} ${d === 'voie' ? `voie${n > 1 ? 's' : ''}` : `bloc${n > 1 ? 's' : ''}`} ${c} différent${n > 1 ? 's' : ''}${i ? `, en ${i}` : ''}`,
+      phraseCote: (/** @type {number} */ n, /** @type {string} */ c, /** @type {string} */ d, /** @type {string} */ i, /** @type {number} */ w = 4) => `${n} ${d === 'voie' ? `voie${n > 1 ? 's' : ''}` : `bloc${n > 1 ? 's' : ''}`} ${c} différent${n > 1 ? 's' : ''}${i ? `, en ${i}` : ''}, ${w === 0 ? 'depuis le début' : `sur ${w} semaine${w > 1 ? 's' : ''}`}`,
       phraseTest: (/** @type {string} */ t, /** @type {string} */ v, /** @type {string} */ u, /** @type {boolean} */ bas) => `${t} ${bas ? '≤' : '≥'} ${v}${u ? ' ' + u : ''}`,
       phraseRegularite: (/** @type {number} */ n, /** @type {string} */ a, /** @type {number} */ w) => `${n} séance${n > 1 ? 's' : ''}${a ? ` de ${a}` : ''} par semaine, ${w} semaines de suite`,
       phraseAuto: (/** @type {number} */ n) => `auto-évaluation ${n} / 5`, phraseAcquis: 'acquis',
-      infoCote: 'Blocs ou voies différents réussis (✓) à cette cote commune ou plus dure, depuis le début de l\'objectif, toutes salles confondues. Un passage sans bloc précis ne compte pas.',
+      infoCote: 'Blocs ou voies différents réussis (✓) à cette cote commune ou plus dure, toutes salles confondues, sur la fenêtre choisie : 4 semaines glissantes par défaut (comme les feux verts), ou depuis le début de l\'objectif. Après l\'échéance, la fenêtre s\'arrête à l\'échéance. Un passage sans bloc précis ne compte pas.',
+      fenetre: 'Compté sur', fenetreAide: 'les semaines glissantes regardent le niveau qui tient ; « depuis le début » compte tout depuis « Commence »',
+      fenetreVal: (/** @type {number} */ n) => n === 0 ? 'depuis le début' : `${n} semaine${n > 1 ? 's' : ''} glissante${n > 1 ? 's' : ''}`,
+      fenetreCourt: (/** @type {number} */ n) => n === 0 ? 'depuis le début' : `sur ${n} sem.`,
       infoTest: 'La dernière valeur notée pour ce test (bouton « + Noter une valeur »). Les tests de la batterie arrivent avec la 1.1.',
       infoRegularite: 'Séances finies, semaine par semaine (lundi → dimanche), sur les 4 dernières semaines finies ; la semaine en cours ne compte pas encore.',
       infoAuto: 'Ta propre note, de 1 à 5 : elle se change sur la fiche.', infoCoche: 'Coché à la main.', derniere: (/** @type {string} */ d) => `dernière valeur le ${d}`, aucuneValeur: 'aucune valeur notée'

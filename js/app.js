@@ -22,8 +22,9 @@ const delaiReverrouillage = () => (Number(localStorage.getItem('gr-reverrouillag
 const racine = /** @type {HTMLElement} */ (document.getElementById('app'));
 
 const actions = {
-  verrouiller: () => { coffre.fermer(); lancer(); },
-  effacer: async () => { await coffre.toutEffacer(); lancer(); }
+  verrouiller: () => { coffre.fermer(); void lancer(); },
+  // A9 : après « Tout effacer », l'écran d'accueil dit où retirer la passkey (le trousseau la garde)
+  effacer: async () => { const m = await coffre.meta(); await coffre.toutEffacer(); lancer({ passkeyARetirer: Boolean(m?.enveloppes.prf) }); }
 };
 
 async function principal() {
@@ -36,7 +37,8 @@ async function principal() {
   afficherPrincipal(racine, 'plan', actions);
 }
 
-async function lancer() {
+/** @param {{passkeyARetirer?: boolean}} [o] */
+async function lancer(o = {}) {
   theme.appliquer(await theme.lire());
   if (await coffre.etat() === 'neuf') {
     await demarrer(racine, async (prenom, restaure, choixProfil) => {
@@ -54,7 +56,7 @@ async function lancer() {
       await ajouter('profil', { prenom, discipline: choixProfil?.discipline ?? 'bloc' });
       // clé de secours proposée tout de suite, jamais bloquante (rappel dans Plan sinon)
       creerCle(racine, { retour: principal, fini: principal, plusTard: principal });
-    });
+    }, o);
     return;
   }
   const m = await coffre.meta();
