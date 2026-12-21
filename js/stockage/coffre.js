@@ -168,9 +168,10 @@ export function fermer() {
 }
 
 /**
- * Q246 : à l'ouverture, seulement ce qui ne date pas (profil, lieux) et l'année en cours
+ * Q246 : à l'ouverture, seulement ce qui ne date pas (profil, lieux, plans) et l'année en cours
  * (avec la précédente pendant les 6 premières semaines, pour que la semaine et le
- * Carnet ne soient pas vides en janvier). Les autres années se déchiffrent à la demande.
+ * Carnet ne soient pas vides en janvier), plus l'année suivante (séances prévues, 0.2).
+ * Les autres années se déchiffrent à la demande.
  */
 async function charger() {
   if (!cle) throw new Error('coffre fermé');
@@ -179,7 +180,9 @@ async function charger() {
   const d = new Date();
   const a = d.getFullYear();
   const debut = d.getMonth() === 0 || (d.getMonth() === 1 && d.getDate() <= 11);
-  for (const n of debut ? [0, a - 1, a] : [0, a]) await ouvrirAnnee(n);
+  // 0.2 : l'année suivante aussi, pour les séances prévues d'un cycle qui passe le 1er janvier
+  // (presque vide d'habitude : il n'y a que du prévu)
+  for (const n of debut ? [0, a - 1, a, a + 1] : [0, a, a + 1]) await ouvrirAnnee(n);
 }
 
 /**

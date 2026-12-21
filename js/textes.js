@@ -76,11 +76,132 @@ export const T = {
     bilanACompleter: (/** @type {string} */ a, /** @type {string} */ j) => `Bilan à compléter · ${a} de ${j}`, arreteeSeule: 'arrêtée d\'office (3 h sans rien noter)',
     enCoursDepuis: (/** @type {string} */ a, /** @type {string} */ d) => `${a} en cours · ${d}`, reprendre: 'Reprendre ›',
     faitAujourdhui: (/** @type {string} */ a, /** @type {string} */ d) => `✓ ${a} · ${d}`,
-    rienPrevu: 'Rien de prévu aujourd\'hui', rienPrevuAide: 'Pour une séance libre, touche ▶ en bas. Les plans (séances prévues, cycles, programme d\'un coach) arrivent avec la prochaine version.',
+    rienPrevu: 'Rien de prévu aujourd\'hui', rienPrevuAide: 'Pour une séance libre, touche ▶ en bas. Pour prévoir, touche + en haut.',
+    prochaine: (/** @type {string} */ j, /** @type {string} */ t) => `Prochaine : ${j} · ${t}`,
     pourCommencer: 'Pour commencer', ajouterSalle: 'Ajouter ma salle', ajouterSalleAide: 'son échelle de cotes, ses secteurs, ses blocs',
     premiereSeance: 'Première séance', premiereSeanceAide: 'touche ▶ en bas de l\'écran',
-    cetteSemaine: 'Cette semaine', resumeSemaine: (/** @type {number} */ n, /** @type {string} */ d) => `${n} séance${n > 1 ? 's' : ''} · ${d}`, semaineVide: 'Rien de noté cette semaine.',
-    effort: (/** @type {number} */ e) => `effort ${e}`, fait: 'fait', aCompleter: 'bilan', enCours: 'en cours'
+    construireCycle: 'Construire un cycle', construireCycleAide: 'tes semaines, seul ou avec le programme d\'un coach',
+    cetteSemaine: 'Cette semaine', resumeSemaine: (/** @type {number} */ n, /** @type {string} */ d) => `${n} séance${n > 1 ? 's' : ''} · ${d}`, semaineVide: 'Rien de noté ni de prévu cette semaine.',
+    faitesSur: (/** @type {number} */ f, /** @type {number} */ n) => `${f} / ${n} faite${n > 1 ? 's' : ''}`,
+    effort: (/** @type {number} */ e) => `effort ${e}`, fait: 'fait', aCompleter: 'bilan', enCours: 'en cours', prevu: 'prévu', sautee: 'sautée', passee: 'pas faite',
+    aujourdhuiCourt: 'aujourd\'hui', vues: 'Vues du plan', semaine: 'Semaine', mois: 'Mois', cycle: 'Cycle', ajouter: 'Ajouter au plan',
+    source: { moi: 'mon plan', coach: (/** @type {string} */ n) => `plan de ${n}`, coachLong: (/** @type {string} */ n) => `plan de ${n} (coach)` },
+    sansNomCoach: 'mon coach', moiCourt: 'moi', sert: 'Sert :', etapesPlus: (/** @type {number} */ n) => `+ ${n} étape${n > 1 ? 's' : ''}`,
+    commencer: 'Commencer', deplacer: 'Déplacer', modifier: 'Modifier', sauter: 'Sauter', planB: 'Plan B',
+    environ: (/** @type {number} */ m) => `${m} min`, semaineDe: (/** @type {number} */ k, /** @type {number} */ n) => `S${k} de ${n}`,
+    cyclesEnCours: 'Cycles en cours', seancesFaites: (/** @type {number} */ f, /** @type {number} */ n) => `${f} / ${n} séances faites`, feuxVerts: (/** @type {string} */ x) => `feux verts ${x}`,
+    autreAujourdhui: (/** @type {string} */ t) => `Aussi aujourd'hui : ${t}`,
+    alertes: {
+      colles: (/** @type {string} */ j) => `Deux jours de grimpe collés (${j})`, jour: (/** @type {string} */ j, /** @type {number} */ n) => `${n} séances le même jour (${j})`,
+      semaine: (/** @type {string} */ j, /** @type {number} */ n) => `${n} séances la semaine du ${j}`, decharge: 'Plus de 6 semaines sans décharge',
+      aide: 'Un conseil sur l\'ensemble de tes plans, jamais un blocage : c\'est toi qui décides.'
+    },
+    // vue Mois
+    moisPrec: 'Mois précédent', moisSuiv: 'Mois suivant', aujourdhuiBtn: 'Aujourd\'hui', legendeFait: 'fait', legendePrevu: 'prévu', legendeSaute: 'sauté', legendePhase: 'trait = phase',
+    appuiLong: 'Point plein = fait · cerclé = prévu. Appui long sur un jour prévu, puis un autre jour : déplacer.',
+    toucheArrivee: 'Touche le jour d\'arrivée.', deplacerQ: 'Déplacer la séance ?', deplacerVers: (/** @type {string} */ t, /** @type {string} */ j) => `${t} → ${j}`, deplacerBtn: 'Déplacer',
+    jourVide: 'Rien ce jour-là.', ajouterCeJour: '+ Ajouter une séance ce jour', ajouterPasse: '+ Séance passée ce jour', unInstant: 'Un instant…',
+    // vue Cycle
+    aucunCycle: 'Aucun cycle pour l\'instant', aucunCycleAide: 'Un cycle, ce sont quelques semaines d\'entraînement : les tiennes, ou le programme d\'un coach.',
+    cycleEnCours: 'Cycle en cours', cycleAVenir: 'Cycle à venir', cycleFini: 'Cycle fini', semaineParSemaine: 'Semaine par semaine', prevuFait: 'prévu · fait',
+    seances: 'séances', feux: 'feux verts', effortMoyen: 'effort moyen', ficheCycle: 'Fiche du cycle', ficheCycleAide: 'tout ce qui a été réglé · ✎ par section',
+    autresCycles: 'Autres cycles', choisirCycle: 'Choisir le cycle', du: (/** @type {string} */ a, /** @type {string} */ b) => `${a} → ${b}`, nSemaines: (/** @type {number} */ n) => `${n} semaine${n > 1 ? 's' : ''}`,
+    bientotTests: 'Journée tests : avec la 1.1',
+    aConstruire: (/** @type {string} */ n) => `Cycle à construire : ${n}`, aConstruireAide: (/** @type {string} */ d) => `commence ${d} · jours et séances à choisir`
+  },
+  ajouterPlan: {
+    titre: 'Ajouter au plan',
+    cycle: 'Construire un cycle', cycleAide: 'l\'assistant en 7 étapes, libres · de zéro ou du cycle précédent',
+    coach: 'Programme d\'un coach', coachAide: 'sur papier, PDF ou de vive voix : l\'assistant avec sa source et son texte',
+    fichier: 'Ouvrir un fichier reçu', fichierAide: 'un programme ou un modèle envoyé par fichier',
+    modele: 'Partir d\'un modèle', modeleAide: 'les tiens et ceux de l\'app',
+    seule: 'Une séance seule', seuleAide: 'un jour, une activité, des étapes · source au choix',
+    tests: 'Une journée tests', testsAide: 'arrive avec la 1.1 (tests et capacités)',
+    recu: (/** @type {string} */ n) => `Modèle reçu : ${n}`, pasProgramme: 'Ce fichier n\'est pas un programme Gᴿ.'
+  },
+  cycle: {
+    titre: 'Construire un cycle', titreModifier: 'Modifier le cycle', toutFacultatif: 'tout est facultatif', duCoach: (/** @type {string} */ n) => `programme de ${n}`,
+    etapes: ['Départ', 'Objectif', 'Jours', 'Phases', 'Séances', 'Feux verts', 'Récap.'], etapeN: (/** @type {number} */ n, /** @type {string} */ t) => `Étape ${n} : ${t}`,
+    passer: 'Passer', suivant: 'Suivant ›', precedent: '‹ Précédent', pourquoi: 'Pourquoi ?', creer: 'Créer le cycle', enregistrer: 'Enregistrer le cycle', annuler: 'Annuler',
+    abandonner: 'Abandonner ce cycle ?', abandonnerAide: 'Rien n\'est enregistré tant que tu n\'as pas touché « Créer le cycle ».', abandonnerOui: 'Abandonner', continuer: 'Continuer',
+    // 1 Départ
+    departs: { zero: ['De zéro', 'tous les choix à faire'], modele: ['D\'un modèle', 'les tiens et ceux de l\'app'], precedent: ['Du cycle précédent', 'mêmes jours et séances, à la suite'], coach: ['Programme d\'un coach', 'la source est notée, tout reste libre'] },
+    pasDePrecedent: 'Pas encore de cycle : commence de zéro ou d\'un modèle.', aucunModele: 'Aucun modèle pour l\'instant.',
+    coach: 'Coach', choisirCoach: 'Choisir le coach', nouveauCoach: '+ Nouveau coach', nomCoach: 'Nom du coach', coachAucun: 'à choisir', ajouterCoach: 'Ajouter',
+    nom: 'Nom du cycle', nomAide: 'ex. Force et dévers', debut: 'Début (un lundi)', duree: 'Durée', semaines: (/** @type {number} */ n) => `${n} semaine${n > 1 ? 's' : ''}`,
+    texteCoach: 'Son texte, tel quel', texteCoachAide: 'Il reste visible dans la fiche du cycle. Les étapes suivantes servent à le découper en séances, si tu veux.',
+    pourquoiDepart: 'Garder la source permet plus tard de comparer ce qui a été prescrit et fait, coach par coach, sans verdict.',
+    lesModeles: 'Les modèles', mesModeles: 'Mes modèles', modelesApp: 'Modèles de l\'app', modeleChoisi: (/** @type {string} */ n) => `Modèle : ${n}`,
+    // 2 Objectif
+    objectif: 'Objectif du cycle', objectifAide: 'ex. Passer 3 blocs en 6C en dévers', filRouge: 'Fil rouge', filRougeAide: 'un thème travaillé tout le cycle, ex. lecture des dévers',
+    pourquoiObjectif: 'Un cycle sert un ou plusieurs objectifs de Cap : on voit alors, dans la fiche de chaque objectif, ce qui y travaille. Le texte libre reste pour le dire avec tes mots.',
+    // 3 Jours
+    joursAide: 'Touche une activité pour l\'ajouter à ce jour (jusqu\'à 4).', parSemaine: (/** @type {number} */ n) => `${n} séance${n > 1 ? 's' : ''} par semaine`,
+    pourquoiJours: 'Les jours se répètent chaque semaine du cycle. Une séance se déplace ensuite d\'un jour à l\'autre sans rien casser.',
+    joursDevines: 'Proposés d\'après tes séances des 8 dernières semaines.',
+    // 4 Phases
+    phasesAide: 'Choisis une phase, puis touche les semaines (pinceau).', phasesDefaut: 'Remettre les phases conseillées',
+    phases: { decharge: 'Décharge', respiration: 'Respiration', base: 'Base', construction: 'Construction', realisation: 'Réalisation' },
+    phasesCourt: { decharge: 'Déch.', respiration: 'Resp.', base: 'Base', construction: 'Constr.', realisation: 'Réal.' },
+    pourquoiPhases: 'Base : du volume sous ton niveau. Construction : l\'intensité monte. Réalisation : peu d\'essais, de qualité. Décharge : on récupère. Respiration : au plaisir.',
+    // 5 Séances
+    seancesAide: 'Toucher une séance : changer son titre, ses étapes, une consigne libre.', conseil: (/** @type {string} */ p, /** @type {string} */ r) => `Conseillé en ${p.toLowerCase()} : ${r}.`,
+    sansJour: 'Choisis d\'abord des jours (étape 3).', nEtapes: (/** @type {number} */ n) => `${n} étape${n > 1 ? 's' : ''}`, planBCourt: 'plan B',
+    pourquoiSeances: 'Trois réglages font monter la charge : le nombre d\'essais, le volume, la difficulté. Les repères ne sont que des repères : c\'est toi qui décides.',
+    seanceDe: (/** @type {string} */ j, /** @type {string} */ a) => `${j} · ${a}`, titreSeance: 'Titre', consigne: 'Consigne', etapesUneParLigne: 'Étapes (une par ligne)', planB: 'Plan B (sans partenaire…)', dureeMin: 'Durée prévue (min)',
+    pourToute: (/** @type {string} */ p) => `Pour toutes les semaines en ${p.toLowerCase()}`, pourCetteSemaine: (/** @type {number} */ k) => `Pour la semaine ${k} seulement`,
+    // 6 Feux verts
+    feuxAide: 'Ce qui dit que tu peux passer à la suite. Calculé sur tes passages (4 dernières semaines), ou coché à la main.',
+    feuCote: '+ Une cote', feuTexte: '+ Un critère libre', feuCoteTexte: (/** @type {number} */ n, /** @type {string} */ c, /** @type {string} */ d) => `${n} ${d === 'voie' ? 'voie' : 'bloc'}${n > 1 ? 's' : ''} différent${n > 1 ? 's' : ''} en ${c} ou plus`,
+    critere: 'Critère', retirer: 'Retirer', aucunFeu: 'Aucun feu vert : facultatif.', discipline: 'Discipline', cote: 'Cote (échelle commune)', combien: 'Combien de différents',
+    pourquoiFeux: 'Sans feu vert, on change de cycle à la date. Avec, on sait si l\'on est prêt, sans se fier à l\'impression du jour.',
+    // 7 Récap
+    recapAide: 'Rien n\'est enregistré avant « Créer le cycle ». Tout se modifie ensuite dans la fiche du cycle.',
+    recapSeances: (/** @type {number} */ n) => `${n} séance${n > 1 ? 's' : ''} prévue${n > 1 ? 's' : ''}`, alertesTitre: 'À regarder (jamais bloquant)', aucuneAlerte: 'Rien à signaler.',
+    aussiModele: 'Garder aussi comme modèle', cree: 'Cycle créé.', modifie: 'Cycle modifié : les séances à venir suivent, celles déjà faites ne bougent pas.',
+    seChevauche: (/** @type {string} */ n) => `Se superpose à « ${n} » : les deux plans vivent ensemble.`,
+    sansNom: 'Cycle sans nom',
+    // fiche du cycle
+    fiche: 'Fiche du cycle', etapeX: (/** @type {number} */ n) => `étape ${n}`, sonTexte: 'Son texte, tel quel', joursLigne: (/** @type {string} */ t) => t || 'aucun jour choisi',
+    seancesLigne: (/** @type {number} */ p, /** @type {number} */ t, /** @type {number} */ f) => `${p} par semaine · ${t} en tout · ${f} faite${f > 1 ? 's' : ''}`, feuxLigne: (/** @type {number} */ n, /** @type {number} */ v) => n ? `${n} critère${n > 1 ? 's' : ''} · ${v} vert${v > 1 ? 's' : ''}` : 'aucun',
+    commeModele: 'Enregistrer comme modèle', partager: 'Partager en fichier', partagerAide: 'un modèle en clair (sans dates, sans santé), pour un autre athlète',
+    terminer: 'Terminer le cycle maintenant', terminerAide: 'les séances à venir sont retirées ; celles déjà faites restent dans le Carnet', terminerOui: 'Terminer', termine: 'Cycle terminé.',
+    supprimer: 'Supprimer le cycle', supprimerAide: 'Le cycle et ses séances à venir disparaissent. Les séances faites restent dans ton Carnet.', supprimerOui: 'Supprimer', supprime: 'Cycle supprimé.',
+    modeleEnregistre: 'Modèle enregistré.', nomModele: 'Nom du modèle', aucunObjectif: 'pas d\'objectif écrit', aucunFil: 'pas de fil rouge',
+    // 0.3 : liens avec Cap, cycle à construire, bilan de fin de cycle
+    objectifsCap: 'Objectifs de Cap', objectifsCapAide: 'Coche ceux que ce cycle sert (facultatif, plusieurs possibles).', aucunObjectifCap: 'Aucun objectif dans Cap pour l\'instant : ils se fixent dans l\'onglet Cap.',
+    feuObjectif: '+ Un objectif de Cap atteint', feuObjectifAide: 'Le feu passe au vert quand cet objectif est atteint dans Cap.', feuObjectifTexte: (/** @type {string} */ t) => `Objectif atteint : ${t || 'objectif retiré'}`,
+    aConstruire: 'Cycle à construire', aConstruireAide: 'Posé par « Construire la saison » : ses dates et sa phase sont là, ses jours et ses séances restent à choisir.', remplir: 'Remplir avec l\'assistant',
+    bilanCycle: 'Bilan du cycle', ecrireBilan: 'Écrire le bilan', bilanVide: 'Pas encore de bilan écrit.', plusTard: 'Plus tard',
+    bilanAide: 'Ce qui a marché, ce qui a coincé, ce que tu changes pour la suite…', bilanQuestions: 'Ce qui a marché ? Ce qui a coincé ? Ce que tu gardes ou changes pour le cycle suivant ?',
+    bilanResume: (/** @type {number} */ f, /** @type {number} */ t, /** @type {number} */ v, /** @type {number} */ n) => `${f} séance${f > 1 ? 's' : ''} faite${f > 1 ? 's' : ''} sur ${t} prévue${t > 1 ? 's' : ''}${n ? ` · feux verts ${v} / ${n}` : ''}`,
+    // modèles
+    modeles: 'Modèles', modelesAide: 'Un modèle garde les semaines, phases, jours, séances et feux verts, sans dates.', utiliser: 'Utiliser', supprimerModele: 'Supprimer ce modèle', recuDe: (/** @type {string} */ a) => a ? `reçu de ${a}` : 'reçu par fichier', deLApp: 'de l\'app'
+  },
+  prevue: {
+    titre: 'Séance prévue', nouvelle: 'Une séance seule', modifierTitre: 'Modifier la séance prévue',
+    jour: 'Jour', activite: 'Activité', source: 'Source', moi: 'Moi', titreChamp: 'Titre (facultatif)', salle: 'Salle (facultatif)', aucuneSalle: 'aucune',
+    repeter: 'Répéter', repeterN: (/** @type {number} */ n) => n > 1 ? `${n} semaines` : 'une fois',
+    consigne: 'Consigne', etapes: 'Étapes', sansEtape: 'Pas d\'étape : une séance libre.', planB: 'Plan B', cycle: 'Cycle', semaineDuCycle: (/** @type {string} */ n, /** @type {number} */ k, /** @type {number} */ t, /** @type {string} */ p) => `${n} · S${k}/${t}${p ? ' · ' + p.toLowerCase() : ''}`,
+    creer: 'Prévoir', cree: 'Séance prévue.', creees: (/** @type {number} */ n) => `${n} séances prévues.`,
+    options: 'Options de la séance prévue', deplacer: 'Déplacer à un autre jour', deplacerAide: 'seule cette séance bouge', deplacee: 'Séance déplacée.',
+    copier: 'Copier vers une autre date', copierAide: 'une nouvelle séance prévue, la même', copierBtn: 'Copier', copiee: 'Séance copiée.',
+    sauter: 'Sauter cette séance', raisonAide: 'Pourquoi ? (facultatif, ça aide à comprendre plus tard)', raisons: ['Fatigue', 'Douleur', 'Temps', 'Pas de partenaire', 'Autre'], sansRaison: 'Sans raison',
+    sauteeOk: 'Séance sautée.', plusSautee: 'Ne plus la marquer sautée', sauteeCar: (/** @type {string} */ r) => r ? `Sautée : ${r.toLowerCase()}` : 'Sautée',
+    supprimer: 'Supprimer', supprimee: 'Séance prévue supprimée.', faite: 'Faite', voirSeance: 'Voir la séance faite',
+    commencer: '▶ Commencer', commencerAutreJour: 'Commencer maintenant', pasFaite: 'Jour passé : pas faite.', aujourdhui: 'C\'est aujourd\'hui.',
+    dureeHabituelle: (/** @type {string} */ d) => `durée habituelle ${d}`
+  },
+  minuteur: {
+    titre: 'Minuteur', modes: { chrono: 'Chrono', minuteur: 'Minuteur', intervalles: 'Intervalles' },
+    annuler: 'Annuler', demarrer: 'Démarrer', pause: 'Pause', reprendre: 'Reprendre', tour: 'Tour', fini: 'Fini',
+    travail: 'Travail', pauseLib: 'Pause', series: 'Séries', son: 'Son à la fin', sons: { bip: 'Bip court', aucun: 'Aucun' },
+    travailReste: 'Travail · reste', pauseReste: 'Pause · reste', serieN: (/** @type {number} */ k, /** @type {number} */ n) => `série ${k} / ${n}`,
+    enregistrerComme: (/** @type {string} */ n) => `Enregistrer comme « ${n} »`, nomMinuteur: 'Nom du minuteur', garder: 'Garder ce minuteur', enregistre: 'Minuteur enregistré.',
+    mesMinuteurs: 'Mes minuteurs', aucun: 'Enregistre un réglage pour le relancer d\'un toucher.', lancer: (/** @type {string} */ n) => `Lancer ${n}`, retirer: (/** @type {string} */ n) => `Retirer ${n}`,
+    duree: 'Durée', autre: 'Autre…', minSec: 'Minutes et secondes',
+    repos: 'Repos entre les passages', reposAuto: 'Repos automatique', enCours: (/** @type {string} */ t) => `Minuteur ${t}`,
+    aide: 'Le minuteur continue si tu reviens à la séance ; la bande montre ⏲ avec le temps qui reste.'
   },
   carnet: {
     titre: 'Carnet', semaineDu: (/** @type {string} */ d) => `semaine du ${d}`, cetteSemaine: 'Cette semaine',
@@ -96,8 +217,68 @@ export const T = {
     videTitre: 'Rien cette semaine', vide: 'Ce que tu fais et vis s\'écrit ici, jour par jour.', videEtoiles: 'Marque ★ une séance (son ⋯) pour la retrouver ici.'
   },
   cap: {
-    titre: 'Cap', aVenir: 'Ton cap arrive avec la 0.3', aVenirAide: 'Ici, tu fixeras où tu vas, sur des années :',
-    contenu: ['ta vision (10, 15, 20 ans)', 'tes objectifs : résultat, performance, processus, apprentissage', 'leurs liens, jalons et feux verts', 'tes saisons et leurs cycles']
+    titre: 'Cap', sousTitre: 'vision → saison → cycle', vues: 'Vues de Cap', carte: 'Carte', liste: 'Liste', saisons: 'Saisons',
+    nouvel: '+ Nouvel objectif', nouvelTitre: 'Nouvel objectif', modifierTitre: 'Modifier l\'objectif', toutFacultatif: 'tout est facultatif',
+    sortes: { resultat: ['Résultat', 'cote, croix, classement'], performance: ['Performance', 'un test chiffré'], processus: ['Processus', 'une régularité'], apprentissage: ['Apprentissage', 'un savoir-faire'] },
+    sorteCourt: { resultat: 'résultat', performance: 'perf.', processus: 'processus', apprentissage: 'apprentissage' },
+    horizons: { vision: 'Vision', saison: 'Saison', cycle: 'Cycle', semaine: 'Semaine' },
+    horizonsCourt: { vision: 'vision', saison: 'saison', cycle: 'cycle', semaine: 'semaine' },
+    etats: { nonevalue: 'non évalué', avenir: 'à venir', encours: 'en cours', atteint: 'atteint', nonatteint: 'non atteint', abandonne: 'abandonné' },
+    // carte
+    videTitre: 'Où vas-tu ?', vide: 'Fixe ta vision (sur des années) puis les objectifs qui y mènent : une saison, un cycle, une habitude, un savoir-faire.', premier: 'Fixer un premier objectif',
+    aideCarte: 'Seulement les objectifs en cours et à venir. Toucher un objectif ouvre sa fiche ; appui long pour le relier à un autre.',
+    passes: (/** @type {number} */ n) => `Objectifs passés · ${n}`, passesAide: 'dans Liste',
+    sert: 'sert', servi: (/** @type {number} */ n) => `${n} lien${n > 1 ? 's' : ''}`, sansDate: 'sans date',
+    // liste
+    groupes: { encours: 'En cours', avenir: 'À venir', nonevalue: 'Sans critère', atteint: 'Atteints', nonatteint: 'Non atteints', abandonne: 'Abandonnés' },
+    // relier
+    relier: 'Relier à un autre objectif', relierAide: (/** @type {string} */ t) => `« ${t} » sert…`, relierBoucle: 'impossible : il le sert déjà, de près ou de loin', relie: 'Lien enregistré.', delie: 'Lien retiré.',
+    // fiche
+    fiche: 'Objectif', criteres: 'Critères', aucunCritere: 'Pas de critère : l\'objectif est « non évalué ». Tu peux le marquer atteint toi-même.',
+    commentCalcule: 'Comment c\'est calculé', ceQuiYTravaille: 'Ce qui y travaille', rien: 'Rien encore : relie un cycle (assistant, étape Objectif) ou un autre objectif.',
+    dansLeCarnet: 'Dans le Carnet', carnetAide: 'les séances où un passage a compté', aucuneSeance: 'Aucune séance n\'a encore compté.',
+    noterValeur: '+ Noter une valeur', valeur: 'Valeur', mesureNotee: 'Valeur notée.', autoEval: 'Où tu en es (1 à 5)', acquis: 'Acquis',
+    marquerAtteint: 'Marquer atteint', rouvrir: 'Rouvrir', abandonner: 'Abandonner', reprendre: 'Reprendre', supprimer: 'Supprimer l\'objectif', supprimerAide: 'L\'objectif disparaît, ses liens aussi. Rien n\'est effacé du Carnet.', supprimerOui: 'Supprimer', supprime: 'Objectif supprimé.',
+    atteintLe: (/** @type {string} */ d) => `atteint le ${d}`, dansN: (/** @type {string} */ d) => `dans ${d}`, depuisLe: (/** @type {string} */ d) => `compté depuis le ${d}`,
+    serviPar: 'objectif', cycleServi: 'cycle',
+    // nouvel objectif
+    enMots: 'En quelques mots', enMotsAide: 'ex. 7a en dévers, Doigts +10 %, 3 séances par semaine', sorte: 'Sorte', critere: 'Critère', ajouterCritere: '+ Un autre critère', retirer: 'Retirer',
+    quand: 'Quand', echeance: 'Échéance', sansEcheance: 'Sans date', horizon: 'Horizon', horizonDeduit: (/** @type {string} */ h) => `${h} · déduit de la date`, horizonChoisi: (/** @type {string} */ h) => `${h} · choisi`, horizonAuto: 'Déduire de la date',
+    horizonAide: 'Moins de 3 mois : cycle ; moins de 18 mois : saison ; au-delà ou sans date : vision.', commence: 'Commence', commenceAide: 'les passages comptent à partir de ce jour ; plus tard = à venir',
+    ilSert: 'Il sert', note: 'Note', noteAide: 'pourquoi c\'est important pour toi', enregistre: 'Objectif enregistré.', titreManque: 'Donne-lui quelques mots.',
+    // critères
+    c: {
+      typeCote: 'n blocs ou voies à une cote', coche: 'Un critère à cocher', test: 'Un test chiffré', regularite: 'Une régularité', auto: 'Auto-évaluation de 1 à 5', acquis: 'Case « acquis »',
+      discipline: 'Discipline', bloc: 'Bloc', voie: 'Voie', cote: 'Cote (ou plus dure)', combien: 'Combien de différents', inclinaison: 'Inclinaison', toute: 'toutes',
+      texte: 'Le critère', texteAide: 'ex. finale de l\'Open de Namur', nomTest: 'Test', nomTestAide: 'ex. Suspension 20 mm, Planche', cible: 'Atteindre', unite: 'Unité', uniteAide: 's, kg, cm…', sens: 'Mieux quand', haut: 'plus haut', bas: 'plus bas',
+      seancesSem: 'Séances par semaine', activite: 'Activité', toutes: 'toutes', cibleAuto: 'Niveau visé',
+      phraseCote: (/** @type {number} */ n, /** @type {string} */ c, /** @type {string} */ d, /** @type {string} */ i) => `${n} ${d === 'voie' ? `voie${n > 1 ? 's' : ''}` : `bloc${n > 1 ? 's' : ''}`} ${c} différent${n > 1 ? 's' : ''}${i ? `, en ${i}` : ''}`,
+      phraseTest: (/** @type {string} */ t, /** @type {string} */ v, /** @type {string} */ u, /** @type {boolean} */ bas) => `${t} ${bas ? '≤' : '≥'} ${v}${u ? ' ' + u : ''}`,
+      phraseRegularite: (/** @type {number} */ n, /** @type {string} */ a, /** @type {number} */ w) => `${n} séance${n > 1 ? 's' : ''}${a ? ` de ${a}` : ''} par semaine, ${w} semaines de suite`,
+      phraseAuto: (/** @type {number} */ n) => `auto-évaluation ${n} / 5`, phraseAcquis: 'acquis',
+      infoCote: 'Blocs ou voies différents réussis (✓) à cette cote commune ou plus dure, depuis le début de l\'objectif, toutes salles confondues. Un passage sans bloc précis ne compte pas.',
+      infoTest: 'La dernière valeur notée pour ce test (bouton « + Noter une valeur »). Les tests de la batterie arrivent avec la 1.1.',
+      infoRegularite: 'Séances finies, semaine par semaine (lundi → dimanche), sur les 4 dernières semaines finies ; la semaine en cours ne compte pas encore.',
+      infoAuto: 'Ta propre note, de 1 à 5 : elle se change sur la fiche.', infoCoche: 'Coché à la main.', derniere: (/** @type {string} */ d) => `dernière valeur le ${d}`, aucuneValeur: 'aucune valeur notée'
+    },
+    // saisons
+    saison: (/** @type {number} */ n) => `Saison ${n}`, saisonDu: (/** @type {string} */ a, /** @type {string} */ b) => `${a} → ${b}`, planSaison: 'Plan de saison', nSemaines: (/** @type {number} */ n) => `${n} semaine${n > 1 ? 's' : ''}`,
+    aujourdhui: 'aujourd\'hui', aujourdhuiS: (/** @type {number} */ s, /** @type {string} */ p) => `aujourd'hui · S${s}${p ? ` de ${p}` : ''}`, aucunCycleSaison: 'Aucun cycle dans cette saison.',
+    cyclesSaison: 'Cycles', enCours: 'en cours', fait: 'fait', aVenir: 'à venir', aConstruire: (/** @type {number} */ n) => `à construire · ${n} sem.`,
+    objectifsDates: (/** @type {number} */ n) => `Objectifs datés de la saison · ${n}`, aucunDate: 'Aucun objectif daté dans cette saison.',
+    bilans: 'Bilans', bilanSaison: (/** @type {number} */ n) => `Saison ${n}`, bilanEcrit: (/** @type {string} */ d) => `écrit le ${d}`, bilanAFaire: (/** @type {string} */ m) => `à faire en ${m}`, bilanAEcrire: 'à écrire',
+    ecrireBilan: (/** @type {number} */ n) => `Bilan de la saison ${n}`, bilanQuestions: 'Ce qui a fait progresser ? Ce qui a manqué ? Ce que tu gardes, ce que tu changes pour la saison suivante ?', bilanEnregistre: 'Bilan enregistré.',
+    construire: 'Construire la saison', construireAide: 'à rebours depuis un objectif daté', debutSaison: 'Début de saison', debutSaisonAide: 'Une saison va de ce mois au même mois l\'année suivante.', reglerDebut: 'Mois de début de saison',
+    // construire la saison
+    construireTitre: 'Construire la saison', jusqua: 'Jusqu\'à', choisirObjectif: 'Choisir un objectif daté', aucunObjectifDate: 'Il faut un objectif avec une échéance : fixe-le d\'abord dans Cap.',
+    depuis: (/** @type {string} */ d, /** @type {string} */ apres, /** @type {number} */ n) => `Depuis : ${d}${apres ? ` (après « ${apres} »)` : ''} · ${n} semaine${n > 1 ? 's' : ''}`,
+    proposition: 'Proposition', moins: 'Une semaine de moins', plus: 'Une semaine de plus', ajouterLigne: '+ Ajouter un cycle ou un repos', retirerLigne: 'Retirer',
+    noms: { base: 'Base', construction: 'Construction', realisation: 'Réalisation', decharge: 'Décharge', respiration: 'Repos' },
+    conseil: 'Conseil', conseilObjectif: (/** @type {string} */ t, /** @type {string} */ d, /** @type {number} */ s, /** @type {string} */ p) => `« ${t} » (${d}) tombe en semaine ${s} de ${p} : prévois une semaine plus légère avant.`,
+    conseilDepasse: (/** @type {number} */ n) => `La proposition dépasse l'échéance de ${n} semaine${n > 1 ? 's' : ''}.`, conseilManque: (/** @type {number} */ n) => `Il reste ${n} semaine${n > 1 ? 's' : ''} libre${n > 1 ? 's' : ''} avant l'échéance.`,
+    conseilFin: 'Ce n\'est qu\'un conseil.', creerAide: 'Créer pose les cycles sur la frise, « à construire » ; chacun se remplit ensuite avec « Construire un cycle » (ou le programme d\'un coach).',
+    creerCycles: 'Créer les cycles', cyclesCrees: (/** @type {number} */ n) => `${n} cycle${n > 1 ? 's' : ''} posé${n > 1 ? 's' : ''} sur la saison.`, annuler: 'Annuler', tropCourt: 'L\'échéance est trop proche : pas une semaine entière avant elle.',
+    nomCycle: (/** @type {string} */ p, /** @type {string} */ o) => `${p} · ${o}`
   },
   moi: {
     titre: 'Moi', outils: 'Outils', sansPrenom: 'Mon carnet', cetteAnnee: (/** @type {number} */ a) => `en ${a}`,
@@ -112,12 +293,33 @@ export const T = {
     jamaisTitre: 'Pas encore de sauvegarde', aFaireTitre: 'Sauvegarde à faire', jours: (/** @type {number} */ j) => `jour${j > 1 ? 's' : ''}`,
     derniereLe: (/** @type {string} */ d) => `dernière le ${d}`, chiffrees: 'chiffrée, lisible seulement avec ta clé', cleOk: 'clé de secours gardée', cleAFaire: 'clé de secours à créer',
     sauveIlYa: (/** @type {number} */ j) => j <= 0 ? 'sauvegardé aujourd\'hui' : `sauvegardé il y a ${j} j`,
+    plan: 'Plan', modeles: 'Modèles de cycle', modelesSous: (/** @type {number} */ n) => n ? `${n} à toi, et ceux de l'app` : 'ceux de l\'app ; les tiens et ceux reçus',
+    minuteurs: 'Chrono et minuteurs', minuteursSous: 'intervalles, mes minuteurs',
     lieux: 'Lieux', mesSalles: 'Mes salles', nSalles: (/** @type {number} */ n) => n ? `${n} salle${n > 1 ? 's' : ''} · échelles, secteurs, blocs` : 'aucune pour l\'instant',
     moi: 'Moi', monProfil: 'Mon profil', monProfilSous: 'prénom, discipline',
     reglages: 'Réglages', reglagesApp: 'Apparence, séance, code', reglagesSous: 'thème, repos, ouverture et verrou',
     mesDonneesEnClair: 'Mes données en clair', toutEffacerSous: 'exporter (CSV et JSON) ou tout effacer',
     aide: 'Aide et lexique', version: (/** @type {string} */ v) => `Gᴿ ${v}`, uneErreur: 'une erreur notée (Réglages)', aucuneErreur: 'aucune erreur notée',
-    fichierInconnu: 'Ce fichier n\'est ni une sauvegarde ni une salle Gᴿ.'
+    fichierInconnu: 'Ce fichier n\'est ni une sauvegarde, ni une salle, ni un programme Gᴿ, ni un export de Grimpe.'
+  },
+  // 0.3 : reprendre Grimpe 9.01 (D6)
+  reprise: {
+    titre: 'Reprendre Grimpe', sousTitre: 'export de Grimpe 9.01', exporteLe: (/** @type {string} */ d) => `exporté le ${d}`, de: (/** @type {string} */ p) => p ? `le carnet de ${p}` : 'ton carnet',
+    contenu: 'Ce qui sera repris', periode: (/** @type {string} */ a, /** @type {string} */ b) => `du ${a} au ${b}`,
+    lignes: (/** @type {import('./noyau/importGrimpe.js').ResumeGrimpe} */ r) => [
+      `${r.seances} séance${r.seances > 1 ? 's' : ''} · ${r.passages} passage${r.passages > 1 ? 's' : ''}`,
+      `${r.salles} salle${r.salles > 1 ? 's' : ''} · ${r.blocs} bloc${r.blocs > 1 ? 's' : ''} et voies`,
+      `${r.douleurs} douleur${r.douleurs > 1 ? 's' : ''} · ${r.mesures} mesure${r.mesures > 1 ? 's' : ''}`,
+      `${r.objectifs} objectif${r.objectifs > 1 ? 's' : ''} (grand objectif et jalons)`,
+      `${r.cycles} cycle${r.cycles > 1 ? 's' : ''} · ${r.prevues} séance${r.prevues > 1 ? 's' : ''} prévue${r.prevues > 1 ? 's' : ''} à venir`],
+    pasRepris: 'Pas repris', sansDate: (/** @type {number} */ n) => n > 1 ? `${n} passages sans date : rattachés à leur bloc, hors des calculs` : '1 passage sans date : rattaché à son bloc, hors des calculs',
+    exercices: (/** @type {number} */ n) => `${n} exercice${n > 1 ? 's' : ''} suivi${n > 1 ? 's' : ''} ou fiche${n > 1 ? 's' : ''} à toi : avec la bibliothèque (1.1), en reprenant à nouveau le même fichier`,
+    autres: (/** @type {number} */ n) => `${n} carnet${n > 1 ? 's' : ''} d'autre${n > 1 ? 's' : ''} grimpeur${n > 1 ? 's' : ''} : Gᴿ est le carnet d'un seul athlète`,
+    passees: 'les séances prévues passées et non faites',
+    sansDoublon: 'Reprendre deux fois le même fichier ne crée aucun doublon : ce que tu as changé dans Gᴿ depuis reste.',
+    attention: 'Ce fichier de Grimpe n\'est pas chiffré et contient ta santé. Une fois repris, efface-le de Fichiers (et de partout où il est passé).',
+    reprendre: 'Reprendre', annuler: 'Annuler', attente: 'Reprise en cours…', fait: 'Grimpe repris', ajoutes: (/** @type {number} */ n) => `${n} élément${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} ou mis à jour, sans rien effacer.`,
+    suite: 'Ton grand objectif et ses jalons sont dans Cap ; tes cycles et séances à venir dans Plan ; ton historique dans le Carnet.', terminer: 'Terminer'
   },
   // 0.7.2 : Évolution repensée (D12 modifiée, Q178 à Q183)
   aide: {
@@ -128,9 +330,11 @@ export const T = {
       niveau: { titre: 'Ton niveau', texte: ['Ton niveau est la cote consolidée : la cote la plus dure à laquelle tu as réussi au moins 3 blocs (ou voies) différents ces 4 dernières semaines.', 'Les cotes des salles sont traduites dans l\'échelle commune (Fontainebleau pour le bloc, française pour la voie), grâce à l\'échelle de chaque salle.', 'Un « sec » ne compte pas comme une réussite.'] },
     },
     sujets: /** @type {Array<[string, string[]]>} */ ([
-      ['L\'app en bref', ['Gᴿ est ton carnet d\'athlète. En bas : Cap (où tu vas), Plan (ce qui est prévu et Mon jour), ▶ (commencer), Carnet (ce que tu as fait et vécu), Moi (toi, et tes outils dans ⋯).', 'Cette version (0.1) contient le socle : Mon jour, la séance en salle, le bilan, le Carnet et la sauvegarde. Le reste arrive version par version.']],
+      ['L\'app en bref', ['Gᴿ est ton carnet d\'athlète. En bas : Cap (où tu vas), Plan (ce qui est prévu et Mon jour), ▶ (commencer), Carnet (ce que tu as fait et vécu), Moi (toi, et tes outils dans ⋯).', 'Cette version (0.2) contient le socle (Mon jour, la séance en salle, le bilan, le Carnet, la sauvegarde) et le plan. Le reste arrive version par version.']],
+      ['Le plan', ['Plan a trois vues : Semaine (aujourd\'hui et la semaine), Mois (le calendrier) et Cycle (où en est chaque cycle).', 'Touche + en haut pour ajouter : construire un cycle (7 étapes, toutes facultatives, dans l\'ordre que tu veux), le programme d\'un coach (son texte gardé tel quel), un modèle, un fichier reçu, ou une séance seule.', 'Plusieurs plans vivent ensemble (le coach pour la grimpe, toi pour la prépa) : chaque séance montre sa source, M pour toi, l\'initiale du coach sinon. Les alertes (jours de grimpe collés, trop de séances) regardent l\'ensemble et ne bloquent jamais.', 'La séance du jour se déplace, se modifie ou se saute sur place. En Mois, un appui long sur un jour prévu puis un autre jour la déplace.', 'Une séance commencée d\'une séance prévue garde sa liste « Au programme », à cocher dans l\'ordre que tu veux.']],
+      ['Chrono et minuteur', ['⏲ dans la bande de la séance ouvre le chrono, le minuteur et les intervalles (travail, pause, séries, par exemple 3 min de pan, 3 min de pause, × 3).', 'Enregistre un réglage sous un nom pour le relancer d\'un toucher. Le minuteur continue quand tu reviens à la séance : la bande montre le temps qui reste.', 'Le repos entre les passages se règle aussi là.']],
       ['Mon jour', ['En tête de Plan : ta nuit (1 à 5, heures si tu veux), ta forme (5 niveaux) et tes douleurs. Une fois par jour, tout est facultatif.', 'Une douleur reste « en cours » jusqu\'à ce que tu dises qu\'elle est passée (la question revient le lendemain), ou 14 jours.']],
-      ['Noter une séance', ['Touche ▶ : choisis l\'activité et la salle (la dernière utilisée est proposée).', 'Touche une tuile puis ✓ (réussi), sec (arrivé en haut avec du repos sur la corde) ou ✗. Après un ✓, une rangée de 5 s propose « Facile · Correct · Arraché » (et « À vue » au premier essai) : c\'est facultatif.', 'La bande du haut montre la durée et le repos : il part seul après chaque passage noté ; un toucher l\'arrête ou le relance. ⏸ met en pause, ⏲ règle sa durée.', 'Beaucoup de blocs ? Ils sont rangés par secteur (ou ligne, couleur, niveau) ; chaque groupe se replie.', 'Le bilan se complète quand tu veux : « Plus tard » le garde dans Plan.']],
+      ['Noter une séance', ['Touche ▶ : choisis l\'activité et la salle (la dernière utilisée est proposée).', 'Touche une tuile puis ✓ (réussi), sec (arrivé en haut avec du repos sur la corde) ou ✗. Après un ✓, une rangée de 5 s propose « Facile · Correct · Arraché » (et « À vue » au premier essai) : c\'est facultatif.', 'La bande du haut montre la durée et le repos : il part seul après chaque passage noté ; un toucher l\'arrête ou le relance. ⏸ met en pause, ⏲ ouvre le minuteur (et la durée du repos).', 'Beaucoup de blocs ? Ils sont rangés par secteur (ou ligne, couleur, niveau) ; chaque groupe se replie.', 'Le bilan se complète quand tu veux : « Plus tard » le garde dans Plan.']],
       ['Le Carnet', ['Le fil de tes jours, semaine par semaine : Mon jour en petits signes, puis tes séances et douleurs. Touche une séance pour la relire ou la modifier, un jour pour noter sa nuit ou sa forme après coup.', '★ : marque une séance comme moment fort (son ⋯).']],
       ['Sauvegarde et sécurité', ['Tout reste sur ce téléphone, chiffré, rangé par année. Pas de serveur, pas de compte.', 'Sauvegarde chaque semaine (Moi › ⋯ › Mes données) et garde ta clé de secours (12 mots) : sans elles, rien ne peut être récupéré.', 'Mes données › En clair donne tes tableaux pour Excel et tout ton carnet en JSON, lisibles sans l\'app (non chiffrés).']]
     ]),
@@ -239,7 +443,10 @@ export const T = {
     sansSalle: 'Ajoute d\'abord une salle (Moi › ⋯ › Mes salles) pour noter tes blocs et tes voies.',
     deMonJour: 'de Mon jour', reposParDefaut: 'Repos par défaut', reposAideActivite: (/** @type {string} */ a) => `Pour chaque séance de ${a.toLowerCase()} ; il part seul après chaque passage noté.`,
     seanceLib: 'Séance', enPauseLib: 'En pause', reposAutoLib: 'Repos · auto', reposAutoTitre: 'Repos automatique', reposAutoAide: 'il part seul après chaque passage noté ; un toucher l\'arrête',
-    minuteurPlusTard: 'Le minuteur à intervalles (3 min de pan, 3 min de pause, × 3…) arrive avec la prochaine version.',
+    minuteur: 'Minuteur',
+    auProgramme: 'Au programme', auProgrammeN: (/** @type {number} */ f, /** @type {number} */ n) => `Au programme · ${f}/${n}`, plusEtape: '+ Étape', nouvelleEtape: 'Nouvelle étape', etapeAjoutee: 'Étape ajoutée.',
+    cocher: (/** @type {string} */ e) => `Fait : ${e}`, ceQueJeFais: 'Ce que je fais', ceQueJeFaisAide: 'Ajoute tes exercices pour les cocher au fil de la séance (facultatif).',
+    quelleSeance: 'Quelle séance ?', libre: 'Séance libre', prevueDe: (/** @type {string} */ t) => `${t} (prévue)`,
     rangesPar: 'Rangés par', rangements: { secteur: 'Secteur', ligne: 'Ligne', couleur: 'Couleur', niveau: 'Niveau' },
     sansSecteur: 'Sans secteur', ligneN: (/** @type {string} */ l) => `Ligne ${l}`, sansLigne: 'Sans ligne', coteN: (/** @type {string} */ n, /** @type {string} */ eq) => eq && eq !== n ? `${n} · ≈ ${eq}` : n, sansCote: 'Sans cote',
     blocsTentes: (/** @type {number} */ n, /** @type {number} */ t, /** @type {string} */ a) => `${n} ${a === 'voie' ? 'voie' : 'bloc'}${n > 1 ? 's' : ''} · ${t} tenté${a === 'voie' ? 'e' : ''}${t > 1 ? 's' : ''}`,
@@ -273,7 +480,7 @@ export const T = {
   },
   bilan: {
     premieres: 'Premières réussites',
-    titre: (/** @type {string} */ d) => `Bilan · ${d}`, titreCourt: 'Bilan', reprendre: 'Reprendre la séance', reussisEssayes: 'réussis / essayés', meilleureCourt: 'meilleure', plan: 'plan',
+    titre: (/** @type {string} */ d) => `Bilan · ${d}`, titreCourt: 'Bilan', reprendre: 'Reprendre la séance', reussisEssayes: 'réussis / essayés', meilleureCourt: 'meilleure', plan: 'plan', etapesFaites: 'étapes faites', suivie: (/** @type {string} */ t) => `Séance prévue : ${t}`,
     commentCetait: 'Comment c\'était', aucuneDouleur: 'Aucune douleur', duree: 'durée', passages: (/** @type {number} */ ok, /** @type {number} */ e) => `passages · ${ok} ✓ · ${e} ✗`, meilleure: 'meilleure ✓, échelle commune',
     heures: 'Corriger les heures', debut: 'Début', finH: 'Fin',
     finAuto: 'Séance arrêtée d\'office à l\'heure du dernier passage (3 h sans rien noter). Corrige les heures si besoin.',
@@ -328,7 +535,7 @@ export const T = {
   csv: {
     titre: 'Exporter en clair', aide1: 'Un fichier ', aide2: ' : un tableau par sorte de données, lisible dans Excel (point-virgule, virgule décimale), et tout en JSON documenté (donnees.json, LISEZMOI.txt), lisible sans l\'app.',
     lignes: (/** @type {number} */ n) => `${n} ligne${n > 1 ? 's' : ''}`,
-    attention1: 'Ce fichier ', attention2: 'n\'est pas chiffré', attention3: ' et contient ta santé : douleurs, forme, nuit et notes. Garde-le pour toi.',
+    attention1: 'Ce fichier ', attention2: 'n\'est pas chiffré', attention3: ' et contient ta santé : douleurs, forme, nuit, mesures et notes. Garde-le pour toi.',
     exporter: 'Exporter', pret: 'Export prêt.'
   },
   reglages: {

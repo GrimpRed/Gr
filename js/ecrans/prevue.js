@@ -1,0 +1,206 @@
+// Une séance prévue (0.2, toile page 20) : sa fiche, « Une séance seule » (P4), et les gestes
+// sur place de la carte du jour (Q254.1) : Déplacer · Modifier · Sauter (raison en puces).
+
+import { h, afficher, panneau, message } from './dom.js';
+import { T } from '../textes.js';
+import * as coffre from '../stockage/coffre.js';
+import { ajouter, changer, supprimer } from '../session.js';
+import { lire } from '../noyau/modele.js';
+import { statut, seanceDe, etapesDe, minuit, plusJours, etatCycle, dureeHabituelle } from '../noyau/plan.js';
+import { hm } from '../noyau/calculs.js';
+import { P, date, nomAct, nomPhase, mesSeances, mesCoachs, prevuesDu, rondSource, sourceDe, titrePrevue, nomCycle, lettreAct } from './plancommun.js';
+import { choisirCoach } from './assistant.js';
+import { demarrerSeance } from './seance.js';
+import { seancePassee } from './journal.js';
+import { disciplinesDe } from './salles.js';
+import { roue, nombres } from './roue.js';
+
+/** @typedef {import('../noyau/modele.js').Element} Element */
+
+const V = T.prevue;
+const ACTS = /** @type {const} */ (['bloc', 'voie', 'maison', 'course']);
+
+/** AAAA-MM-JJ d'un instant (heure locale), pour un champ date. @param {number} t */
+export const iso = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/** Minuit local d'un champ date. @param {string} v */
+export const depuisIso = (v) => { const [a, m, j] = v.split('-').map(Number); return new Date(a, m - 1, j).getTime(); };
+
+/**
+ * Fiche d'une séance prévue : en-tête à la couleur de l'activité, source, consigne, étapes, plan B.
+ * @param {HTMLElement} racine @param {string} id @param {() => void} retour @param {(id: string) => void} ouvrirSeance
+ */
+export function fichePrevue(racine, id, retour, ouvrirSeance) {
+  const p = coffre.trouver(id);
+  if (!p || lire(p, 'supprime', false)) { retour(); return; }
+  const ici = () => fichePrevue(racine, id, retour, ouvrirSeance);
+  const act = String(lire(p, 'activite', 'bloc'));
+  const jour = Number(lire(p, 'jour', 0));
+  const salle = coffre.trouver(String(lire(p, 'salle', '')));
+  const seances = mesSeances();
+  const st = statut(p, seances);
+  const faite = seanceDe(p, seances);
+  const etapes = etapesDe(p);
+  const cycle = coffre.trouver(String(lire(p, 'cycle', '')));
+  const ec = cycle ? etatCycle(cycle, prevuesDu(cycle), seances, jour) : null;
+  const dh = dureeHabituelle(seances, act);
+  const duree = Number(lire(p, 'duree', 0));
+  const src = sourceDe(p);
+  afficher(racine, h('section.ecran',
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', V.titre),
+      h('button.icone', { 'aria-label': V.options, on: { click: () => optionsPrevue(racine, p, ici, retour) } }, '⋯')),
+    h('div.contenu',
+      h('section.entete-act', { class: act },
+        h('span.ligne-titre', h('span.pilule-claire', nomAct(act)), h('span.petit', [date(jour, { weekday: 'long', day: 'numeric', month: 'short' }), salle ? String(lire(salle, 'nom', '')) : ''].filter(Boolean).join(' · '))),
+        h('b.titre-act', titrePrevue(p)),
+        h('span.ligne-source', rondSource(p), h('span.petit', src.long)),
+        cycle && ec && h('span.petit', V.semaineDuCycle(nomCycle(cycle), Number(lire(p, 'semaine', ec.semaine)) + 1, ec.semaines, nomPhase(String((/** @type {string[]} */ (lire(cycle, 'phases', []))[Number(lire(p, 'semaine', 0))] ?? ''))))),
+        (duree || dh) && h('span.petit', duree ? P.environ(duree) : V.dureeHabituelle(hm(dh ?? 0))),
+        st === 'sautee' && h('span.petit', V.sauteeCar(String(lire(p, 'raisonSaut', '')))),
+        st === 'passee' && h('span.petit', V.pasFaite),
+        st === 'aujourdhui' && h('b', { style: 'font-size:13px' }, V.aujourdhui)),
+      lire(p, 'consigne', '') && h('section.carte', h('h2', V.consigne), h('span', { style: 'font-size:14px;line-height:1.45;white-space:pre-line' }, String(lire(p, 'consigne', '')))),
+      h('section.carte', { style: 'gap:2px' }, h('h2', V.etapes),
+        ...(etapes.length ? etapes.map(e => h('div.etape-coche', h('span.coche', { 'aria-hidden': 'true' }), h('span.lib', e))) : [h('span.petit', V.sansEtape)])),
+      lire(p, 'planB', '') && h('section.carte', h('h2', V.planB), h('span', { style: 'font-size:14px;line-height:1.45' }, String(lire(p, 'planB', ''))))),
+    h('div.bas',
+      faite
+        ? h('button.btn', { on: { click: () => lire(faite, 'fin', 0) ? seancePassee(racine, faite.id, ici) : ouvrirSeance(faite.id) } }, V.voirSeance)
+        : h('button.btn.principal', { on: { click: () => demarrerSeance(s => ouvrirSeance(s.id), p) } }, st === 'aujourdhui' ? V.commencer : V.commencerAutreJour))));
+}
+
+/** Le ⋯ d'une séance prévue. @param {HTMLElement} racine @param {Element} p @param {() => void} ici @param {() => void} retour */
+function optionsPrevue(racine, p, ici, retour) {
+  const st = statut(p, mesSeances());
+  panneau(V.options, fermer => [h('div.lignes',
+    h('button.ligne', { on: { click: () => { fermer(); editeurPrevue(racine, ici, { existante: p }); } } }, h('span.lib', P.modifier), h('span.val', '›')),
+    h('button.ligne', { on: { click: () => { fermer(); deplacer(p, ici); } } }, h('span.lib', V.deplacer, h('span.petit', V.deplacerAide)), h('span.val', '›')),
+    h('button.ligne', { on: { click: () => { fermer(); copier(p, ici); } } }, h('span.lib', V.copier, h('span.petit', V.copierAide)), h('span.val', '›')),
+    st !== 'faite' && st !== 'en-cours' && h('button.ligne', { on: { click: async () => { fermer(); if (st === 'sautee') { await changer(p, { sautee: false, raisonSaut: '' }); ici(); } else sauter(p, ici); } } },
+      h('span.lib', st === 'sautee' ? V.plusSautee : V.sauter), h('span.val', '›')),
+    h('button.ligne', { on: { click: async () => { fermer(); const r = await supprimer([p]); retour(); message(V.supprimee, { annuler: async () => { await r(); retour(); } }); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, V.supprimer)))]);
+}
+
+/** Q63 : déplacer une séance prévue à un autre jour (seule cette séance bouge). @param {Element} p @param {() => void} apres */
+export function deplacer(p, apres) {
+  const jour = Number(lire(p, 'jour', 0));
+  panneau(V.deplacer, fermer => {
+    const c = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: iso(jour), 'aria-label': V.jour }));
+    return [h('span.petit', V.deplacerAide), h('label.champ', V.jour, c),
+      h('button.btn.principal', { on: { click: async () => {
+        if (!c.value) return;
+        await deplacerVers(p, depuisIso(c.value)); fermer(); message(V.deplacee); apres();
+      } } }, T.enregistrer)];
+  });
+}
+
+/** Déplace une prévue à un jour (minuit) ; elle garde ce jour même si son cycle change ensuite. @param {Element} p @param {number} jour */
+export async function deplacerVers(p, jour) {
+  const el = coffre.trouver(p.id) ?? p;
+  await changer(el, { jour: minuit(jour), deplacee: true });
+}
+
+/** Q158 : copier une séance prévue vers une autre date. @param {Element} p @param {() => void} apres */
+function copier(p, apres) {
+  panneau(V.copier, fermer => {
+    const c = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: iso(plusJours(Number(lire(p, 'jour', 0)), 7)), 'aria-label': V.jour }));
+    return [h('span.petit', V.copierAide), h('label.champ', V.jour, c),
+      h('button.btn.principal', { on: { click: async () => {
+        if (!c.value) return;
+        const garder = ['activite', 'titre', 'consigne', 'etapes', 'planB', 'duree', 'salle', 'source', 'coach'];
+        await ajouter('prevue', { ...Object.fromEntries(garder.map(k => [k, lire(p, k)]).filter(([, v]) => v !== undefined)), jour: depuisIso(c.value) });
+        fermer(); message(V.copiee); apres();
+      } } }, V.copierBtn)];
+  });
+}
+
+/** Sauter une séance prévue, avec une raison en puces (K : Fatigue · Douleur · Temps · Pas de partenaire · Autre). @param {Element} p @param {() => void} apres */
+export function sauter(p, apres) {
+  panneau(V.sauter, fermer => [h('span.petit', V.raisonAide),
+    h('div.filtres', ...V.raisons.map(r => h('button.puce', { on: { click: async () => { await changer(p, { sautee: true, raisonSaut: r }); fermer(); message(V.sauteeOk); apres(); } } }, r))),
+    h('button.btn', { on: { click: async () => { await changer(p, { sautee: true, raisonSaut: '' }); fermer(); message(V.sauteeOk); apres(); } } }, V.sansRaison)]);
+}
+
+/**
+ * « Une séance seule » (P4) ou modifier une séance prévue : jour, activité, source, titre, salle,
+ * durée, consigne, étapes (une par ligne), plan B ; répéter n semaines pour une nouvelle.
+ * @param {HTMLElement} racine @param {() => void} retour
+ * @param {{existante?: Element, jour?: number}} [o]
+ */
+export function editeurPrevue(racine, retour, o = {}) {
+  const p = o.existante;
+  const v = (/** @type {string} */ k, /** @type {unknown} */ d) => p ? lire(p, k, d) : d;
+  const etat = {
+    jour: Number(v('jour', 0)) || o.jour || minuit(Date.now()), activite: String(v('activite', 'bloc')), source: String(v('source', 'moi')), coach: String(v('coach', '')),
+    titre: String(v('titre', '')), salle: String(v('salle', '')), duree: Number(v('duree', 0)), consigne: String(v('consigne', '')),
+    etapes: etapesDe(p ?? { etapes: [] }).join('\n'), planB: String(v('planB', '')), repeter: 1
+  };
+  const zone = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
+  const dessiner = () => {
+    const salles = coffre.liste('salle').filter(s => disciplinesDe(s).includes(/** @type {any} */ (etat.activite)));
+    const coach = coffre.trouver(etat.coach);
+    const champ = (/** @type {string} */ lib, /** @type {HTMLElement} */ el) => h('label.champ', lib, el);
+    const entree = (/** @type {'titre'|'consigne'|'etapes'|'planB'} */ k, /** @type {string} */ lib, multi = false) => {
+      const el = /** @type {HTMLInputElement} */ (h(multi ? 'textarea.texte' : 'input.texte', { rows: multi ? 4 : undefined, maxlength: multi ? 2000 : 80, 'aria-label': lib, on: { input: (/** @type {Event} */ e) => { etat[k] = /** @type {HTMLInputElement} */ (e.target).value; } } }));
+      el.value = etat[k];
+      return champ(lib, el);
+    };
+    const jourEl = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: iso(etat.jour), 'aria-label': V.jour, on: { change: (/** @type {Event} */ e) => { const x = /** @type {HTMLInputElement} */ (e.target).value; if (x) etat.jour = depuisIso(x); } } }));
+    zone.replaceChildren(...[
+      champ(V.jour, jourEl),
+      h('div.boites', { role: 'group', 'aria-label': V.activite, style: 'grid-template-columns:repeat(4,1fr)' },
+        ...ACTS.map(a => h('button.boite.activite', { class: a, 'aria-pressed': String(etat.activite === a), on: { click: () => { etat.activite = a; dessiner(); } } }, nomAct(a)))),
+      h('div.lignes',
+        h('button.ligne', { on: { click: () => choisirCoach(etat.source === 'coach' ? etat.coach : 'moi', id => { if (id === 'moi') { etat.source = 'moi'; etat.coach = ''; } else { etat.source = 'coach'; etat.coach = id; } dessiner(); }, true) } },
+          h('span.lib', V.source), h('span.val', etat.source === 'coach' ? (coach ? String(lire(coach, 'nom', '')) : '?') : V.moi), h('span.val', '›')),
+        salles.length > 0 && h('button.ligne', { on: { click: () => roue(V.salle, [{ valeurs: [{ v: '', t: V.aucuneSalle }, ...salles.map(s => ({ v: s.id, t: String(lire(s, 'nom', '')) }))], choix: etat.salle }], ([x]) => { etat.salle = String(x); dessiner(); }) } },
+          h('span.lib', V.salle), h('span.val', salles.find(s => s.id === etat.salle) ? String(lire(/** @type {Element} */ (salles.find(s => s.id === etat.salle)), 'nom', '')) : V.aucuneSalle), h('span.val', '›')),
+        h('button.ligne', { on: { click: () => roue(C2.dureeMin, [{ valeurs: [{ v: 0, t: '—' }, ...nombres(15, 240, 15, n => P.environ(n))], choix: etat.duree }], ([x]) => { etat.duree = Number(x); dessiner(); }) } },
+          h('span.lib', C2.dureeMin), h('span.val', etat.duree ? P.environ(etat.duree) : '—'), h('span.val', '›')),
+        !p && h('button.ligne', { on: { click: () => roue(V.repeter, [{ valeurs: nombres(1, 12, 1, V.repeterN), choix: etat.repeter }], ([x]) => { etat.repeter = Number(x); dessiner(); }) } },
+          h('span.lib', V.repeter), h('span.val', V.repeterN(etat.repeter)), h('span.val', '›'))),
+      entree('titre', V.titreChamp),
+      entree('consigne', V.consigne, true),
+      entree('etapes', C2.etapesUneParLigne, true),
+      entree('planB', C2.planB)
+    ].filter(x => x instanceof Node));
+  };
+  dessiner();
+  const enregistrer = async () => {
+    const valeurs = { activite: etat.activite, source: etat.source, coach: etat.source === 'coach' ? etat.coach : '', titre: etat.titre.trim(), salle: etat.salle, duree: etat.duree,
+      consigne: etat.consigne.trim(), etapes: etat.etapes.split('\n').map(x => x.trim()).filter(Boolean), planB: etat.planB.trim() };
+    if (p) {
+      const el = coffre.trouver(p.id) ?? p;
+      const jourChange = minuit(Number(lire(el, 'jour', 0))) !== minuit(etat.jour);
+      await changer(el, { ...valeurs, jour: minuit(etat.jour), ...(jourChange ? { deplacee: true } : {}) });
+      message(T.enregistrer + ' ✓');
+    } else {
+      for (let i = 0; i < etat.repeter; i++) await ajouter('prevue', { ...valeurs, jour: plusJours(etat.jour, 7 * i) });
+      message(etat.repeter > 1 ? V.creees(etat.repeter) : V.cree);
+    }
+    retour();
+  };
+  afficher(racine, h('section.ecran',
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', p ? V.modifierTitre : V.nouvelle)),
+    h('div.contenu', zone),
+    h('div.bas.rangee', h('button.btn', { on: { click: retour } }, T.cycle.annuler), h('button.btn.principal', { on: { click: enregistrer } }, p ? T.enregistrer : V.creer))));
+}
+const C2 = T.cycle;
+
+/** Une ligne « séance prévue » (Semaine, Mois) : lettre, titre, jour · salle · durée, source, état. @param {Element} p @param {Element[]} seances @param {() => void} f */
+export function lignePrevue(p, seances, f) {
+  const act = String(lire(p, 'activite', 'bloc'));
+  const st = statut(p, seances);
+  const salle = coffre.trouver(String(lire(p, 'salle', '')));
+  const duree = Number(lire(p, 'duree', 0));
+  const infos = [date(Number(lire(p, 'jour', 0)), { weekday: 'short' }), salle ? String(lire(salle, 'nom', '')) : '', duree ? P.environ(duree) : '', lire(p, 'planB', '') ? T.cycle.planBCourt : ''].filter(Boolean);
+  const lib = { aujourdhui: P.aujourdhuiCourt, avenir: P.prevu, sautee: P.sautee, passee: P.passee, 'en-cours': P.enCours, faite: P.fait }[st];
+  return h('button.ligne-fil.prevue', { class: st, on: { click: f } },
+    lettreAct(act),
+    h('span.corps-fil', h('b', `${nomAct(act)} · ${titrePrevue(p)}`), h('span.petit', infos.join(' · '))),
+    rondSource(p),
+    h('span.etat-fil', { class: st }, lib),
+    h('span.fleche', '›'));
+}
+
+/** Liste des coachs pour un choix (réutilisée). */
+export const coachsListe = () => mesCoachs();

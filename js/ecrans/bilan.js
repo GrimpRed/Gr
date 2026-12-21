@@ -140,6 +140,10 @@ export function ecranBilan(racine, id, retour) {
   };
 
   const debut = Number(lire(seance, 'debut', 0)), finT = Number(lire(seance, 'fin', 0));
+  /** @type {string[]} */
+  const etapes = lire(seance, 'etapes', []);
+  const faitesEt = (/** @type {number[]} */ (lire(seance, 'etapesFaites', []))).filter(i => i < etapes.length).length;
+  const prevue = coffre.trouver(String(lire(seance, 'prevue', '')));
   const douleurs = coffre.liste('douleur').filter(d => lire(d, 'seance') === id);
   const reprendre = async () => { await changer(seance, { fin: 0, bilanFait: false }); ecranSeance(racine, id, { retour, bilan: (/** @type {string} */ i) => ecranBilan(racine, i, retour) }); };
   const chiffre = (/** @type {string} */ v, /** @type {string} */ l) => h('span.chiffre-act', h('b', v), h('span', l));
@@ -157,7 +161,10 @@ export function ecranBilan(racine, id, retour) {
         h('div.chiffres-act',
           chiffre(hm(r.duree), B.duree),
           (act === 'bloc' || act === 'voie') && chiffre(`${r.ok}/${r.passages}`, B.reussisEssayes),
-          r.meilleure && chiffre(r.meilleure.eq, B.meilleureCourt))),
+          r.meilleure && chiffre(r.meilleure.eq, B.meilleureCourt),
+          // 0.2 : « Plan : n étapes sur N » (Q75 repris)
+          etapes.length > 0 && chiffre(`${faitesEt}/${etapes.length}`, B.etapesFaites)),
+        prevue && h('span.petit', B.suivie(String(lire(prevue, 'titre', '')) || T.seance.activites[/** @type {'bloc'} */ (act)]))),
       lire(seance, 'finAuto', false) && h('div.rappel', { style: 'padding:10px 12px' }, h('span', B.finAuto)),
       // K3 : l'effort en tête du bilan ; la forme est celle de Mon jour
       h('section.carte', h('h2', B.effort, h('span.petit', B.facultatif)),

@@ -1,7 +1,7 @@
 // Organisation de Gᴿ (D16, toile page 19) : barre flottante Cap · Plan · ▶ · Carnet · Moi.
 // L'app s'ouvre sur Plan, avec « Mon jour » en tête (Q249). ▶ est la seule entrée pour
 // commencer une séance ; pendant une séance, il montre le chrono et y ramène.
-// En 0.1, Cap et Moi sont encore « à venir » (Outils est dans le ⋯ de Moi).
+// 0.3 : Cap (objectifs, saisons). Moi est encore « à venir » (Outils est dans le ⋯ de Moi).
 
 import { h, afficher, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
@@ -12,7 +12,8 @@ import { duree, hm } from '../noyau/calculs.js';
 import { garderEveille } from '../adaptateurs/eveil.js';
 import { ongletPlan } from './plan.js';
 import { ongletCarnet } from './carnet.js';
-import { ongletMoi, ongletCap } from './moi.js';
+import { ongletMoi } from './moi.js';
+import { ongletCap } from './cap.js';
 
 /** @typedef {'cap'|'plan'|'carnet'|'moi'} Onglet */
 
@@ -32,7 +33,7 @@ export function afficherPrincipal(racine, onglet = 'plan', actions) {
 
   /** @type {Record<Onglet, () => HTMLElement[]>} */
   const vues = {
-    cap: () => ongletCap(),
+    cap: () => ongletCap(racine, { revenir: () => aller('cap') }),
     plan: () => ongletPlan(racine, { revenir: () => aller('plan'), ouvrirSeance, bilan: (id) => ecranBilan(racine, id, () => aller('plan')), effacer }),
     carnet: () => ongletCarnet(racine, { revenir: () => aller('carnet') }),
     moi: () => ongletMoi(racine, { revenir: () => aller('moi'), effacer })

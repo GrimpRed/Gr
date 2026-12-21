@@ -21,6 +21,8 @@ import { vibrer } from '../adaptateurs/vibrer.js';
 import { garderEveille } from '../adaptateurs/eveil.js';
 import { preparerSon, bip } from '../adaptateurs/son.js';
 import { boutonsForme, cleDuJour, formeDu, noterJour, rondForme } from './monjour.js';
+import { statut, etapesDe, prevuesEntre, minuit, plusJours } from '../noyau/plan.js';
+import { ecranMinuteur, minuteurEnCours, ticMinuteur } from './minuteur.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {'bloc'|'voie'|'maison'|'course'} Activite */
@@ -44,16 +46,23 @@ export const fixerReposAuto = (oui) => localStorage.setItem('gr-repos-auto', oui
 const rangementVoulu = () => /** @type {Rangement} */ (localStorage.getItem('gr-rangement') || 'secteur');
 
 /**
- * ▶ Départ (S1) : l'activité, le lieu (le dernier utilisé pour l'activité, R20),
- * la forme de Mon jour (demandée si elle manque), le repos par défaut.
+ * ▶ Départ (S1) : la séance prévue en premier (0.2 : « Quelle séance ? », prévue ou libre), puis
+ * l'activité, le lieu (le dernier utilisé pour l'activité, R20), la forme de Mon jour (demandée
+ * si elle manque), le repos par défaut.
  * @param {(seance: Element) => void} fini
+ * @param {Element} [prevueChoisie] une séance prévue (carte du jour, fiche) : proposée d'office
  */
-export function demarrerSeance(fini) {
+export function demarrerSeance(fini, prevueChoisie) {
   const profil = coffre.liste('profil').find(p => p.carnet === monCarnet());
   const salles = coffre.liste('salle');
   const discipline = String(profil ? lire(profil, 'discipline', 'bloc') : 'bloc');
-  /** @type {{activite: Activite, salle: string, assurage: string, forme: number}} */
-  const etat = { activite: /** @type {Activite} */ (discipline === 'voie' ? 'voie' : 'bloc'), salle: '', assurage: 'moulinette', forme: formeDu() };
+  const auj = minuit(Date.now());
+  const toutes = coffre.liste('seance').filter(s => s.carnet === monCarnet());
+  // les séances prévues aujourd'hui, pas encore faites (et celle qu'on a touchée, d'un autre jour)
+  const prevues = prevuesEntre(coffre.liste('prevue').filter(p => p.carnet === monCarnet()), auj, plusJours(auj, 1)).filter(p => statut(p, toutes) === 'aujourdhui');
+  if (prevueChoisie && !prevues.some(p => p.id === prevueChoisie.id)) prevues.unshift(prevueChoisie);
+  /** @type {{activite: Activite, salle: string, assurage: string, forme: number, prevue: string}} */
+  const etat = { activite: /** @type {Activite} */ (discipline === 'voie' ? 'voie' : 'bloc'), salle: '', assurage: 'moulinette', forme: formeDu(), prevue: prevueChoisie?.id ?? prevues[0]?.id ?? '' };
   const dejaForme = etat.forme > 0;
   const mesSeances = coffre.liste('seance').filter(s => s.carnet === monCarnet());
   const salleDe = (/** @type {Activite} */ a) => {
@@ -66,6 +75,16 @@ export function demarrerSeance(fini) {
   const derniereAct = mesSeances.sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)))[0];
   if (derniereAct) etat.activite = /** @type {Activite} */ (String(lire(derniereAct, 'activite', etat.activite)));
   etat.salle = salleDe(etat.activite);
+  /** Choisir la séance prévue (ou « libre ») : l'activité et la salle viennent du plan. @param {string} id */
+  const suivre = (id) => {
+    etat.prevue = id;
+    const p = prevues.find(x => x.id === id);
+    if (!p) return;
+    etat.activite = /** @type {Activite} */ (String(lire(p, 'activite', etat.activite)));
+    const sp = String(lire(p, 'salle', ''));
+    etat.salle = salles.some(x => x.id === sp) ? sp : salleDe(etat.activite);
+  };
+  suivre(etat.prevue);
   const derniere = mesSeances.filter(s => lire(s, 'prochaineFois', '')).sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)))[0];
   const zone = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
   const dessiner = () => {
@@ -73,8 +92,15 @@ export function demarrerSeance(fini) {
     const sallesOk = salles.filter(s => disciplinesDe(s).includes(/** @type {any} */ (etat.activite)));
     if (avecSalle && !sallesOk.some(s => s.id === etat.salle)) etat.salle = sallesOk[0]?.id ?? '';
     const rep = reposParDefaut(etat.activite);
+    const choisie = prevues.find(x => x.id === etat.prevue);
     zone.replaceChildren(...[
-      h('div.boites', { role: 'group', 'aria-label': X.activite, style: 'grid-template-columns:repeat(4,1fr)' },
+      prevues.length > 0 && h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('span.etiquette', X.quelleSeance),
+        h('div.lignes', ...[...prevues, null].map(p => h('button.ligne', { role: 'radio', 'aria-checked': String(p ? etat.prevue === p.id : !etat.prevue), on: { click: () => { if (p) suivre(p.id); else etat.prevue = ''; dessiner(); } } },
+          h('span.radio-rond', { 'aria-hidden': 'true' }),
+          h('span.lib', p ? X.prevueDe(String(lire(p, 'titre', '')) || X.activites[/** @type {Activite} */ (String(lire(p, 'activite', 'bloc')))]) : X.libre,
+            p && h('span.petit', [X.activites[/** @type {Activite} */ (String(lire(p, 'activite', 'bloc')))], etapesDe(p).length ? T.cycle.nEtapes(etapesDe(p).length) : ''].filter(Boolean).join(' · ')))))),
+        choisie && lire(choisie, 'consigne', '') && h('div.rappel', { style: 'padding:10px 12px' }, h('span', String(lire(choisie, 'consigne', ''))))),
+      !choisie && h('div.boites', { role: 'group', 'aria-label': X.activite, style: 'grid-template-columns:repeat(4,1fr)' },
         ...ACTIVITES.map(a => h('button.boite.activite', { class: a, 'aria-pressed': String(etat.activite === a), style: 'min-height:64px;flex-direction:column', on: { click: () => { etat.activite = a; etat.salle = salleDe(a); dessiner(); } } },
           picto(PICTOS[a], { taille: 22 }), X.activites[a]))),
       avecSalle && (sallesOk.length ? ligneSalle(sallesOk, etat.salle, (/** @type {string} */ id) => { etat.salle = id; dessiner(); }) : h('p.aide', X.sansSalle)),
@@ -97,7 +123,10 @@ export function demarrerSeance(fini) {
       const avecSalle = etat.activite === 'bloc' || etat.activite === 'voie';
       if (!dejaForme && etat.forme) await noterJour(cleDuJour(), { forme: etat.forme });
       preparerSon();
-      const s = await ajouter('seance', { activite: etat.activite, salle: avecSalle ? etat.salle : '', debut: Date.now(), pauses: [], assurage: etat.activite === 'voie' ? etat.assurage : '', bilanFait: false });
+      const p = prevues.find(x => x.id === etat.prevue);
+      // la séance garde sa copie des étapes : journal et plan restent séparés
+      const s = await ajouter('seance', { activite: etat.activite, salle: avecSalle ? etat.salle : '', debut: Date.now(), pauses: [], assurage: etat.activite === 'voie' ? etat.assurage : '', bilanFait: false,
+        ...(p ? { prevue: p.id, etapes: etapesDe(p), etapesFaites: [] } : {}) });
       fermer(); fini(s);
     } } }, X.commencer)
   ]);
@@ -195,8 +224,12 @@ export function ecranSeance(racine, id, nav, vue = {}) {
     if (Number(sessionStorage.getItem(cleRepos) || 0) > Date.now()) sessionStorage.removeItem(cleRepos); else lancerRepos();
     ici({ choisi: vue.choisi, cote: vue.cote, ressenti: vue.ressenti });
   } } }, anneau, h('span.bande-col', h('span.bande-lib', reposAuto() ? X.reposAutoLib : X.reposBtn), affRepos));
+  const affMinuteur = h('span.bande-minuteur');
   const tic = () => {
     affChrono.textContent = chrono(duree(seance));
+    const m = ticMinuteur();   // le minuteur continue derrière la séance, avec son bip
+    affMinuteur.textContent = m ?? '';
+    btnMinuteur.classList.toggle('en-cours', m !== null);
     const fin = Number(sessionStorage.getItem(cleRepos) || 0);
     const reste = fin - Date.now();
     const total = reposParDefaut(act) * 60_000;
@@ -211,8 +244,9 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       anneau.style.setProperty('--p', '0');
     }
   };
+  const btnMinuteur = h('button.bande-btn.bande-btn-minuteur', { 'aria-label': X.minuteur, on: { click: () => { clearInterval(minuterie); preparerSon(); ecranMinuteur(racine, () => ici({}), { activite: act, seance: id }); } } }, picto(PICTOS.minuteur, { taille: 20 }), affMinuteur);
   tic();
-  if (!enPause) minuterie = window.setInterval(tic, 1000);
+  if (!enPause || minuteurEnCours()) minuterie = window.setInterval(tic, 1000);
 
   const pause = async () => {
     const p = pauses.map(x => ({ ...x }));
@@ -220,13 +254,6 @@ export function ecranSeance(racine, id, nav, vue = {}) {
     await changer(seance, { pauses: p });
     ici({});
   };
-  const reglerRepos = () => panneau(X.repos, fermer => [
-    h('div.boites', { style: 'grid-template-columns:repeat(4,1fr)' }, ...[1, 2, 3, 4, 5, 6, 8, 10].map(m => h('button.boite', { 'aria-pressed': String(reposParDefaut(act) === m), style: 'min-height:48px;font-size:15px',
-      on: { click: () => { fixerRepos(act, m); if (Number(sessionStorage.getItem(cleRepos) || 0) > Date.now()) lancerRepos(); fermer(); ici({}); } } }, X.minutes(m)))),
-    h('div.lignes', h('button.ligne', { role: 'switch', 'aria-checked': String(reposAuto()), on: { click: () => { fixerReposAuto(!reposAuto()); fermer(); ici({}); } } },
-      h('span.lib', X.reposAutoTitre, h('span.petit', X.reposAutoAide)), h('span.interrupteur', { 'aria-hidden': 'true' }))),
-    h('p.petit', { style: 'margin:0' }, X.minuteurPlusTard)
-  ]);
 
   // noter
   /** @param {'ok'|'sec'|'echec'} r */
@@ -369,8 +396,9 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       h('span.bande-col.bande-seance', h('span.bande-lib', enPause ? X.enPauseLib : X.seanceLib), affChrono),
       btnRepos,
       h('button.bande-btn', { 'aria-label': enPause ? X.reprendre : X.pause, 'aria-pressed': String(enPause), on: { click: pause } }, enPause ? picto(PICTOS.lancer, { taille: 18, plein: true, trait: 1.5 }) : picto(PICTOS.pause, { taille: 18, trait: 3 })),
-      h('button.bande-btn', { 'aria-label': X.repos, on: { click: reglerRepos } }, picto(PICTOS.minuteur, { taille: 20 }))),
+      btnMinuteur),
     h('div.contenu', { style: 'gap:10px' },
+      carteAuProgramme(seance, !grimpe, () => ici({ choisi: vue.choisi, cote: vue.cote })),
       act === 'voie' && h('span.petit', X.assurageDuJour(X.assurages[/** @type {keyof typeof X.assurages} */ (lire(seance, 'assurage', 'moulinette'))] ?? '')),
       grimpe && fil,
       grimpe && salle && h('div.rangee-rangement',
@@ -388,8 +416,49 @@ export function ecranSeance(racine, id, nav, vue = {}) {
         h('button.tuile-ajout', { on: { click: () => panneauBloc({ salle, discipline: /** @type {any} */ (act) }, b => ici({ choisi: b.id })) } }, act === 'bloc' ? T.salles.plusBloc : T.salles.plusVoie),
         echelle.length > 0 && h('button.tuile-ajout', { on: { click: coteSansBloc } }, X.plusCote)),
       grimpe && !salle && h('p.aide', X.sansSalle),
-      !grimpe && h('p.aide', act === 'course' ? X.aideCourse : X.aideMaison)),
+      !grimpe && h('p.aide', act === 'course' ? X.aideCourse : X.aideMaison),
+      !grimpe && h('button.btn.tonal', { on: { click: () => { clearInterval(minuterie); preparerSon(); ecranMinuteur(racine, () => ici({}), { activite: act, seance: id }); } } }, picto(PICTOS.minuteur, { taille: 18 }), X.minuteur)),
     bas));
+}
+
+/**
+ * « Au programme » (Q75 repris, 0.2) : les étapes de la séance (copiées de la séance prévue au départ),
+ * à cocher dans n'importe quel ordre ; « + Étape » en ajoute (prépa, course ou séance libre).
+ * Repliée en séance de grimpe (une ligne « Au programme · 2/6 ›»), ouverte en prépa et course.
+ * @param {Element} seance @param {boolean} ouvertParDefaut @param {() => void} redessiner
+ */
+function carteAuProgramme(seance, ouvertParDefaut, redessiner) {
+  const etapes = etapesDe(seance);
+  if (!etapes.length && !ouvertParDefaut) return null;
+  /** @type {number[]} */
+  const faites = lire(seance, 'etapesFaites', []);
+  const cle = 'prog-' + seance.id;
+  const ouvert = (sessionStorage.getItem(cle) ?? (ouvertParDefaut ? 'oui' : 'non')) === 'oui';
+  const basculer = () => { sessionStorage.setItem(cle, ouvert ? 'non' : 'oui'); redessiner(); };
+  const cocher = async (/** @type {number} */ i) => {
+    const s = coffre.trouver(seance.id) ?? seance;
+    /** @type {number[]} */
+    const f = lire(s, 'etapesFaites', []);
+    await changer(s, { etapesFaites: f.includes(i) ? f.filter(x => x !== i) : [...f, i] });
+    redessiner();
+  };
+  const ajouterEtape = () => panneau(X.nouvelleEtape, fermer => {
+    const t = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 200, 'aria-label': X.nouvelleEtape }));
+    return [h('label.champ', X.nouvelleEtape, t), h('button.btn.principal', { on: { click: async () => {
+      if (!t.value.trim()) return;
+      const s = coffre.trouver(seance.id) ?? seance;
+      await changer(s, { etapes: [...etapesDe(s), t.value.trim()] }); fermer(); redessiner();
+    } } }, T.enregistrer)];
+  });
+  const titre = etapes.length ? X.auProgrammeN(faites.filter(i => i < etapes.length).length, etapes.length) : X.ceQueJeFais;
+  return h('section.carte.au-programme', { 'data-nom': 'au-programme' },
+    h('button.tete-ligne', { 'aria-expanded': String(ouvert), on: { click: basculer } }, h('b', titre), h('span.fleche', ouvert ? '▾' : '›')),
+    ouvert && h('div.etapes-seance',
+      !etapes.length && h('p.petit', { style: 'margin:0' }, X.ceQueJeFaisAide),
+      ...etapes.map((e, i) => h('div.etape-coche', { class: faites.includes(i) ? 'fait' : '' },
+        h('button.coche-seance', { role: 'checkbox', 'aria-checked': String(faites.includes(i)), 'aria-label': X.cocher(e), on: { click: () => cocher(i) } }, h('span.rond-coche', { 'aria-hidden': 'true' }, faites.includes(i) ? '✓' : '')),
+        h('span.lib', e))),
+      h('button.btn.ajout.petit-btn', { style: 'align-self:flex-start;margin-top:6px', on: { click: ajouterEtape } }, X.plusEtape)));
 }
 
 /**

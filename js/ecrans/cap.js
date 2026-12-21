@@ -1,0 +1,631 @@
+// Cap (Gᴿ 0.3, D15, D16, toile page 23) : où l'athlète va, sur des années.
+// Trois vues : Carte (Cap1, Q266 : objectifs en cours et à venir, reliés ; appui long pour relier, Q267.1),
+// Liste (tous, par état) et Saisons (Cap4 : frise des cycles, objectifs datés, bilans).
+// Fiche d'un objectif (Cap2), Nouvel objectif (Cap3, critères selon la sorte, Q264),
+// Construire la saison (Cap5, Q265 : à rebours, cycles « à construire », Q267.2 et Q267.3).
+
+import { h, afficher, panneau, message, picto } from './dom.js';
+import { T } from '../textes.js';
+import * as coffre from '../stockage/coffre.js';
+import { monCarnet, proprietaire, ajouter, changer, supprimer } from '../session.js';
+import { lire } from '../noyau/modele.js';
+import { COMMUNE, INCLINAISONS } from '../noyau/echelles.js';
+import { JOUR } from '../noyau/calculs.js';
+import * as PL from '../noyau/plan.js';
+import * as K from '../noyau/cap.js';
+import { date, jourMois, nomAct, nomPhase, mesSeances, mesCycles, mesObjectifs, mesMesures, mesBilans, sousObjectif, bandePhases, nomCycle } from './plancommun.js';
+import { ficheCycle, assistant } from './assistant.js';
+import { seancePassee } from './journal.js';
+import { iso, depuisIso } from './prevue.js';
+import { roue, nombres } from './roue.js';
+
+/** @typedef {import('../noyau/modele.js').Element} Element */
+/** @typedef {import('../noyau/cap.js').Critere} Critere */
+/** @typedef {import('../noyau/cap.js').Sorte} Sorte */
+/** @typedef {{revenir: () => void}} Nav */
+
+const K_ = T.cap;
+const CR = T.cap.c;
+
+/** La vue choisie et la saison regardée, gardées tant que l'app tourne. */
+const etat = { vue: /** @type {'carte'|'liste'|'saisons'} */ ('carte'), saison: 0 };
+
+/** Ce que les critères regardent (le carnet affiché). @returns {import('../noyau/cap.js').Contexte} */
+export function contexte() {
+  const c = monCarnet();
+  return { passages: coffre.liste('passage').filter(p => p.carnet === c), seances: mesSeances(), mesures: mesMesures(), trouver: coffre.trouver };
+}
+
+/** Mois de début de saison (profil, septembre par défaut, Q267.4). */
+export function moisSaison() {
+  const p = coffre.liste('profil').find(x => x.carnet === proprietaire());
+  return Math.max(1, Math.min(12, Number(p ? lire(p, 'debutSaison', 9) : 9) || 9));
+}
+
+/**
+ * À l'ouverture de Cap (et de Plan) : déchiffre les années dont les objectifs ont besoin, puis marque
+ * « atteint le … » les objectifs dont tous les critères viennent d'être atteints (une fois pour toutes).
+ * Renvoie vrai s'il a fallu changer quelque chose (l'écran se redessine alors).
+ */
+export async function majObjectifs() {
+  const objs = mesObjectifs();
+  if (!objs.length) return false;
+  let change = false;
+  const an = new Date().getFullYear();
+  const debut = Math.min(...objs.map(o => Number(lire(o, 'debut', 0)) || Date.now()));
+  for (let a = new Date(debut).getFullYear(); a < an; a++) if (!coffre.anneeOuverte(a)) { await coffre.ouvrirAnnee(a); change = true; }
+  for (const o of K.aMarquerAtteints(objs, contexte())) { await changer(o, { atteintLe: Date.now() }); change = true; }
+  return change;
+}
+
+/** Le texte d'un critère. @param {Critere} c */
+export function phraseCritere(c) {
+  if (c.type === 'cote') return CR.phraseCote(c.n, c.cote, c.discipline, c.inclinaison ? INCLINAISONS[/** @type {'dalle'} */ (c.inclinaison)]?.nom.toLowerCase() ?? '' : '');
+  if (c.type === 'coche') return c.texte;
+  if (c.type === 'test') return CR.phraseTest(c.test, String(c.cible).replace('.', ','), c.unite ?? '', c.sens === 'bas');
+  if (c.type === 'regularite') return CR.phraseRegularite(c.n, c.activite ? nomAct(c.activite).toLowerCase() : '', c.semaines ?? K.SEMAINES_REGULARITE);
+  if (c.type === 'auto') return CR.phraseAuto(c.cible);
+  return CR.phraseAcquis;
+}
+
+/** Pastille d'état. @param {K.EtatObjectif} e */
+const pastilleEtat = (e) => h('span.etat-obj', { class: e }, K_.etats[e]);
+/** Barre d'avancement. @param {number} part @param {string} [classe] */
+const barre = (part, classe = '') => h('span.barre-obj', { class: classe, 'aria-hidden': 'true' }, h('span', { style: `width:${Math.round(Math.max(0, Math.min(1, part)) * 100)}%` }));
+/** Titre d'un objectif. @param {Element} o */
+const titreDe = (o) => String(lire(o, 'titre', '')) || K_.nouvelTitre;
+/** @param {Element} o */
+const servis = (o) => (/** @type {string[]} */ (lire(o, 'sert', []))).map(i => coffre.trouver(i)).filter(x => x && !lire(x, 'supprime', false)).map(x => /** @type {Element} */ (x));
+
+/**
+ * L'onglet Cap.
+ * @param {HTMLElement} racine @param {Nav} nav
+ * @returns {HTMLElement[]}
+ */
+export function ongletCap(racine, nav) {
+  majObjectifs().then(c => { if (c && document.querySelector('.ecran[data-onglet="cap"]')) nav.revenir(); }).catch(() => {});
+  const vues = /** @type {const} */ ([['carte', K_.carte], ['liste', K_.liste], ['saisons', K_.saisons]]);
+  const corps = etat.vue === 'liste' ? vueListe(racine, nav) : etat.vue === 'saisons' ? vueSaisons(racine, nav) : vueCarte(racine, nav);
+  return [
+    h('header.entete', h('div.titres', h('h1.grand', K_.titre), h('span.sous-titre', K_.sousTitre)),
+      h('button.icone', { 'aria-label': K_.nouvelTitre, 'data-nom': 'nouvel-objectif', on: { click: () => editeurObjectif(racine, nav.revenir) } }, '+')),
+    h('div.contenu',
+      h('div.segments', { role: 'group', 'aria-label': K_.vues, 'data-nom': 'vues-cap' },
+        ...vues.map(([k, lib]) => h('button', { 'aria-pressed': String(etat.vue === k), on: { click: () => { etat.vue = k; nav.revenir(); } } }, lib))),
+      ...corps)
+  ];
+}
+
+/** Toucher ouvre, appui long fait autre chose (relier). @param {HTMLElement} el @param {() => void} court @param {() => void} long */
+function toucherOuAppuyer(el, court, long) {
+  let minuterie = 0, longFait = false;
+  el.addEventListener('pointerdown', () => { longFait = false; minuterie = window.setTimeout(() => { longFait = true; long(); }, 550); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => clearTimeout(minuterie));
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('click', () => { if (!longFait) court(); longFait = false; });
+  return el;
+}
+
+/** Une carte d'objectif (Carte). @param {HTMLElement} racine @param {Nav} nav @param {Element} o @param {ReturnType<typeof contexte>} x @param {Element[]} tous */
+function carteObjectif(racine, nav, o, x, tous) {
+  const e = K.etatObjectif(o, x);
+  const a = K.avancement(o, x);
+  const sert = servis(o);
+  const n = K.servants(o, tous).length + K.cyclesDe(o, mesCycles()).length;
+  const sorte = /** @type {Sorte} */ (lire(o, 'sorte', 'resultat'));
+  const b = h('button.carte-obj', { class: `${K.horizonDe(o)} ${e}`, 'data-nom': 'objectif', 'aria-label': `${titreDe(o)} · ${K_.etats[e]}` },
+    h('span.tete-obj', h('b.titre-obj', titreDe(o)), pastilleEtat(e)),
+    h('span.sous-obj', [sousObjectif(o), K_.sorteCourt[sorte], n ? K_.servi(n) : ''].filter(Boolean).join(' · ')),
+    a.evalue && h('span.ligne-barre', barre(a.part, e), h('span.petit', a.criteres.length === 1 ? a.criteres[0].compte : `${a.criteres.filter(c => c.atteint).length} / ${a.criteres.length}`)),
+    sert.length > 0 && h('span.sert-obj', `${K_.sert} ↑ ${sert.map(titreDe).join(' · ')}`));
+  return toucherOuAppuyer(b, () => ficheObjectif(racine, o.id, nav.revenir), () => panneauRelier(o, nav.revenir));
+}
+
+/** Carte (Cap1). @param {HTMLElement} racine @param {Nav} nav */
+function vueCarte(racine, nav) {
+  const tous = mesObjectifs();
+  const x = contexte();
+  if (!tous.length) return [h('section.vide', { 'data-nom': 'cap-vide' }, picto('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z', { taille: 30 }), h('strong', K_.videTitre), h('span', K_.vide),
+    h('button.btn.principal', { on: { click: () => editeurObjectif(racine, nav.revenir) } }, K_.premier))];
+  const vivants = tous.filter(o => ['encours', 'avenir', 'nonevalue'].includes(K.etatObjectif(o, x)));
+  const passes = tous.length - vivants.length;
+  const ordre = (/** @type {Element} */ a, /** @type {Element} */ b) => (Number(lire(a, 'echeance', 0)) || 9e15) - (Number(lire(b, 'echeance', 0)) || 9e15);
+  /** @type {HTMLElement[]} */
+  const out = [];
+  for (const hz of K.HORIZONS) {
+    const l = vivants.filter(o => K.horizonDe(o) === hz).sort(ordre);
+    if (!l.length) continue;
+    out.push(h('section.groupe-cap', { class: hz, 'data-horizon': hz }, h('h2.tete-horizon', K_.horizons[hz]), ...l.map(o => carteObjectif(racine, nav, o, x, tous))));
+  }
+  return [
+    ...out,
+    h('p.petit', { style: 'margin:0' }, K_.aideCarte),
+    h('div.lignes',
+      passes > 0 && h('button.ligne', { on: { click: () => { etat.vue = 'liste'; nav.revenir(); } } }, h('span.lib', K_.passes(passes)), h('span.val', K_.passesAide), h('span.val', '›')),
+      h('button.ligne', { on: { click: () => editeurObjectif(racine, nav.revenir) } }, h('span.lib', K_.nouvel), h('span.val', '›')))
+  ];
+}
+
+/** Liste : tous les objectifs, par état. @param {HTMLElement} racine @param {Nav} nav */
+function vueListe(racine, nav) {
+  const tous = mesObjectifs();
+  const x = contexte();
+  if (!tous.length) return vueCarte(racine, nav);
+  /** @type {K.EtatObjectif[]} */
+  const ordre = ['encours', 'avenir', 'nonevalue', 'atteint', 'nonatteint', 'abandonne'];
+  return ordre.map(e => {
+    const l = tous.filter(o => K.etatObjectif(o, x) === e).sort((a, b) => (Number(lire(b, 'echeance', 0)) || 9e15) - (Number(lire(a, 'echeance', 0)) || 9e15));
+    if (!l.length) return null;
+    return h('section.carte', { style: 'gap:4px', 'data-etat': e }, h('h2', K_.groupes[e], h('span.petit', String(l.length))),
+      h('div.lignes.lignes-plates', ...l.map(o => {
+        const a = K.avancement(o, x);
+        const fini = Number(lire(o, 'atteintLe', 0));
+        return h('button.ligne', { on: { click: () => ficheObjectif(racine, o.id, nav.revenir) } },
+          h('span.lib', titreDe(o), h('span.petit', [sousObjectif(o), K_.sorteCourt[/** @type {Sorte} */ (lire(o, 'sorte', 'resultat'))], fini ? K_.atteintLe(date(fini, { day: 'numeric', month: 'short', year: 'numeric' })) : ''].filter(Boolean).join(' · '))),
+          a.evalue && e !== 'atteint' && h('span.val', `${Math.round(a.part * 100)} %`), h('span.val', '›'));
+      })));
+  }).filter(/** @returns {x is HTMLElement} */ x => x !== null);
+}
+
+// ---- Saisons (Cap4) ----
+
+/** @param {HTMLElement} racine @param {Nav} nav */
+function vueSaisons(racine, nav) {
+  const m = moisSaison();
+  const courante = K.saisonDe(Date.now(), m);
+  if (!etat.saison) etat.saison = courante.nom;
+  const s = K.saisonNommee(etat.saison, m);
+  const cycles = K.cyclesDeSaison(mesCycles(), s);
+  const x = contexte();
+  const objs = mesObjectifs().filter(o => { const e = Number(lire(o, 'echeance', 0)); return e >= s.debut && e < s.fin && !lire(o, 'abandonne', false); })
+    .sort((a, b) => Number(lire(a, 'echeance', 0)) - Number(lire(b, 'echeance', 0)));
+  const semaines = Math.round((s.fin - s.debut) / (7 * JOUR));
+  const pos = (/** @type {number} */ t) => `${Math.max(0, Math.min(100, (t - s.debut) / (s.fin - s.debut) * 100)).toFixed(2)}%`;
+  const auj = Date.now();
+  const enCours = cycles.find(c => PL.genreCycle(c) === 'encours');
+  const eC = enCours ? PL.etatCycle(enCours, [], [], auj) : null;
+  const bilan = mesBilans().find(b => Number(lire(b, 'saison', 0)) === s.nom && String(lire(b, 'horizon', 'saison')) === 'saison');
+  const bilanAvant = mesBilans().find(b => Number(lire(b, 'saison', 0)) === s.nom - 1);
+  const moisFin = date(new Date(new Date(s.fin).getFullYear(), new Date(s.fin).getMonth() - 1, 1).getTime(), { month: 'long' });
+  const finie = s.fin <= auj;
+  const ligneCycle = (/** @type {Element} */ c) => {
+    const g = PL.genreCycle(c);
+    const ac = Boolean(lire(c, 'aConstruire', false));
+    const n = Number(lire(c, 'semaines', 0));
+    return h('button.ligne', { 'data-nom': ac ? 'cycle-a-construire' : 'cycle-saison', on: { click: () => ficheCycle(racine, c.id, nav.revenir) } },
+      h('span.ico-ajout', { 'aria-hidden': 'true' }, '▦'),
+      h('span.lib', nomCycle(c), h('span.petit', [ac ? K_.aConstruire(n) : g === 'encours' ? K_.enCours : g === 'passe' ? K_.fait : K_.aVenir, PL.minuit(Number(lire(c, 'debut', 0))) ? jourMois(Number(lire(c, 'debut', 0))) : ''].filter(Boolean).join(' · '))),
+      h('span.val', '›'));
+  };
+  return [
+    h('div.nav-saison', h('button.btn.petit-btn', { 'aria-label': K_.saison(s.nom - 1), on: { click: () => { etat.saison = s.nom - 1; nav.revenir(); } } }, '‹'),
+      h('b', K_.saison(s.nom), h('span.petit', K_.saisonDu(date(s.debut, { month: 'short', year: 'numeric' }), date(s.fin - JOUR, { month: 'short', year: 'numeric' })))),
+      h('button.btn.petit-btn', { 'aria-label': K_.saison(s.nom + 1), on: { click: () => { etat.saison = s.nom + 1; nav.revenir(); } } }, '›')),
+    h('section.carte-cycle-nuit.carte-saison', { 'data-nom': 'plan-saison' },
+      h('span.sur-nuit', K_.planSaison), h('b.titre-jour', K_.nSemaines(semaines)),
+      h('div.frise-saison', { 'aria-hidden': 'true' },
+        ...cycles.map(c => {
+          const d = Number(lire(c, 'debut', 0)); const f = PL.finCycle(c);
+          /** @type {string[]} */
+          const ph = lire(c, 'phases', []);
+          return h('span.frise-cycle', { class: lire(c, 'aConstruire', false) ? 'a-construire' : '', style: `left:${pos(d)};width:calc(${pos(f)} - ${pos(d)})` }, ...ph.map(p => h('span', { class: p })));
+        }),
+        auj >= s.debut && auj < s.fin && h('span.frise-auj', { style: `left:${pos(auj)}` }),
+        ...objs.map(o => h('span.frise-obj', { style: `left:${pos(Number(lire(o, 'echeance', 0)))}` }, '◆'))),
+      auj >= s.debut && auj < s.fin && h('span.sous-jour', eC && enCours ? K_.aujourdhuiS(eC.semaine + 1, nomPhase(eC.phase)) : K_.aujourdhui),
+      objs.length > 0 && h('span.sous-jour', objs.map(o => `◆ ${titreDe(o)} ${jourMois(Number(lire(o, 'echeance', 0)))}`).join(' · '))),
+    h('section.carte', { style: 'gap:4px' }, h('h2', K_.cyclesSaison, h('span.petit', String(cycles.length))),
+      cycles.length ? h('div.lignes.lignes-plates', ...cycles.map(ligneCycle)) : h('p.aide', K_.aucunCycleSaison)),
+    h('div.lignes', h('button.ligne', { 'data-nom': 'construire-saison', on: { click: () => construireSaison(racine, nav.revenir) } },
+      h('span.ico-ajout', { 'aria-hidden': 'true' }, '⇤'), h('span.lib', K_.construire, h('span.petit', K_.construireAide)), h('span.val', '›'))),
+    h('section.carte', { style: 'gap:4px' }, h('h2', K_.objectifsDates(objs.length)),
+      objs.length ? h('div.lignes.lignes-plates', ...objs.map(o => h('button.ligne', { on: { click: () => ficheObjectif(racine, o.id, nav.revenir) } },
+        h('span.losange', '◆'), h('span.lib', titreDe(o), h('span.petit', K_.etats[K.etatObjectif(o, x)])), h('span.val', jourMois(Number(lire(o, 'echeance', 0)))), h('span.val', '›')))) : h('p.aide', K_.aucunDate)),
+    h('section.carte', { style: 'gap:4px', 'data-nom': 'bilans' }, h('h2', K_.bilans),
+      h('div.lignes.lignes-plates',
+        h('button.ligne', { on: { click: () => ecrireBilanSaison(s.nom - 1, nav.revenir) } }, h('span.losange', bilanAvant ? '✓' : '○'), h('span.lib', K_.bilanSaison(s.nom - 1)),
+          h('span.val', bilanAvant ? K_.bilanEcrit(jourMois(Number(lire(bilanAvant, 'date', 0)))) : K_.bilanAEcrire), h('span.val', '›')),
+        h('button.ligne', { 'data-nom': 'bilan-saison', on: { click: () => ecrireBilanSaison(s.nom, nav.revenir) } }, h('span.losange', bilan ? '✓' : '★'), h('span.lib', K_.bilanSaison(s.nom)),
+          h('span.val', bilan ? K_.bilanEcrit(jourMois(Number(lire(bilan, 'date', 0)))) : finie ? K_.bilanAEcrire : K_.bilanAFaire(moisFin)), h('span.val', '›')))),
+    h('div.lignes', h('button.ligne', { on: { click: () => reglerDebutSaison(nav.revenir) } }, h('span.lib', K_.debutSaison, h('span.petit', K_.debutSaisonAide)),
+      h('span.val', date(new Date(2026, m - 1, 1).getTime(), { month: 'long' })), h('span.val', '›')))
+  ];
+}
+
+/** Le mois où commence une saison (Q267.4). @param {() => void} apres */
+function reglerDebutSaison(apres) {
+  const mois = Array.from({ length: 12 }, (_, i) => ({ v: i + 1, t: date(new Date(2026, i, 1).getTime(), { month: 'long' }) }));
+  roue(K_.reglerDebut, [{ valeurs: mois, choix: moisSaison() }], async ([v]) => {
+    const p = coffre.liste('profil').find(x => x.carnet === proprietaire());
+    if (p) await changer(p, { debutSaison: Number(v) }); else await ajouter('profil', { debutSaison: Number(v) });
+    etat.saison = 0;
+    apres();
+  });
+}
+
+/** Le bilan écrit d'une saison. @param {number} nom @param {() => void} apres */
+function ecrireBilanSaison(nom, apres) {
+  const b = mesBilans().find(x => Number(lire(x, 'saison', 0)) === nom && String(lire(x, 'horizon', 'saison')) === 'saison');
+  panneau(K_.ecrireBilan(nom), fermer => {
+    const t = /** @type {HTMLTextAreaElement} */ (h('textarea.texte', { rows: 7, maxlength: 4000, 'aria-label': K_.ecrireBilan(nom) }));
+    t.value = b ? String(lire(b, 'texte', '')) : '';
+    return [h('p.petit', { style: 'margin:0' }, K_.bilanQuestions), t,
+      h('button.btn.principal', { on: { click: async () => {
+        const v = { texte: t.value.trim(), date: Date.now() };
+        if (b) await changer(b, v); else await ajouter('bilan', { horizon: 'saison', saison: nom, ...v });
+        fermer(); message(K_.bilanEnregistre); apres();
+      } } }, T.enregistrer)];
+  });
+}
+
+// ---- Relier (Q236b : une carte, pas un arbre ; Q267.1 : appui long) ----
+
+/** @param {Element} o @param {() => void} apres */
+function panneauRelier(o, apres) {
+  const tous = mesObjectifs().filter(x => x.id !== o.id);
+  panneau(K_.relier, fermer => {
+    const zone = h('div.lignes');
+    const dessiner = () => {
+      const cur = coffre.trouver(o.id) ?? o;
+      /** @type {string[]} */
+      const sert = lire(cur, 'sert', []);
+      zone.replaceChildren(...tous.map(x => {
+        const lie = sert.includes(x.id);
+        const boucle = !lie && K.feraitBoucle(o.id, x.id, mesObjectifs());
+        return h('button.ligne', { role: 'switch', 'aria-checked': String(lie), disabled: boucle, on: { click: async () => {
+          await changer(cur, { sert: lie ? sert.filter(i => i !== x.id) : [...sert, x.id] });
+          message(lie ? K_.delie : K_.relie); dessiner();
+        } } }, h('span.lib', titreDe(x), h('span.petit', boucle ? K_.relierBoucle : sousObjectif(x))), h('span.interrupteur', { 'aria-hidden': 'true' }));
+      }));
+    };
+    dessiner();
+    return [h('p.petit', { style: 'margin:0' }, K_.relierAide(titreDe(o))), tous.length ? zone : h('p.aide', K_.rien),
+      h('button.btn', { on: { click: () => { fermer(); apres(); } } }, T.fermer)];
+  });
+}
+
+// ---- Fiche d'un objectif (Cap2) ----
+
+/** Texte « comment c'est calculé » d'un critère. @param {Critere} c */
+const infoDe = (c) => c.type === 'cote' ? CR.infoCote : c.type === 'test' ? CR.infoTest : c.type === 'regularite' ? CR.infoRegularite : c.type === 'auto' ? CR.infoAuto : CR.infoCoche;
+
+/**
+ * @param {HTMLElement} racine @param {string} id @param {() => void} retour
+ */
+export function ficheObjectif(racine, id, retour) {
+  const o = coffre.trouver(id);
+  if (!o || lire(o, 'supprime', false)) { retour(); return; }
+  const ici = () => ficheObjectif(racine, id, retour);
+  const x = contexte();
+  const e = K.etatObjectif(o, x);
+  const a = K.avancement(o, x);
+  const sorte = /** @type {Sorte} */ (lire(o, 'sorte', 'resultat'));
+  const ech = Number(lire(o, 'echeance', 0));
+  const fini = Number(lire(o, 'atteintLe', 0));
+  const debut = Number(lire(o, 'debut', 0));
+  const sert = servis(o);
+  const sv = K.servants(o, mesObjectifs());
+  const cycles = K.cyclesDe(o, mesCycles());
+  /** @type {Critere[]} */
+  const crit = lire(o, 'criteres', []);
+  const dans = ech ? dansCombien(ech) : '';
+
+  // séances du Carnet où un passage a compté (critères de cote)
+  /** @type {Set<string>} */
+  const idsSeances = new Set();
+  for (const c of crit) if (c.type === 'cote') {
+    const ids = K.blocsReussis(c, x.passages, x.trouver, debut, ech ? PL.plusJours(ech, 1) : Date.now());
+    for (const p of x.passages) if (ids.has(String(lire(p, 'bloc', ''))) && lire(p, 'resultat') === 'ok' && Number(lire(p, 'heure', 0)) >= debut) { const s = String(lire(p, 'seance', '')); if (s) idsSeances.add(s); }
+  }
+  const seances = [...idsSeances].map(i => coffre.trouver(i)).filter(s => s && !lire(s, 'supprime', false)).map(s => /** @type {Element} */ (s))
+    .sort((p, q) => Number(lire(q, 'debut', 0)) - Number(lire(p, 'debut', 0))).slice(0, 6);
+
+  const changerCritere = async (/** @type {number} */ i, /** @type {Partial<Critere>} */ v) => {
+    const l = crit.map((c, j) => j === i ? /** @type {Critere} */ ({ ...c, ...v }) : c);
+    await changer(coffre.trouver(id) ?? o, { criteres: l }); ici();
+  };
+
+  const ligneCritere = (/** @type {typeof a.criteres[number]} */ ec, /** @type {number} */ i) => {
+    const c = ec.critere;
+    /** @type {HTMLElement[]} */
+    const plus = [];
+    if (c.type === 'test') {
+      const m = K.derniereMesure(c.test, x.mesures);
+      plus.push(h('span.petit', m ? CR.derniere(jourMois(Number(lire(m, 'date', 0)))) : CR.aucuneValeur),
+        h('button.btn.tonal.petit-btn', { 'data-nom': 'noter-valeur', on: { click: () => noterValeur(c.test, c.unite ?? '', ici) } }, K_.noterValeur));
+    }
+    if (c.type === 'auto') plus.push(h('div.boites', { style: 'grid-template-columns:repeat(5,1fr)', role: 'group', 'aria-label': K_.autoEval },
+      ...[1, 2, 3, 4, 5].map(n => h('button.boite', { 'aria-pressed': String(Number(lire(o, 'auto', 0)) === n), on: { click: async () => { await changer(coffre.trouver(id) ?? o, { auto: n }); ici(); } } }, String(n)))));
+    const coche = c.type === 'coche' || c.type === 'acquis';
+    const corps = [h('span.feu', { class: ec.atteint ? 'vert' : '' }, ec.atteint ? '✓' : ''), h('span.lib', phraseCritere(c), h('span.petit', infoDe(c))), !coche && h('b', ec.compte)];
+    return h('div.critere-obj', { 'data-critere': c.type },
+      coche
+        ? h('button.ligne-feu', { role: 'switch', 'aria-checked': String(ec.atteint), on: { click: () => c.type === 'coche' ? changerCritere(i, { fait: !c.fait }) : changer(coffre.trouver(id) ?? o, { acquis: !lire(o, 'acquis', false) }).then(ici) } }, ...corps)
+        : h('div.ligne-feu', ...corps),
+      ...plus);
+  };
+
+  const menu = () => panneau(K_.fiche, fermer => [h('div.lignes',
+    h('button.ligne', { on: { click: () => { fermer(); editeurObjectif(racine, ici, o); } } }, h('span.lib', K_.modifierTitre), h('span.val', '›')),
+    h('button.ligne', { on: { click: () => { fermer(); panneauRelier(o, ici); } } }, h('span.lib', K_.relier), h('span.val', '›')),
+    !lire(o, 'abandonne', false) && h('button.ligne', { 'data-nom': fini ? 'rouvrir' : 'marquer-atteint', on: { click: async () => { fermer(); await changer(coffre.trouver(id) ?? o, { atteintLe: fini ? 0 : Date.now() }); ici(); } } }, h('span.lib', fini ? K_.rouvrir : K_.marquerAtteint)),
+    h('button.ligne', { on: { click: async () => { fermer(); await changer(coffre.trouver(id) ?? o, { abandonne: !lire(o, 'abandonne', false) }); ici(); } } }, h('span.lib', lire(o, 'abandonne', false) ? K_.reprendre : K_.abandonner)),
+    h('button.ligne', { on: { click: () => { fermer(); supprimerObjectif(o, retour); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, K_.supprimer)))]);
+
+  afficher(racine, h('section.ecran',
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'),
+      h('div.titres', h('h1', K_.fiche), h('span.sous-titre', `${K_.horizonsCourt[K.horizonDe(o)]} · ${K_.sorteCourt[sorte]}`)),
+      h('button.icone', { 'aria-label': K_.fiche, 'data-nom': 'menu-objectif', on: { click: menu } }, '⋯')),
+    h('div.contenu',
+      h('section.carte-obj-tete', { class: e },
+        h('span.sur-nuit', K_.sortes[sorte][0]),
+        h('b.titre-jour', titreDe(o)),
+        h('span.sous-jour', [ech ? date(ech, { day: 'numeric', month: 'long', year: 'numeric' }) : K_.sansDate, dans, `${K_.horizon.toLowerCase()} : ${K_.horizonsCourt[K.horizonDe(o)]}`].filter(Boolean).join(' · ')),
+        h('span.tete-obj', pastilleEtat(e), fini ? h('span.sous-jour', K_.atteintLe(date(fini, { day: 'numeric', month: 'short', year: 'numeric' }))) : null),
+        a.evalue && barre(a.part, 'nuit'),
+        sert.length > 0 && h('span.sous-jour', `${K_.sert} : ${sert.map(titreDe).join(' · ')}`),
+        String(lire(o, 'note', '')) && h('span.sous-jour', { style: 'font-style:italic' }, String(lire(o, 'note', '')))),
+      h('section.carte', { 'data-nom': 'criteres' }, h('h2', K_.criteres, h('span.petit', a.evalue ? `${a.criteres.filter(c => c.atteint).length} / ${a.criteres.length}` : '')),
+        ...(crit.length ? a.criteres.map(ligneCritere) : [h('p.aide', K_.aucunCritere)]),
+        debut > 0 && crit.some(c => c.type === 'cote') && h('span.petit', K_.depuisLe(date(debut, { day: 'numeric', month: 'short', year: 'numeric' })))),
+      h('section.carte', { style: 'gap:4px', 'data-nom': 'travaille' }, h('h2', K_.ceQuiYTravaille),
+        cycles.length || sv.length ? h('div.lignes.lignes-plates',
+          ...cycles.map(c => { const g = PL.genreCycle(c); const ec = PL.etatCycle(c, [], [], Date.now());
+            return h('button.ligne', { on: { click: () => ficheCycle(racine, c.id, ici) } }, h('span.ico-ajout', '▦'),
+              h('span.lib', `${K_.cycleServi} · ${nomCycle(c)}`, h('span.petit', lire(c, 'aConstruire', false) ? K_.aConstruire(Number(lire(c, 'semaines', 0))) : g === 'encours' ? `S${ec.semaine + 1} / ${ec.semaines}` : g === 'passe' ? K_.fait : K_.aVenir)), h('span.val', '›')); }),
+          ...sv.map(s => { const as = K.avancement(s, x); const es = K.etatObjectif(s, x);
+            return h('button.ligne', { on: { click: () => ficheObjectif(racine, s.id, ici) } }, h('span.losange', '◎'),
+              h('span.lib', `${K_.serviPar} · ${titreDe(s)}`, h('span.petit', K_.etats[es])), as.evalue && h('span.val', `${Math.round(as.part * 100)} %`), h('span.val', '›')); }))
+          : h('p.aide', K_.rien)),
+      crit.some(c => c.type === 'cote') && h('section.carte', { style: 'gap:4px' }, h('h2', K_.dansLeCarnet, h('span.petit', String(idsSeances.size))),
+        seances.length ? h('div.lignes.lignes-plates', ...seances.map(s => h('button.ligne', { on: { click: () => seancePassee(racine, s.id, ici) } },
+          h('span.lib', nomAct(String(lire(s, 'activite', 'bloc'))), h('span.petit', K_.carnetAide)), h('span.val', date(Number(lire(s, 'debut', 0)), { day: 'numeric', month: 'short' })), h('span.val', '›'))))
+          : h('p.aide', K_.aucuneSeance)))));
+}
+
+/** « 8 mois », « 3 semaines », « 5 jours ». @param {number} t */
+function dansCombien(t) {
+  const j = Math.round((PL.minuit(t) - PL.minuit(Date.now())) / JOUR);
+  if (j < 0) return '';
+  if (j < 14) return K_.dansN(`${j} jour${j > 1 ? 's' : ''}`);
+  if (j < 70) return K_.dansN(`${Math.round(j / 7)} semaines`);
+  const m = Math.round(j / 30.4);
+  return K_.dansN(m < 24 ? `${m} mois` : `${Math.round(m / 12)} ans`);
+}
+
+/** Noter une valeur d'un test (une mesure, donnée de santé, D3 modifiée). @param {string} test @param {string} unite @param {() => void} apres */
+export function noterValeur(test, unite, apres) {
+  panneau(`${test}`, fermer => {
+    const v = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', inputmode: 'decimal', 'aria-label': `${K_.valeur}${unite ? ` (${unite})` : ''}`, placeholder: unite }));
+    const d = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: iso(Date.now()), 'aria-label': T.cap.quand }));
+    const err = h('p.erreur', { role: 'alert' });
+    return [h('label.champ', `${K_.valeur}${unite ? ` (${unite})` : ''}`, v), h('label.champ', K_.quand, d), err,
+      h('button.btn.principal', { on: { click: async () => {
+        const n = Number(v.value.replace(',', '.'));
+        if (!v.value.trim() || !Number.isFinite(n)) { err.textContent = K_.valeur; return; }
+        await ajouter('mesure', { date: d.value ? depuisIso(d.value) : PL.minuit(Date.now()), test, valeur: n, unite });
+        fermer(); message(K_.mesureNotee); apres();
+      } } }, T.enregistrer)];
+  });
+}
+
+/** @param {Element} o @param {() => void} retour */
+function supprimerObjectif(o, retour) {
+  panneau(K_.supprimer, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, K_.supprimerAide),
+    h('div.rangee', h('button.btn', { on: { click: fermer } }, K_.annuler), h('button.btn.danger', { on: { click: async () => {
+      // les liens vers lui disparaissent aussi (objectifs qui le servaient, cycles qui le visaient)
+      for (const x of mesObjectifs()) { const l = /** @type {string[]} */ (lire(x, 'sert', [])); if (l.includes(o.id)) await changer(x, { sert: l.filter(i => i !== o.id) }); }
+      for (const c of mesCycles()) { const l = /** @type {string[]} */ (lire(c, 'objectifs', [])); if (l.includes(o.id)) await changer(c, { objectifs: l.filter(i => i !== o.id) }); }
+      const r = await supprimer([o]);
+      fermer(); retour(); message(K_.supprime, { annuler: async () => { await r(); retour(); } });
+    } } }, K_.supprimerOui))]);
+}
+
+// ---- Nouvel objectif, modifier (Cap3) ----
+
+/**
+ * @param {HTMLElement} racine @param {() => void} retour @param {Element} [existant]
+ */
+export function editeurObjectif(racine, retour, existant) {
+  const v = {
+    titre: existant ? String(lire(existant, 'titre', '')) : '',
+    sorte: /** @type {Sorte} */ (existant ? lire(existant, 'sorte', 'resultat') : 'resultat'),
+    criteres: /** @type {Critere[]} */ (structuredClone(existant ? lire(existant, 'criteres', []) : [])),
+    echeance: existant ? Number(lire(existant, 'echeance', 0)) : 0,
+    horizon: existant ? String(lire(existant, 'horizon', '')) : '',
+    debut: existant ? Number(lire(existant, 'debut', 0)) : PL.minuit(Date.now()),
+    sert: /** @type {string[]} */ ([...(existant ? lire(existant, 'sert', []) : [])]),
+    note: existant ? String(lire(existant, 'note', '')) : ''
+  };
+  const autres = mesObjectifs().filter(x => x.id !== existant?.id && !lire(x, 'abandonne', false));
+  const zone = h('div.contenu');
+  const titreEl = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 80, placeholder: K_.enMotsAide, 'aria-label': K_.enMots, 'data-nom': 'titre-objectif', on: { input: (/** @type {Event} */ ev) => { v.titre = /** @type {HTMLInputElement} */ (ev.target).value; } } }));
+  titreEl.value = v.titre;
+  const noteEl = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 200, placeholder: K_.noteAide, 'aria-label': K_.note, on: { input: (/** @type {Event} */ ev) => { v.note = /** @type {HTMLInputElement} */ (ev.target).value; } } }));
+  noteEl.value = v.note;
+  const err = h('p.erreur', { role: 'alert' });
+
+  const dessiner = () => {
+    const hz = /** @type {K.Horizon} */ (K.HORIZONS.includes(/** @type {any} */ (v.horizon)) ? v.horizon : K.horizonDeduit(v.echeance));
+    const permis = /** @type {readonly string[]} */ (K.CRITERES_DE[v.sorte]);
+    const echEl = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: v.echeance ? iso(v.echeance) : '', 'aria-label': K_.echeance, 'data-nom': 'echeance',
+      on: { change: (/** @type {Event} */ ev) => { const s = /** @type {HTMLInputElement} */ (ev.target).value; v.echeance = s ? depuisIso(s) : 0; dessiner(); } } }));
+    const debEl = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: v.debut ? iso(v.debut) : '', 'aria-label': K_.commence,
+      on: { change: (/** @type {Event} */ ev) => { const s = /** @type {HTMLInputElement} */ (ev.target).value; v.debut = s ? depuisIso(s) : PL.minuit(Date.now()); } } }));
+    zone.replaceChildren(
+      h('label.champ', K_.enMots, titreEl),
+      h('section.carte', { style: 'gap:8px' }, h('h2', K_.sorte),
+        h('div.boites.sortes', { role: 'group', 'aria-label': K_.sorte, style: 'grid-template-columns:1fr 1fr' },
+          ...K.SORTES.map(s => h('button.boite.sorte', { 'aria-pressed': String(v.sorte === s), 'data-sorte': s, on: { click: () => {
+            v.sorte = s; v.criteres = v.criteres.filter(c => (/** @type {readonly string[]} */ (K.CRITERES_DE[s])).includes(c.type)); dessiner(); } } },
+            h('b', K_.sortes[s][0]), h('span.petit', K_.sortes[s][1]))))),
+      h('section.carte', { style: 'gap:8px', 'data-nom': 'criteres-editeur' }, h('h2', `${K_.critere} · ${K_.sorteCourt[v.sorte]}`),
+        v.criteres.length ? h('div.lignes.lignes-plates', ...v.criteres.map((c, i) => h('div.ligne', h('span.lib', phraseCritere(c)),
+          h('button.btn.petit-btn', { style: 'border-width:1px', on: { click: () => { v.criteres.splice(i, 1); dessiner(); } } }, K_.retirer)))) : null,
+        h('div.rangee', { style: 'flex-wrap:wrap' }, ...permis.map(t => h('button.btn.tonal', { 'data-critere': t, on: { click: () => editeurCritere(/** @type {Critere['type']} */ (t), c => { v.criteres.push(c); dessiner(); }) } },
+          `+ ${(/** @type {Record<string, string>} */ (/** @type {unknown} */ (CR)))[t === 'cote' ? 'typeCote' : t]}`)))),
+      h('section.carte', { style: 'gap:8px' }, h('h2', K_.quand),
+        h('label.champ', K_.echeance, echEl),
+        v.echeance > 0 && h('button.btn.petit-btn', { style: 'align-self:flex-start;border-width:1px', on: { click: () => { v.echeance = 0; dessiner(); } } }, K_.sansEcheance),
+        h('div.lignes', h('button.ligne', { 'data-nom': 'horizon', on: { click: () => roue(K_.horizon, [{ valeurs: [{ v: '', t: K_.horizonAuto }, ...K.HORIZONS.map(x => ({ v: x, t: K_.horizons[x] }))], choix: v.horizon }], ([x]) => { v.horizon = String(x); dessiner(); }) } },
+          h('span.lib', K_.horizon), h('span.val', v.horizon ? K_.horizonChoisi(K_.horizonsCourt[hz]) : K_.horizonDeduit(K_.horizonsCourt[hz])), h('span.val', '›'))),
+        h('p.petit', { style: 'margin:0' }, K_.horizonAide),
+        h('label.champ', K_.commence, debEl), h('p.petit', { style: 'margin:0' }, K_.commenceAide)),
+      h('section.carte', { style: 'gap:6px' }, h('h2', K_.ilSert),
+        autres.length ? h('div.lignes.lignes-plates', ...autres.map(x => {
+          const lie = v.sert.includes(x.id);
+          const boucle = !lie && existant ? K.feraitBoucle(existant.id, x.id, mesObjectifs()) : false;
+          return h('button.ligne', { role: 'switch', 'aria-checked': String(lie), disabled: boucle, on: { click: () => { v.sert = lie ? v.sert.filter(i => i !== x.id) : [...v.sert, x.id]; dessiner(); } } },
+            h('span.lib', titreDe(x), h('span.petit', boucle ? K_.relierBoucle : sousObjectif(x))), h('span.interrupteur', { 'aria-hidden': 'true' }));
+        })) : h('p.aide', K_.rien)),
+      h('label.champ', K_.note, noteEl),
+      err);
+  };
+  dessiner();
+
+  const enregistrer = async () => {
+    if (!v.titre.trim()) { err.textContent = K_.titreManque; titreEl.focus(); return; }
+    const champs = { titre: v.titre.trim(), sorte: v.sorte, criteres: v.criteres, echeance: v.echeance, horizon: v.horizon, debut: v.debut, sert: v.sert, note: v.note.trim() };
+    if (existant) await changer(coffre.trouver(existant.id) ?? existant, champs);
+    else await ajouter('objectif', { ...champs, atteintLe: 0, abandonne: false, auto: 0, acquis: false });
+    message(K_.enregistre);
+    retour();
+  };
+  afficher(racine, h('section.ecran', { 'data-nom': 'editeur-objectif' },
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'),
+      h('div.titres', h('h1', existant ? K_.modifierTitre : K_.nouvelTitre), h('span.sous-titre', K_.toutFacultatif))),
+    zone,
+    h('div.bas', h('button.btn', { on: { click: retour } }, K_.annuler), h('button.btn.principal', { 'data-nom': 'enregistrer-objectif', on: { click: enregistrer } }, T.enregistrer))));
+}
+
+/**
+ * Régler un critère (Q264), puis le rendre.
+ * @param {Critere['type']} type @param {(c: Critere) => void} fini
+ */
+function editeurCritere(type, fini) {
+  if (type === 'acquis') { fini({ type: 'acquis' }); return; }
+  const titre = (/** @type {Record<string, string>} */ (/** @type {unknown} */ (CR)))[type === 'cote' ? 'typeCote' : type];
+  panneau(titre, fermer => {
+    const zone = h('div', { style: 'display:flex;flex-direction:column;gap:10px' });
+    const ok = (/** @type {Critere} */ c) => { fermer(); fini(c); };
+    if (type === 'cote') {
+      const c = { discipline: /** @type {'bloc'|'voie'} */ ('bloc'), cote: '6A', n: 3, inclinaison: '' };
+      const d = () => zone.replaceChildren(
+        h('div.segments', { role: 'group', 'aria-label': CR.discipline }, ...(/** @type {const} */ (['bloc', 'voie'])).map(x => h('button', { 'aria-pressed': String(c.discipline === x), on: { click: () => { c.discipline = x; c.cote = COMMUNE[x].includes(c.cote) ? c.cote : COMMUNE[x][Math.floor(COMMUNE[x].length / 2)]; d(); } } }, CR[x]))),
+        h('div.lignes',
+          h('button.ligne', { on: { click: () => roue(CR.cote, [{ valeurs: COMMUNE[c.discipline].map(k => ({ v: k, t: k })), choix: c.cote }], ([k]) => { c.cote = String(k); d(); }) } }, h('span.lib', CR.cote), h('span.val', c.cote), h('span.val', '›')),
+          h('button.ligne', { on: { click: () => roue(CR.combien, [{ valeurs: nombres(1, 20), choix: c.n }], ([k]) => { c.n = Number(k); d(); }) } }, h('span.lib', CR.combien), h('span.val', String(c.n)), h('span.val', '›'))),
+        h('span.petit', CR.inclinaison),
+        h('div.boites', { style: 'grid-template-columns:repeat(5,1fr)', role: 'group', 'aria-label': CR.inclinaison },
+          h('button.boite', { 'aria-pressed': String(!c.inclinaison), on: { click: () => { c.inclinaison = ''; d(); } } }, CR.toute),
+          ...Object.entries(INCLINAISONS).map(([k, i]) => h('button.boite', { 'aria-pressed': String(c.inclinaison === k), on: { click: () => { c.inclinaison = k; d(); } } }, i.nom))),
+        h('p.petit', { style: 'margin:0' }, phraseCritere({ type: 'cote', ...c })),
+        h('button.btn.principal', { 'data-nom': 'ok-critere', on: { click: () => ok({ type: 'cote', discipline: c.discipline, cote: c.cote, n: c.n, ...(c.inclinaison ? { inclinaison: c.inclinaison } : {}) }) } }, T.enregistrer));
+      d();
+    } else if (type === 'coche') {
+      const t = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 160, placeholder: CR.texteAide, 'aria-label': CR.texte }));
+      zone.append(h('label.champ', CR.texte, t), h('button.btn.principal', { 'data-nom': 'ok-critere', on: { click: () => { if (t.value.trim()) ok({ type: 'coche', texte: t.value.trim(), fait: false }); } } }, T.enregistrer));
+    } else if (type === 'test') {
+      const connus = K.testsConnus(mesMesures());
+      const liste = h('datalist', { id: 'tests-connus' }, ...connus.map(c => h('option', { value: c.test })));
+      const nom = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 60, list: 'tests-connus', placeholder: CR.nomTestAide, 'aria-label': CR.nomTest,
+        on: { change: () => { const c = connus.find(x => x.test.toLowerCase() === nom.value.trim().toLowerCase()); if (c && !unite.value) unite.value = c.unite; } } }));
+      const cible = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', inputmode: 'decimal', 'aria-label': CR.cible }));
+      const unite = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 12, placeholder: CR.uniteAide, 'aria-label': CR.unite }));
+      const s = { sens: /** @type {'haut'|'bas'} */ ('haut') };
+      const seg = h('div.segments', { role: 'group', 'aria-label': CR.sens });
+      const ds = () => seg.replaceChildren(...(/** @type {const} */ (['haut', 'bas'])).map(k => h('button', { 'aria-pressed': String(s.sens === k), on: { click: () => { s.sens = k; ds(); } } }, CR[k])));
+      ds();
+      zone.append(liste, h('label.champ', CR.nomTest, nom), h('label.champ', CR.cible, cible), h('label.champ', CR.unite, unite), h('span.petit', CR.sens), seg,
+        h('button.btn.principal', { 'data-nom': 'ok-critere', on: { click: () => { const n = Number(cible.value.replace(',', '.')); if (!nom.value.trim() || !Number.isFinite(n) || !cible.value.trim()) return; ok({ type: 'test', test: nom.value.trim(), cible: n, unite: unite.value.trim(), sens: s.sens }); } } }, T.enregistrer));
+    } else if (type === 'regularite') {
+      const c = { n: 3, activite: '' };
+      const d = () => zone.replaceChildren(
+        h('div.lignes', h('button.ligne', { on: { click: () => roue(CR.seancesSem, [{ valeurs: nombres(1, 10), choix: c.n }], ([k]) => { c.n = Number(k); d(); }) } }, h('span.lib', CR.seancesSem), h('span.val', String(c.n)), h('span.val', '›'))),
+        h('span.petit', CR.activite),
+        h('div.boites', { style: 'grid-template-columns:repeat(5,1fr)', role: 'group', 'aria-label': CR.activite },
+          h('button.boite', { 'aria-pressed': String(!c.activite), on: { click: () => { c.activite = ''; d(); } } }, CR.toutes),
+          ...PL.ACTIVITES.map(a => h('button.boite', { 'aria-pressed': String(c.activite === a), on: { click: () => { c.activite = a; d(); } } }, nomAct(a)))),
+        h('p.petit', { style: 'margin:0' }, phraseCritere({ type: 'regularite', ...c })),
+        h('button.btn.principal', { 'data-nom': 'ok-critere', on: { click: () => ok({ type: 'regularite', n: c.n, ...(c.activite ? { activite: c.activite } : {}), semaines: K.SEMAINES_REGULARITE }) } }, T.enregistrer));
+      d();
+    } else {
+      const c = { cible: 4 };
+      const d = () => zone.replaceChildren(h('span.petit', CR.cibleAuto),
+        h('div.boites', { style: 'grid-template-columns:repeat(5,1fr)', role: 'group', 'aria-label': CR.cibleAuto }, ...[1, 2, 3, 4, 5].map(n => h('button.boite', { 'aria-pressed': String(c.cible === n), on: { click: () => { c.cible = n; d(); } } }, String(n)))),
+        h('button.btn.principal', { 'data-nom': 'ok-critere', on: { click: () => ok({ type: 'auto', cible: c.cible }) } }, T.enregistrer));
+      d();
+    }
+    return [zone];
+  });
+}
+
+// ---- Construire la saison (Cap5, Q265) ----
+
+/**
+ * @param {HTMLElement} racine @param {() => void} retour @param {string} [idObjectif]
+ */
+export function construireSaison(racine, retour, idObjectif) {
+  const cycles = mesCycles();
+  const depart = K.departSaison(cycles);
+  const apres = cycles.filter(c => PL.genreCycle(c) !== 'passe').sort((a, b) => PL.finCycle(b) - PL.finCycle(a))[0];
+  const dates = mesObjectifs().filter(o => Number(lire(o, 'echeance', 0)) > depart && !lire(o, 'abandonne', false) && !Number(lire(o, 'atteintLe', 0)))
+    .sort((a, b) => Number(lire(a, 'echeance', 0)) - Number(lire(b, 'echeance', 0)));
+  const ici = (/** @type {string} */ id) => construireSaison(racine, retour, id);
+  const cible = dates.find(o => o.id === idObjectif) ?? dates.find(o => K.horizonDe(o) === 'saison') ?? dates[0];
+  const tete = (/** @type {...import('./dom.js').Enfant} */ ...corps) => afficher(racine, h('section.ecran', { 'data-nom': 'construire-saison' },
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', K_.construireTitre), h('span.sous-titre', K_.construireAide))), ...corps));
+  if (!cible) { tete(h('div.contenu', h('section.vide', h('strong', K_.choisirObjectif), h('span', K_.aucunObjectifDate), h('button.btn.principal', { on: { click: () => editeurObjectif(racine, () => construireSaison(racine, retour)) } }, K_.nouvelTitre)))); return; }
+  const ech = Number(lire(cible, 'echeance', 0));
+  const dispo = K.semainesJusqua(depart, ech);
+  if (dispo < 1) { tete(h('div.contenu', h('section.vide', h('strong', titreDe(cible)), h('span', K_.tropCourt)))); return; }
+  const noms = K_.noms;
+  /** @type {import('../noyau/cap.js').LigneSaison[]} */
+  let lignes = K.proposerSaison(dispo, noms);
+  const zone = h('div.contenu');
+
+  const dessiner = () => {
+    const poses = K.poserSaison(lignes, depart);
+    const total = lignes.reduce((n, x) => n + x.semaines, 0);
+    const autres = mesObjectifs().filter(o => o.id !== cible.id && Number(lire(o, 'echeance', 0)) && !lire(o, 'abandonne', false));
+    const conseils = K.conseilsSaison(lignes, depart, ech, autres);
+    zone.replaceChildren(
+      h('section.carte', { style: 'gap:6px' }, h('h2', K_.jusqua),
+        h('div.lignes.lignes-plates', h('button.ligne', { 'data-nom': 'objectif-saison', on: { click: () => panneau(K_.choisirObjectif, fermer => [h('div.lignes', ...dates.map(o => h('button.ligne', { 'aria-pressed': String(o.id === cible.id), on: { click: () => { fermer(); ici(o.id); } } },
+            h('span.losange', '◆'), h('span.lib', titreDe(o), h('span.petit', sousObjectif(o))), h('span.val', o.id === cible.id ? '✓' : '›'))))]) } },
+          h('span.losange', '◆'), h('span.lib', titreDe(cible), h('span.petit', date(ech, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }))), h('span.val', '›'))),
+        h('span.petit', K_.depuis(date(depart, { weekday: 'long', day: 'numeric', month: 'long' }), apres ? nomCycle(apres) : '', dispo))),
+      h('section.carte', { style: 'gap:8px', 'data-nom': 'proposition' }, h('h2', K_.proposition, h('span.petit', K_.nSemaines(total))),
+        bandePhases(lignes.flatMap(x => Array(x.semaines).fill(x.phase))),
+        h('div.lignes.lignes-plates', ...poses.map((x, i) => h('div.ligne.ligne-saison', { class: x.phase },
+          h('span.lib', x.nom, h('span.petit', K_.saisonDu(jourMois(x.debut), jourMois(x.fin - JOUR)))),
+          h('button.btn.petit-btn', { 'aria-label': `${K_.moins} : ${x.nom}`, disabled: x.semaines <= 1, on: { click: () => { lignes[i].semaines--; dessiner(); } } }, '−'),
+          h('b.nb-sem', String(x.semaines)),
+          h('button.btn.petit-btn', { 'aria-label': `${K_.plus} : ${x.nom}`, on: { click: () => { lignes[i].semaines++; dessiner(); } } }, '+'),
+          lignes.length > 1 && h('button.btn.petit-btn', { 'aria-label': `${K_.retirerLigne} : ${x.nom}`, on: { click: () => { lignes.splice(i, 1); dessiner(); } } }, '×')))),
+        h('button.btn.tonal', { on: { click: () => panneau(K_.ajouterLigne, fermer => [h('div.lignes', ...(/** @type {const} */ (['base', 'construction', 'realisation', 'decharge', 'respiration'])).map(p => h('button.ligne', { on: { click: () => {
+          lignes.splice(Math.max(0, lignes.length - 1), 0, { nom: noms[p], phase: p, semaines: p === 'respiration' || p === 'decharge' ? 1 : 2 }); fermer(); dessiner(); } } }, h('span.lib', noms[p]), h('span.val', '+'))))]) } }, K_.ajouterLigne)),
+      conseils.length > 0 ? h('section.rappel', { 'data-nom': 'conseil-saison' }, h('b', K_.conseil),
+        ...conseils.map(c => h('span', c.code === 'objectif' ? K_.conseilObjectif(titreDe(c.objectif), jourMois(Number(lire(c.objectif, 'echeance', 0))), c.semaine, noms[/** @type {'base'} */ (c.phase)] ?? c.phase) : c.code === 'depasse' ? K_.conseilDepasse(c.n) : K_.conseilManque(c.n))),
+        h('span.petit', K_.conseilFin)) : '',
+      h('p.petit', { style: 'margin:0' }, K_.creerAide));
+  };
+  dessiner();
+
+  const creer = async () => {
+    const poses = K.poserSaison(lignes, depart);
+    for (const x of poses) {
+      await ajouter('cycle', { nom: K_.nomCycle(x.nom, titreDe(cible)), source: 'moi', coach: '', texteCoach: '', depart: 'zero', debut: x.debut, semaines: x.semaines,
+        phases: Array(x.semaines).fill(x.phase), jours: {}, objectif: '', objectifs: [cible.id], filRouge: '', seances: {}, exceptions: {}, feux: [], termine: 0, aConstruire: true, bilan: '' });
+    }
+    message(K_.cyclesCrees(poses.length));
+    etat.vue = 'saisons'; etat.saison = 0;
+    retour();
+  };
+  tete(zone, h('div.bas', h('button.btn', { on: { click: retour } }, K_.annuler), h('button.btn.principal', { 'data-nom': 'creer-cycles', on: { click: creer } }, K_.creerCycles)));
+}
+
+/** Pour les parcours : revenir à la Carte. */
+export function vueCarteCap() { etat.vue = 'carte'; etat.saison = 0; }
+/** Pour d'autres écrans : ouvrir un cycle « à construire » dans l'assistant. @param {HTMLElement} racine @param {Element} c @param {() => void} retour */
+export function remplirCycle(racine, c, retour) { assistant(racine, retour, { cycle: c, etape: 0 }); }

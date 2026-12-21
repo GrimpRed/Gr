@@ -17,11 +17,19 @@ export const DOCUMENTATION = {
     salle: 'Une salle : nom, disciplines, echelles (par discipline : liste de niveaux {n, eq} où eq est la cote commune), couleurCarte.',
     secteur: 'Un secteur d\'une salle : salle (id), nom, repere (code court), discipline.',
     bloc: 'Un bloc ou une voie d\'une salle : salle, secteur, discipline, couleur, nuance, niveau (cote de la salle), inclinaison, couloir, nom, monte (heure), archive (démonté).',
-    seance: 'Une séance : activite (bloc · voie · maison = prépa · course), salle, debut, fin, pauses [{debut, fin}], assurage, effort (1 à 10), distance (km), appris, prochaineFois, bilanFait.',
+    seance: 'Une séance : activite (bloc · voie · maison = prépa · course), salle, debut, fin, pauses [{debut, fin}], assurage, effort (1 à 10), distance (km), appris, prochaineFois, bilanFait ; prevue (id de la séance prévue suivie), etapes (sa copie des étapes), etapesFaites (numéros cochés, à partir de 0).',
     passage: 'Un essai : seance, bloc (ou cote sans bloc), heure, resultat (ok · sec · echec), ressenti, aVue, cause, assurage, repos.',
     douleur: 'Une douleur (santé) : zone, cote (côté), intensite (0 à 10), heure, seance, passee, suiviDe.',
     projet: 'Un bloc suivi : bloc, actif (projet à retenter), etoile (à essayer).',
-    jour: 'Mon jour (santé) : date, nuit (qualité 1 à 5), heures (facultatif), forme (1 très fatigué · 2 fatigué · 3 normal · 4 en forme · 5 très en forme).'
+    jour: 'Mon jour (santé) : date, nuit (qualité 1 à 5), heures (facultatif), forme (1 très fatigué · 2 fatigué · 3 normal · 4 en forme · 5 très en forme).',
+    coach: 'Un coach de l\'athlète : nom, depuis (heure).',
+    cycle: 'Un cycle d\'entraînement : nom, source (moi · coach), coach (id), texteCoach (son programme tel quel), depart, debut (lundi, heure), semaines, phases (une par semaine : decharge · respiration · base · construction · realisation), jours (« 0 » = lundi … « 6 » : activités), objectif, filRouge, seances (gabarits « phase|jour|activité » : titre, consigne, etapes, planB, duree en min), exceptions (« semaine|jour|activité »), feux (type cote : discipline, cote, blocs ; type texte : texte, fait ; type objectif : objectif (id)), termine (heure) ; objectifs (id des objectifs servis), aConstruire (posé par « Construire la saison »), bilan (texte de fin de cycle).',
+    prevue: 'Une séance prévue : jour (minuit, heure locale), activite, titre, consigne, etapes, planB, duree (min), salle, source, coach, cycle (id), semaine (0 = première), cle, deplacee, sautee, raisonSaut.',
+    modele: 'Un modèle de cycle : les champs d\'un cycle sans dates ni coach ; recu et auteur s\'il vient d\'un fichier.',
+    minuteur: 'Un minuteur à intervalles : nom, travail (s), pause (s), series, son.',
+    objectif: 'Un objectif (Cap) : titre, sorte (resultat · performance · processus · apprentissage), criteres (type cote : discipline, cote, n, inclinaison ; type coche : texte, fait ; type test : test, cible, unite, sens haut · bas ; type regularite : n séances par semaine, activite, semaines ; type auto : cible 1 à 5 ; type acquis), echeance (minuit, heure locale, ou 0), horizon (vision · saison · cycle · semaine, ou vide = déduit de l\'échéance), sert (id des objectifs qu\'il sert), debut (heure d\'où l\'on compte), atteintLe (heure ou 0), abandonne, auto (1 à 5), acquis, note.',
+    mesure: 'Une mesure (santé) : date (heure), test (nom), valeur, unite.',
+    bilan: 'Un bilan écrit : horizon (saison), saison (année où elle finit), date (heure), texte.'
   }
 };
 

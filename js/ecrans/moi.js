@@ -7,7 +7,7 @@ import { h, afficher, picto, PICTOS, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import * as fichiers from '../adaptateurs/fichiers.js';
-import { monCarnet, proprietaire } from '../session.js';
+import { monCarnet, proprietaire, changer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { duree, hm, JOUR } from '../noyau/calculs.js';
 import { VERSION } from '../version.js';
@@ -18,19 +18,13 @@ import { ecranSalles, importerSalle } from './salles.js';
 import { lireEntete } from '../noyau/sauvegarde.js';
 import { FORMAT_SALLE } from '../noyau/partageSalle.js';
 import { ICO } from './tuiles.js';
+import { lireProgramme, FORMAT_PROGRAMME } from '../noyau/plan.js';
+import { ajouter } from '../session.js';
+import { ecranModeles } from './assistant.js';
+import { ecranMinuteur } from './minuteur.js';
+import { lireGrimpe, convertirGrimpe, FORMAT_GRIMPE } from '../noyau/importGrimpe.js';
 
 const M = T.moi, O = T.outils;
-
-/** Cap en 0.1 : ce qui viendra (0.3). @returns {HTMLElement[]} */
-export function ongletCap() {
-  return [
-    h('header.entete', h('h1.grand', T.cap.titre)),
-    h('div.contenu',
-      h('section.a-venir', { 'data-nom': 'cap' },
-        picto(PICTOS.cap, { taille: 30 }), h('b', T.cap.aVenir), h('span', T.cap.aVenirAide),
-        h('ul', ...T.cap.contenu.map(x => h('li', x)))))
-  ];
-}
 
 /**
  * Moi en 0.1 : la carte nuit (l'année en cours), puis ce qui viendra (1.1).
@@ -104,6 +98,10 @@ export function ecranOutils(racine, nav) {
       donnees,
       h('div.groupe', h('span.titre', O.lieux),
         h('div.lignes', ligne(PICTOS.salles, O.mesSalles, O.nSalles(nbSalles), () => ecranSalles(racine, ici), 'salles'))),
+      h('div.groupe', h('span.titre', O.plan),
+        h('div.lignes',
+          ligne(ICO.livres, O.modeles, O.modelesSous(coffre.liste('modele').filter(m => m.carnet === monCarnet()).length), () => ecranModeles(racine, ici), 'modeles'),
+          ligne(PICTOS.minuteur, O.minuteurs, O.minuteursSous, () => ecranMinuteur(racine, ici), 'minuteurs'))),
       h('div.groupe', h('span.titre', O.moi),
         h('div.lignes',
           ligne(ICO.profil, O.monProfil, O.monProfilSous, () => afficherReglages(racine, o, 'profil'), 'profil'))),
@@ -134,5 +132,52 @@ export async function ouvrirUnFichier(racine, retour) {
     return;
   }
   if (f.texte.includes(`"${FORMAT_SALLE}"`)) { if (await importerSalle(f.texte)) retour(); return; }
+  // 0.2 : un programme ou un modèle reçu (Q235) devient un modèle, à utiliser dans « Construire un cycle »
+  if (f.texte.includes(`"${FORMAT_PROGRAMME}"`)) {
+    const m = lireProgramme(f.texte);
+    if (m) { await ajouter('modele', m); message(T.ajouterPlan.recu(String(m.nom))); ecranModeles(racine, retour); return; }
+  }
+  // 0.3 : un export de Grimpe 9.01 (D6) : résumé, puis reprise par fusion
+  if (f.texte.includes(`"${FORMAT_GRIMPE}"`)) {
+    const g = lireGrimpe(f.texte);
+    if (g) { ecranRepriseGrimpe(racine, g, retour); return; }
+  }
   message(O.fichierInconnu);
+}
+
+/**
+ * Reprendre Grimpe 9.01 : ce qui sera repris, ce qui ne l'est pas, puis la reprise (fusion, sans doublon).
+ * @param {HTMLElement} racine @param {any} g l'export lu @param {() => void} retour
+ */
+export function ecranRepriseGrimpe(racine, g, retour) {
+  const R = T.reprise;
+  const r = convertirGrimpe(g, { auteur: proprietaire(), carnet: monCarnet() });
+  const z = r.resume;
+  const jm = (/** @type {number} */ t) => new Date(t).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' });
+  const exporte = Date.parse(String(g.exporteLe || ''));
+  const pasRepris = [z.sansDate ? R.sansDate(z.sansDate) : '', z.exercices ? R.exercices(z.exercices) : '', z.autres ? R.autres(z.autres) : '', R.passees].filter(Boolean);
+  const reprendre = async () => {
+    afficher(racine, h('section.ecran', h('div.verrou', h('p.aide', { role: 'status' }, R.attente))));
+    const n = await coffre.importer(r.elements);
+    const profil = coffre.liste('profil').find(p => p.carnet === proprietaire());
+    if (z.prenom && (!profil || !String(lire(profil, 'prenom', '')))) { if (profil) await changer(profil, { prenom: z.prenom }); else await ajouter('profil', { prenom: z.prenom }); }
+    afficher(racine, h('section.ecran', { 'data-nom': 'reprise-faite' },
+      h('header.entete', h('h1', R.fait)),
+      h('div.contenu', h('section.carte', h('b', R.ajoutes(n)), h('span', R.suite)),
+        h('section.rappel', h('span', R.attention))),
+      h('div.bas', h('button.btn.principal', { on: { click: retour } }, R.terminer))));
+  };
+  afficher(racine, h('section.ecran', { 'data-nom': 'reprise-grimpe' },
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', R.titre), h('span.sous-titre', R.sousTitre))),
+    h('div.contenu',
+      h('section.carte-cycle-nuit',
+        h('span.sur-nuit', R.de(z.prenom)),
+        h('b.titre-jour', R.contenu),
+        z.premiere > 0 && h('span.sous-jour', R.periode(jm(z.premiere), jm(z.derniere))),
+        exporte > 0 && h('span.sous-jour', R.exporteLe(jm(exporte)))),
+      h('section.carte', { style: 'gap:4px' }, ...R.lignes(z).map(l => h('span', { style: 'font-size:15px' }, l))),
+      h('section.carte', { style: 'gap:4px' }, h('h2', R.pasRepris), ...pasRepris.map(l => h('span.petit', `· ${l}`))),
+      h('p.petit', { style: 'margin:0' }, R.sansDoublon),
+      h('section.rappel', h('span', R.attention))),
+    h('div.bas', h('button.btn', { on: { click: retour } }, R.annuler), h('button.btn.principal', { 'data-nom': 'reprendre', on: { click: reprendre } }, R.reprendre))));
 }
