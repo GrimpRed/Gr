@@ -1,6 +1,6 @@
 // Écrit par outils/construire.mjs : ne pas modifier à la main.
 // Garde l'app hors ligne. Aucune donnée personnelle ne passe ici : seulement les fichiers de l'app.
-const CACHE = 'gr-1.0.1';
+const CACHE = 'gr-1.0.2';
 const FICHIERS = [
   "./",
   "./css/app.css",
@@ -60,6 +60,7 @@ const FICHIERS = [
   "./js/noyau/partageSalle.js",
   "./js/noyau/plan.js",
   "./js/noyau/rangement.js",
+  "./js/noyau/retirer.js",
   "./js/noyau/sauvegarde.js",
   "./js/noyau/zip.js",
   "./js/session.js",

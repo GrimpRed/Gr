@@ -405,7 +405,7 @@ export const T = {
     passages: 'Passages', toucherModifier: 'touche pour modifier', passage: 'Passage', supprimerPassage: 'Supprimer ce passage',
     passageOublie: 'Passage oublié', plusPassage: '+ Passage oublié', plusDouleur: '+ Douleur',
     momentFort: 'Moment fort ★', momentFortAide: 'la séance ressort dans le Carnet (filtre ★)',
-    passageSupprime: 'Passage supprimé.', options: 'Séance', supprimerSeance: 'Supprimer la séance', supprimerSeanceAide: 'La séance et ses passages disparaissent du journal.', supprimerOui: 'Oui, supprimer', seanceSupprimee: 'Séance supprimée.'
+    passageSupprime: 'Passage supprimé.', options: 'Séance', supprimerSeance: 'Supprimer la séance', supprimerSeanceAide: 'La séance, ses passages et ses douleurs disparaissent du Carnet.', supprimerOui: 'Oui, supprimer', seanceSupprimee: 'Séance supprimée.'
   },
   salles: {
     salle: 'Salle', cotCourt: 'cot.', pleinReussis: 'plein = réussis', projetsCourt: 'Projets', reussisN: (/** @type {number} */ n) => `réussis ${n}`,
@@ -436,7 +436,7 @@ export const T = {
     partirModele: 'Repartir d\'un modèle…', plusNiveau: '+ Niveau',
     niveauN: (/** @type {number} */ i) => `Niveau ${i}`, equivalenceDe: (/** @type {string} */ n) => `Équivalence de ${n}`, retirerNiveau: (/** @type {string} */ n) => `Retirer ${n}`,
     secteurs: 'Secteurs', tout: 'Tout', secteur: 'Secteur', sansSecteur: 'Sans secteur', ajouterSecteur: '+ Secteur', nomSecteur: 'Nom du secteur',
-    renommer: 'Renommer', retirer: 'Retirer la salle', retirerAide: 'La salle disparaît de la liste. Tes séances et tes passages restent dans Programme.', retirerOui: 'Oui, retirer',
+    renommer: 'Renommer', retirer: 'Retirer la salle', retirerAide: 'La salle, ses secteurs et ses blocs disparaissent. Tes séances et tes passages restent dans le Carnet, avec la cote et la couleur des blocs que tu as grimpés.', salleRetireeGardes: (/** @type {number} */ n) => `Salle retirée (${n} bloc${n > 1 ? 's' : ''} grimpé${n > 1 ? 's' : ''} gardé${n > 1 ? 's' : ''} pour l'historique).`, retirerOui: 'Oui, retirer',
     plusBloc: '+ bloc', plusVoie: '+ voie', plusBlocBtn: '+ Bloc', plusVoieBtn: '+ Voie',
     aucunBloc: 'Aucun bloc ici pour l\'instant.', aucuneVoie: 'Aucune voie ici pour l\'instant.',
     demontes: 'Démontés', historiqueGarde: (/** @type {number} */ n) => `${n} · historique gardé`,

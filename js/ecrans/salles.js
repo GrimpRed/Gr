@@ -12,6 +12,7 @@ import { roue } from './roue.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
+import { avecSalle } from '../noyau/retirer.js';
 import { fusionnerElement } from '../noyau/fusion.js';
 import { MODELES, niveauxDuModele, COMMUNE, COULEURS, INCLINAISONS, estCommune, NUANCES, teinte } from '../noyau/echelles.js';
 import { exporterSalle, lireSalle } from '../noyau/partageSalle.js';
@@ -362,7 +363,7 @@ export function ecranModifierSalle(racine, id, retour) {
         ligne(S.partager, '', partager, S.partageAide),
         ligne(lire(salle, 'archive', false) ? S.desarchiver : S.archiver, '', async () => { await changer(salle, { archive: !lire(salle, 'archive', false) }); message(lire(salle, 'archive', false) ? S.archivee : S.desarchivee); ici(); }),
         h('button.ligne', { on: { click: () => panneau(S.retirer, fermer => [h('p', { style: 'margin:0' }, S.retirerAide),
-          h('button.btn.danger', { on: { click: async () => { const r = await supprimer([salle]); fermer(); retour(); message(S.salleRetiree, { annuler: async () => { await r(); retour(); } }); } } }, S.retirerOui)]) } },
+          h('button.btn.danger', { on: { click: async () => { const a = avecSalle(salle, coffre.liste('secteur'), coffre.liste('bloc'), coffre.liste('passage'), coffre.liste('projet')); const r = await supprimer(a.retirer); fermer(); retour(); message(a.gardes ? S.salleRetireeGardes(a.gardes) : S.salleRetiree, { annuler: async () => { await r(); retour(); } }); } } }, S.retirerOui)]) } },
           h('span.lib', { style: 'color:var(--echec-texte)' }, S.retirer))]))));
 }
 

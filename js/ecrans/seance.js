@@ -12,6 +12,7 @@ import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
+import { avecSeance } from '../noyau/retirer.js';
 import { duree, chrono, niveauConsolide } from '../noyau/calculs.js';
 import { COMMUNE, teinte } from '../noyau/echelles.js';
 import { grouper as grouperBlocs } from '../noyau/rangement.js';
@@ -286,7 +287,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
     act === 'voie' && h('button.ligne', { on: { click: () => { fermer(); panneau(X.assurageSeance, f2 => [h('div.boites', { style: 'grid-template-columns:repeat(3,1fr)' }, ...Object.entries(X.assurages).map(([k, lib]) => h('button.boite', { 'aria-pressed': String(lire(seance, 'assurage', '') === k), on: { click: async () => { await changer(seance, { assurage: k }); f2(); ici({}); } } }, lib)))]); } } }, h('span.lib', X.changerAssurage), h('span.val', '›')),
     grimpe && h('button.ligne', { on: { click: () => { fermer(); const salles = coffre.liste('salle').filter(x => disciplinesDe(x).includes(/** @type {any} */ (act))); panneau(X.salle, f2 => [h('div.mini-salles.grille-salles', ...salles.map(x => h('button.mini-salle', { style: `background:${couleurSalle(x)}`, 'aria-pressed': String(x.id === salle?.id), on: { click: async () => { await changer(seance, { salle: x.id }); f2(); ici({}); } } }, h('b', String(lire(x, 'nom', ''))))))]); } } }, h('span.lib', X.changerDeSalle), h('span.val', '›')),
     h('button.ligne', { on: { click: () => { fermer(); panneau(X.abandonner, f2 => [h('p', { style: 'margin:0;line-height:1.45' }, X.abandonnerAide),
-      h('button.btn.danger', { on: { click: async () => { clearInterval(minuterie); for (const p of ps) await changer(p, { supprime: true }); await changer(seance, { supprime: true }); sessionStorage.removeItem(cleRepos); f2(); nav.retour(); } } }, X.abandonnerOui)]); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, X.abandonner)))]);
+      h('button.btn.danger', { on: { click: async () => { clearInterval(minuterie); for (const e of avecSeance(seance, ps, coffre.liste('douleur'))) await changer(e, { supprime: true }); sessionStorage.removeItem(cleRepos); f2(); nav.retour(); } } }, X.abandonnerOui)]); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, X.abandonner)))]);
   const douleur = () => panneauDouleur(id);
 
   // grille

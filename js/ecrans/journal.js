@@ -7,6 +7,7 @@ import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
+import { avecSeance } from '../noyau/retirer.js';
 import { hm, resume, JOUR } from '../noyau/calculs.js';
 import { teinte } from '../noyau/echelles.js';
 import { passagesDe, panneauDouleur } from './seance.js';
@@ -68,7 +69,7 @@ export function seancePassee(racine, id, retour, o = {}) {
     h('button.ligne', { role: 'switch', 'aria-checked': String(Boolean(lire(s, 'etoile', false))), on: { click: async () => { await changer(s, { etoile: !lire(s, 'etoile', false) }); fermer(); ici(); } } }, h('span.lib', J.momentFort, h('span.petit', J.momentFortAide)), h('span.val', lire(s, 'etoile', false) ? '★' : '☆')),
     h('button.ligne', { on: { click: () => { fermer(); panneau(J.supprimerSeance, f2 => [
       h('p', { style: 'margin:0' }, J.supprimerSeanceAide),
-      h('button.btn.danger', { on: { click: async () => { const r = await supprimer([...ps, s]); f2(); retour(); message(J.seanceSupprimee, { annuler: async () => { await r(); retour(); } }); } } }, J.supprimerOui)]); } } },
+      h('button.btn.danger', { on: { click: async () => { const r = await supprimer(avecSeance(s, ps, douleurs)); f2(); retour(); message(J.seanceSupprimee, { annuler: async () => { await r(); retour(); } }); } } }, J.supprimerOui)]); } } },
       h('span.lib', { style: 'color:var(--echec-texte)' }, J.supprimerSeance)))]);
 
   const grimpe = act === 'bloc' || act === 'voie';
