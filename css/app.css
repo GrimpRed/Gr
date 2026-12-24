@@ -492,6 +492,9 @@ html.fond-nuit, html.fond-nuit body { background: var(--barre); }
 .barres-niveaux + .barres-niveaux { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--sep); }
 .barres-niveaux .pile-niv { width: 100%; border-radius: 7px 7px 3px 3px; overflow: hidden; display: flex; flex-direction: column; box-shadow: inset 0 0 0 1.5px rgba(0,0,0,.2); max-width: 18px; }
 .barres-niveaux .col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; border: none; background: transparent; padding: 2px 0; font: inherit; color: var(--encre); border-radius: 8px; justify-content: flex-end; }
+.barres-niveaux.longue { padding: 4px 3px 3px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.barres-niveaux.longue::-webkit-scrollbar { display: none; }
+.barres-niveaux.longue .col { flex: 1 0 34px; }
 .barres-niveaux .cote-col { font: 800 12px/1 var(--chiffres); }
 .barres-niveaux .nb-col { font-size: 11px; color: var(--gris); font-weight: 700; min-height: 12px; }
 .barres-niveaux .col.choisie { box-shadow: 0 0 0 2px var(--orange); background: var(--rappel); }
@@ -623,7 +626,7 @@ button.coche::before { z-index: -1; }
 :root[data-theme="sombre"] .btn-texte.ok { color: var(--orange); }
 .roue-corps { position: relative; display: flex; gap: 10px; height: 200px; margin-top: 6px; }
 .roue-repere { position: absolute; left: 0; right: 0; top: 80px; height: 40px; border-radius: 10px; background: var(--creux); pointer-events: none; }
-.roue-col { position: relative; flex: 1; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+.roue-col { position: relative; flex: 1; overflow-y: auto; scroll-snap-type: y mandatory; scroll-padding-top: 80px; /* B28 : la ligne choisie s'arrête au milieu, pas en haut */ scrollbar-width: none; -webkit-overflow-scrolling: touch;
   mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); }
 .roue-col::-webkit-scrollbar { display: none; }
 .roue-marge { height: 80px; }
@@ -638,6 +641,7 @@ button.coche::before { z-index: -1; }
 .graphe-salle .barres-niveaux { min-height: 0; align-items: flex-end; }
 .graphe-salle .axe-cot { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; width: 26px; flex: none; font-size: 10.5px; color: #5E5348; padding-bottom: 14px; }
 .graphe-salle .col { color: #2A2320; }
+.graphe-salle .col.choisie { background: #FBE6C6; }   /* la carte garde sa couleur claire en sombre */
 .graphe-salle .nb-col { color: #2A2320; font-size: 10.5px; font-weight: 800; }
 .graphe-salle .eq-col { font-size: 9.5px; color: #5E5348; }
 .graphe-salle .pile-niv { box-shadow: none; max-width: 22px; justify-content: flex-end; }
@@ -1153,6 +1157,7 @@ button.coche::before { z-index: -1; }
 .ligne-plan-b b { color: var(--barre-txt); }
 .ligne-plan-b span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jour-prochaine { justify-content: space-between; }
+.petit-nuit { font-weight: 500; color: #D9D0E3; }
 /* ligne non disponible (Ajouter au plan : journée tests) */
 .ligne.inactive { opacity: 1; color: var(--gris); }
 .ligne.inactive .lib { color: var(--gris); font-weight: 600; }
@@ -1299,7 +1304,7 @@ button.coche::before { z-index: -1; }
 .carte-obj { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; border: none; border-radius: 14px; padding: 12px 14px; background: var(--carte); box-shadow: var(--ombre-carte); color: var(--encre); font: inherit; border-left: 5px solid var(--prog); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .carte-obj.vision { background: var(--barre); color: #FAF1DC; border-left-color: var(--barre-txt); }
 .carte-obj.vision .sous-obj, .carte-obj.vision .sert-obj, .carte-obj.vision .petit { color: #D9D0E3; }
-.carte-obj.cycle, .carte-obj.semaine { margin-left: 14px; }
+.carte-obj.cycle, .carte-obj.semaine { margin-left: 14px; width: calc(100% - 14px); }
 .tete-obj { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .titre-obj { font: 800 17px/1.2 var(--chiffres); }
 .sous-obj { font-size: 13px; color: var(--gris); }

@@ -1,7 +1,7 @@
 // Changer le code (R14) et activer ou retirer Face ID (R18) depuis Réglages.
 // Le code actuel est toujours redemandé : il sert à rouvrir l'enveloppe de la clé.
 
-import { h, afficher, message } from './dom.js';
+import { h, afficher, message, panneau } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import * as passkey from '../adaptateurs/passkey.js';
@@ -60,4 +60,40 @@ export function activerFaceId(racine, retour) {
     if (await coffre.ajouterFaceId(c, prf)) { message(K.faceIdActive); retour(); } else etape(K.faux);
   } });
   etape();
+}
+
+/**
+ * B25 (1.0.3) : passer de « Sans code » à un code (choisi deux fois), puis proposer Face ID.
+ * @param {HTMLElement} racine @param {() => void} retour
+ */
+export function mettreCode(racine, retour) {
+  /** @param {string} [premier] @param {string} [erreur] */
+  const etape = (premier, erreur) => ecranPave(racine, retour, {
+    titre: premier ? K.confirmer : K.choisir, aide: premier ? undefined : K.aide, erreur,
+    fini: async c => {
+      if (!premier) return etape(c);
+      if (c !== premier) return etape(undefined, K.differents);
+      attente(racine);
+      if (!await coffre.mettreCode(c)) { retour(); return; }
+      message(K.mis);
+      await retour();
+      if (await passkey.disponible()) proposerFaceId(c, retour);
+    }
+  });
+  etape();
+}
+
+/** Le code vient d'être tapé : Face ID peut s'activer sans le redemander. @param {string} code @param {() => void} retour */
+function proposerFaceId(code, retour) {
+  panneau(K.aussiFaceId, fermer => [
+    h('p', { style: 'margin:0;line-height:1.45' }, K.aussiFaceIdAide),
+    h('button.btn.principal', { 'data-nom': 'activer-faceid', on: { click: async () => {
+      /** @type {Awaited<ReturnType<typeof passkey.creer>>} */
+      let prf = null;
+      try { prf = await passkey.creer(); } catch { prf = null; }
+      fermer();
+      const ok = !!prf && await coffre.ajouterFaceId(code, prf);
+      message(ok ? K.faceIdActive : K.faceIdImpossible); retour();
+    } } }, T.reglages.activerFaceId),
+    h('button.btn.moyen', { on: { click: fermer } }, T.secours.plusTard)]);
 }

@@ -20,7 +20,7 @@ import { tuile, nomDuBloc, court } from './tuile.js';
 import { disciplinesDe, echelleDe, blocsDe, secteursDe, panneauBloc, couleurSalle } from './salles.js';
 import { vibrer } from '../adaptateurs/vibrer.js';
 import { garderEveille } from '../adaptateurs/eveil.js';
-import { preparerSon, bip } from '../adaptateurs/son.js';
+import { preparerSon, bip, sonVoulu } from '../adaptateurs/son.js';
 import { boutonsForme, cleDuJour, formeDu, noterJour, rondForme } from './monjour.js';
 import { statut, etapesDe, prevuesEntre, minuit, plusJours } from '../noyau/plan.js';
 import { ecranMinuteur, minuteurEnCours, ticMinuteur } from './minuteur.js';
@@ -239,7 +239,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       btnRepos.classList.add('en-cours');
       anneau.style.setProperty('--p', String(Math.max(0, Math.min(1, reste / total))));
     } else {
-      if (fin && reste <= 0) { sessionStorage.removeItem(cleRepos); vibrer(); bip(); }
+      if (fin && reste <= 0) { sessionStorage.removeItem(cleRepos); vibrer(); if (sonVoulu()) bip(); }
       affRepos.textContent = X.minutes(reposParDefaut(act));
       btnRepos.classList.remove('en-cours');
       anneau.style.setProperty('--p', '0');
@@ -295,11 +295,14 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   const projets = new Set(mesProjets.filter(p => lire(p, 'actif', false)).map(p => String(lire(p, 'bloc', ''))));
   const etoiles = new Set(mesProjets.filter(p => lire(p, 'etoile', false)).map(p => String(lire(p, 'bloc', ''))));
   const mesPassages = coffre.liste('passage').filter(p => p.carnet === monCarnet());
+  /** Rangés une fois : tous les groupes sont ouverts, il peut y avoir 150 tuiles. @type {Map<string, Element[]>} */
+  const parBloc = new Map();
+  for (const p of mesPassages) { const b = String(lire(p, 'bloc', '')); if (b) { const l = parBloc.get(b); if (l) l.push(p); else parBloc.set(b, [p]); } }
   const niveau = grimpe ? niveauConsolide(/** @type {any} */ (act), mesPassages, coffre.trouver) : null;
   const commune = grimpe ? COMMUNE[/** @type {'bloc'|'voie'} */ (act)] : [];
   const iNiveau = niveau ? commune.indexOf(niveau) : -1;
   /** @param {Element} b */
-  const essaisDe = (b) => mesPassages.filter(p => lire(p, 'bloc') === b.id);
+  const essaisDe = (b) => parBloc.get(b.id) ?? [];
   /** @type {Record<string, (b: Element) => boolean>} */
   const FILTRES = {
     macote: b => { const eq = echelle.find(x => x.n === lire(b, 'niveau'))?.eq; const i = eq ? commune.indexOf(eq) : -1; return i >= 0 && Math.abs(i - iNiveau) <= 1; },
@@ -314,12 +317,11 @@ export function ecranSeance(racine, id, nav, vue = {}) {
     .sort((a, b) => rang(b) - rang(a) || echelle.findIndex(x => x.n === lire(a, 'niveau')) - echelle.findIndex(x => x.n === lire(b, 'niveau')));
   const rangement = rangementVoulu();
   const groupes = salle ? grouper(blocs, rangement, salle, act, echelle) : [];
-  // R22 : chaque groupe se replie ; tout ouvert jusqu'à 40 blocs, sinon le premier seulement (retenu pour la séance)
-  const cleOuverts = 'ouverts-' + id + '-' + rangement;
-  /** @type {string[]|null} */
-  const ouvertsGardes = JSON.parse(sessionStorage.getItem(cleOuverts) || 'null');
-  const ouverts = new Set(ouvertsGardes ?? (tousBlocs.length <= 40 ? groupes.map(g => g.cle) : groupes.slice(0, 1).map(g => g.cle)));
-  const basculer = (/** @type {string} */ cle) => { if (ouverts.has(cle)) ouverts.delete(cle); else ouverts.add(cle); sessionStorage.setItem(cleOuverts, JSON.stringify([...ouverts])); ici({ choisi: vue.choisi, cote: vue.cote }); };
+  // R22, R24 (1.0.3, Red) : tous les groupes sont dépliés au départ ; ce qu'on replie le reste pour la séance
+  const cleReplies = 'replies-' + id + '-' + rangement;
+  /** @type {Set<string>} */
+  const replies = new Set(JSON.parse(sessionStorage.getItem(cleReplies) || '[]'));
+  const basculer = (/** @type {string} */ cle) => { if (replies.has(cle)) replies.delete(cle); else replies.add(cle); sessionStorage.setItem(cleReplies, JSON.stringify([...replies])); ici({ choisi: vue.choisi, cote: vue.cote }); };
 
   const coteSansBloc = () => panneau(X.coteSansBloc, fermer => [h('div.boites', { style: `grid-template-columns:repeat(${Math.min(echelle.length, 5)},1fr)` },
     ...echelle.map(x => h('button.boite', { style: 'min-height:48px;font-size:17px', on: { click: () => { fermer(); ici({ cote: x.n }); } } }, x.n)))]);
@@ -352,9 +354,10 @@ export function ecranSeance(racine, id, nav, vue = {}) {
         h('button.btn.petit-btn', { style: 'border-width:1px;border-color:var(--trait)', on: { click: () => ici({}) } }, T.fermer)),
       h('div.rangee', { style: 'flex-wrap:nowrap' },
         h('button.btn.resultat.ok', { 'aria-label': X.reussi, on: { click: () => noter('ok') } }, '✓'),
-        h('button.btn.resultat.a-contour', { 'aria-label': X.sec, on: { click: () => noter('sec') } }, 'sec'),
+        act === 'voie' && h('button.btn.resultat.a-contour', { 'aria-label': X.sec, on: { click: () => noter('sec') } }, 'sec'),
         h('button.btn.resultat.echec', { 'aria-label': X.echoue, on: { click: () => noter('echec') } }, '✗'),
-        h('button.btn.resultat.a-contour.crayon-ocre', { style: 'flex:0 0 52px', 'aria-label': X.passageTitre, on: { click: plus } }, '✎')));
+        // ✎ : repos après un « sec », assurage du passage ; rien de tout cela n'existe en bloc
+        act === 'voie' && h('button.btn.resultat.a-contour.crayon-ocre', { style: 'flex:0 0 52px', 'aria-label': X.passageTitre, on: { click: plus } }, '✎')));
   } else if (vue.ressenti) {
     const p = coffre.trouver(vue.ressenti);
     bas = h('div.bas.panneau-noter', { role: 'region', 'aria-label': X.ressenti },
@@ -377,17 +380,17 @@ export function ecranSeance(racine, id, nav, vue = {}) {
 
   /** @param {{cle: string, titre: string, blocs: Element[]}} g */
   const groupe = (g) => {
-    const ouvert = ouverts.has(g.cle);
+    const ouvert = !replies.has(g.cle);
     const tentes = g.blocs.filter(b => essaisDe(b).length > 0).length;
     return h('section.groupe-blocs', { class: ouvert ? 'ouvert' : '' },
       h('button.tete-groupe', { 'aria-expanded': String(ouvert), on: { click: () => basculer(g.cle) } },
         h('b', { style: 'flex:1;text-align:left' }, g.titre),
         h('span.petit', X.blocsTentes(g.blocs.length, tentes, act)), h('span', { 'aria-hidden': 'true', style: 'width:14px' }, ouvert ? '▾' : '▸')),
       ouvert && h('div.grille.grande',
-        ...g.blocs.map(b => tuile(b, echelle, { taille: 'grande', etoile: etoiles.has(b.id), choisie: b.id === vue.choisi, marque: marque(ps.filter(p => lire(p, 'bloc') === b.id), passagesDuBloc(b.id)), onclick: () => ici({ choisi: b.id }) }))));
+        ...g.blocs.map(b => tuile(b, echelle, { taille: 'grande', etoile: etoiles.has(b.id), choisie: b.id === vue.choisi, marque: marque(ps.filter(p => lire(p, 'bloc') === b.id), essaisDe(b)), onclick: () => ici({ choisi: b.id }) }))));
   };
 
-  afficher(racine, h('section.ecran.seance',
+  afficher(racine, h('section.ecran.seance', { 'data-ecran': `en-cours:${id}` },
     h('header.entete',
       h('button.icone', { 'aria-label': X.quitter, on: { click: () => { clearInterval(minuterie); nav.retour(); } } }, '‹'),
       h('h1', { style: 'font-size:16px;text-align:center' }, [X.activites[act], salle ? String(lire(salle, 'nom', '')) : ''].filter(Boolean).join(' · ')),
@@ -412,7 +415,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       grimpe && salle && filtre && blocs.length === 0 && h('p.aide', X.filtreVide),
       grimpe && salle && groupes.length > 1 && groupes.map(groupe),
       grimpe && salle && groupes.length <= 1 && h('div.grille.grande',
-        ...blocs.map(b => tuile(b, echelle, { taille: 'grande', etoile: etoiles.has(b.id), choisie: b.id === vue.choisi, marque: marque(ps.filter(p => lire(p, 'bloc') === b.id), passagesDuBloc(b.id)), onclick: () => ici({ choisi: b.id }) }))),
+        ...blocs.map(b => tuile(b, echelle, { taille: 'grande', etoile: etoiles.has(b.id), choisie: b.id === vue.choisi, marque: marque(ps.filter(p => lire(p, 'bloc') === b.id), essaisDe(b)), onclick: () => ici({ choisi: b.id }) }))),
       grimpe && salle && h('div.grille.grande',
         h('button.tuile-ajout', { on: { click: () => panneauBloc({ salle, discipline: /** @type {any} */ (act) }, b => ici({ choisi: b.id })) } }, act === 'bloc' ? T.salles.plusBloc : T.salles.plusVoie),
         echelle.length > 0 && h('button.tuile-ajout', { on: { click: coteSansBloc } }, X.plusCote)),

@@ -10,9 +10,10 @@ import { VERSION } from '../version.js';
 import { changer, ajouter, proprietaire } from '../session.js';
 import { etat as etatSauv, sauvegarder, fixerRappel, panneauCsv, chargerEtat } from './sauvegarde.js';
 import { revoirCle, creerCle } from './secours.js';
-import { changerCode, activerFaceId } from './code.js';
+import { changerCode, activerFaceId, mettreCode } from './code.js';
 import { ecranAllumeVoulu, fixerEcranAllume } from '../adaptateurs/eveil.js';
-import { sonVoulu, fixerSon } from '../adaptateurs/son.js';
+import { sonVoulu, fixerSon, sonSilencieux, fixerSonSilencieux } from '../adaptateurs/son.js';
+import { essayer } from './minuteur.js';
 import { reposParDefaut, fixerRepos, reposAuto, fixerReposAuto } from './seance.js';
 import { derniereErreur, panneauErreur } from './aide.js';
 import { roue } from './roue.js';
@@ -76,10 +77,13 @@ export async function afficherReglages(racine, o, partie = 'reglages') {
           ligne(R.reposDe(T.seance.activites.bloc), R.minutes(reposParDefaut('bloc')), () => dureeRepos('bloc')),
           ligne(R.reposDe(T.seance.activites.voie), R.minutes(reposParDefaut('voie')), () => dureeRepos('voie')),
           interr(R.sonRepos, sonVoulu(), v => fixerSon(v)),
+          interr(R.sonSilencieux, sonSilencieux(), v => fixerSonSilencieux(v), R.sonSilencieuxAide),
+          ligne(R.essayerSon, '', essayer, R.essayerSonAide),
           interr(R.ecranAllume, ecranAllumeVoulu(), v => fixerEcranAllume(v), R.ecranAllumeAide))),
       h('div.groupe', h('span.titre', R.securite),
         h('div.lignes',
           h('div.ligne', h('span.lib', R.ouvrirAvec), h('span.val', m ? R.modes[m.mode] : '—')),
+          m?.mode === 'sans' && ligne(R.mettreCode, '', () => mettreCode(racine, ici), R.mettreCodeAide),
           m?.mode !== 'sans' && ligne(R.changerCode, '', () => changerCode(racine, ici)),
           m?.mode === 'code' && ligne(R.activerFaceId, '', () => activerFaceId(racine, ici), R.activerFaceIdAide),
           m?.mode === 'faceid' && ligne(R.retirerFaceId, '', async () => { await coffre.retirerFaceId(); message(T.code.faceIdRetire); ici(); }),

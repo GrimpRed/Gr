@@ -116,3 +116,21 @@ export function teinte(couleur, nuance = '') {
   const encre = (L + .05) / (luminance('#151515') + .05) >= 1.05 / (L + .05) ? '#151515' : '#FFFFFF';
   return { nom: `${c.nom} ${NUANCES[nuance]}`, fond, encre };
 }
+
+/** Au-delà de ce nombre de niveaux, un graphe ne montre que la partie utile de l'échelle (B30). */
+export const NIVEAUX_LISIBLES = 10;
+
+/**
+ * B30 : les bornes (premier et dernier rang) à montrer d'une échelle, d'après le nombre de blocs par
+ * niveau. Une échelle courte, ou sans aucun bloc, se montre en entier.
+ * @param {number[]} totaux @returns {[number, number]}
+ */
+export function plageUtile(totaux) {
+  const entier = /** @type {[number, number]} */ ([0, totaux.length - 1]);
+  if (totaux.length <= NIVEAUX_LISIBLES) return entier;
+  const de = totaux.findIndex(n => n > 0);
+  if (de < 0) return entier;
+  let a = totaux.length - 1;
+  while (totaux[a] === 0) a--;
+  return [de, a];
+}

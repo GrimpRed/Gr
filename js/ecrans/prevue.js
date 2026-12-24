@@ -45,7 +45,7 @@ export function fichePrevue(racine, id, retour, ouvrirSeance) {
   const dh = dureeHabituelle(seances, act);
   const duree = Number(lire(p, 'duree', 0));
   const src = sourceDe(p);
-  afficher(racine, h('section.ecran',
+  afficher(racine, h('section.ecran', { 'data-ecran': `prevue:${id}` },
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', V.titre),
       h('button.icone', { 'aria-label': V.options, on: { click: () => optionsPrevue(racine, p, ici, retour) } }, '⋯')),
     h('div.contenu',

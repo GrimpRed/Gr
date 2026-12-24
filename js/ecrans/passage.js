@@ -15,6 +15,12 @@ const P = T.passage;
 const jourIso = (/** @type {number} */ t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /**
+ * Les résultats qu'on peut noter (R23, Red, 24/12) : « sec » (repos sur la corde) n'existe qu'en voie.
+ * @param {string} discipline @returns {Array<['ok'|'sec'|'echec', string, string]>}
+ */
+export const resultatsPour = (discipline) => [['ok', '✓', T.seance.reussi], ...(discipline === 'voie' ? [/** @type {['sec', string, string]} */ (['sec', 'sec', T.seance.sec])] : []), ['echec', '✗', T.seance.echoue]];
+
+/**
  * La séance de ce jour-là (même salle d'abord), s'il y en a une.
  * @param {number} heure @param {string} salle @param {string} discipline
  */
@@ -35,7 +41,7 @@ export function panneauResultat(q, apres) {
   panneau(q.bloc ? nomDuBloc(q.bloc) : `${P.sansBloc} · ${q.cote ?? ''}`, fermer => [
     h('label.champ', P.quand, champ),
     h('div.rangee', { style: 'flex-wrap:nowrap' },
-      ...(/** @type {const} */ ([['ok', '✓', T.seance.reussi], ['sec', 'sec', T.seance.sec], ['echec', '✗', T.seance.echoue]])).map(([k, sym, lib]) =>
+      ...resultatsPour(q.discipline).map(([k, sym, lib]) =>
         h('button.btn.resultat', { class: k === 'ok' ? 'ok' : k === 'echec' ? 'echec' : '', 'aria-label': lib, on: { click: async () => {
           const auj = jourIso(Date.now()) === jour;
           const [a, m, j] = jour.split('-').map(Number);

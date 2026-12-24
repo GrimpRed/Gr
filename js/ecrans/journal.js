@@ -12,6 +12,8 @@ import { hm, resume, JOUR } from '../noyau/calculs.js';
 import { teinte } from '../noyau/echelles.js';
 import { passagesDe, panneauDouleur } from './seance.js';
 import { ecranBilan } from './bilan.js';
+import { zoneCote } from './monjour.js';
+import { resultatsPour } from './passage.js';
 import { nomDuBloc, tuile, court } from './tuile.js';
 import { disciplinesDe, echelleDe, blocsDe } from './salles.js';
 
@@ -43,7 +45,7 @@ export function seancePassee(racine, id, retour, o = {}) {
   /** @param {Element} p */
   const modifierPassage = (p) => panneau(J.passage, fermer => [
     h('div.rangee', { style: 'flex-wrap:nowrap' },
-      ...(/** @type {const} */ ([['ok', '✓', T.seance.reussi], ['sec', 'sec', T.seance.sec], ['echec', '✗', T.seance.echoue]])).map(([k, sym, lib]) =>
+      ...resultatsPour(act).map(([k, sym, lib]) =>
         h('button.btn.resultat', { class: k === 'ok' ? 'ok' : k === 'echec' ? 'echec' : '', 'aria-label': lib, 'aria-pressed': String(lire(p, 'resultat') === k), on: { click: async () => { await changer(p, { resultat: k }); fermer(); ici(); } } }, sym))),
     h('button.btn.danger.moyen', { on: { click: async () => { const r = await supprimer([p]); fermer(); ici(); message(J.passageSupprime, { annuler: async () => { await r(); ici(); } }); } } }, J.supprimerPassage)
   ]);
@@ -57,7 +59,7 @@ export function seancePassee(racine, id, retour, o = {}) {
   };
   /** @param {Element} b */
   const resultat = (b) => panneau(nomDuBloc(b), fermer => [h('div.rangee', { style: 'flex-wrap:nowrap' },
-    ...(/** @type {const} */ ([['ok', '✓', T.seance.reussi], ['sec', 'sec', T.seance.sec], ['echec', '✗', T.seance.echoue]])).map(([k, sym, lib]) =>
+    ...resultatsPour(act).map(([k, sym, lib]) =>
       h('button.btn.resultat', { class: k === 'ok' ? 'ok' : k === 'echec' ? 'echec' : '', 'aria-label': lib, on: { click: async () => {
         const quand = Number(lire(s, 'fin', 0)) || Number(lire(s, 'debut', 0));
         await ajouter('passage', { seance: id, bloc: b.id, resultat: k, heure: quand, discipline: act, salle: salle?.id ?? '' });
@@ -74,8 +76,7 @@ export function seancePassee(racine, id, retour, o = {}) {
 
   const grimpe = act === 'bloc' || act === 'voie';
   const chiffre = (/** @type {string} */ v, /** @type {string} */ l) => h('span.chiffre-bref', h('b', v), h('span.petit', l));
-  const nomZoneD = (/** @type {Element} */ d) => `${T.seance.zones[/** @type {keyof typeof T.seance.zones} */ (lire(d, 'zone', 'autre'))]} ${String(lire(d, 'cote', '')) === 'deux' ? '' : T.seance.cotes[/** @type {keyof typeof T.seance.cotes} */ (lire(d, 'cote', 'gauche'))].toLowerCase()}`;
-  afficher(racine, h('section.ecran',
+  afficher(racine, h('section.ecran', { 'data-ecran': `seance:${id}` },
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', J.seance), h('button.icone', { 'aria-label': J.options, on: { click: options } }, '⋯')),
     h('div.contenu',
       // Q61 : en-tête à la couleur de l'activité
@@ -103,7 +104,7 @@ export function seancePassee(racine, id, retour, o = {}) {
         }) : [h('span.petit', J.aucunPassage)])),
       h('section.carte', { style: 'gap:4px' },
         h('div.ligne-titre-carte', h('b', douleurs.length ? T.seance.douleur : J.aucuneDouleur), h('button.btn.ajout.petit-btn', { 'aria-label': J.plusDouleur, on: { click: () => panneauDouleur(id, ici, Number(lire(s, 'fin', 0)) || Number(lire(s, 'debut', 0))) } }, '+')),
-        ...douleurs.map(d => h('span', { style: 'font-size:14px' }, `${nomZoneD(d)} : ${lire(d, 'intensite', 0)}/10`))),
+        ...douleurs.map(d => h('span', { style: 'font-size:14px' }, `${zoneCote(d)} : ${lire(d, 'intensite', 0)}/10`))),
       h('button.carte-lien', { on: { click: () => ecranBilan(racine, id, ici) } },
         h('span.corps', { style: 'gap:4px' }, h('b', J.bilan),
           lire(s, 'prochaineFois', '') && h('span', { style: 'font-size:14px' }, h('span.petit', J.prochaine), String(lire(s, 'prochaineFois', ''))),

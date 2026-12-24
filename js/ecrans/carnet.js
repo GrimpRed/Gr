@@ -13,7 +13,7 @@ import { lire } from '../noyau/modele.js';
 import { duree, hm, lundi, JOUR, resume } from '../noyau/calculs.js';
 import { passagesDe } from './seance.js';
 import { seancePassee, nouvelleSeancePassee } from './journal.js';
-import { signesDuJour, cleDuJour, jourDe, FORME, panneauNuit, panneauForme } from './monjour.js';
+import { zoneCote, signesDuJour, cleDuJour, jourDe, FORME, panneauNuit, panneauForme } from './monjour.js';
 import { ICO } from './tuiles.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
@@ -66,7 +66,7 @@ export function ongletCarnet(racine, nav) {
   /** @param {Element} d */
   const entreeDouleur = (d) => h('div.entree-fil.douleur',
     h('span.lettre-act.douleur', picto(ICO.eclair, { taille: 15, plein: true, trait: 1.2 })),
-    h('span.corps-fil', h('b', C.douleur(T.seance.zones[/** @type {'doigts'} */ (String(lire(d, 'zone', 'autre')))], String(lire(d, 'cote', '')) === 'deux' ? '' : T.seance.cotes[/** @type {'gauche'} */ (String(lire(d, 'cote', 'gauche')))].toLowerCase(), Number(lire(d, 'intensite', 0)))),
+    h('span.corps-fil', h('b', C.douleur(zoneCote(d), Number(lire(d, 'intensite', 0)))),
       h('span.petit', lire(d, 'suiviDe', '') ? C.encoreMal : lire(d, 'passee', false) ? C.passee : C.horsSeance)));
 
   const jours = Array.from({ length: 7 }, (_, i) => debut + (6 - i) * JOUR).filter(d0 => d0 <= maintenant);
@@ -99,7 +99,7 @@ export function ongletCarnet(racine, nav) {
     h('div.ligne', h('span.lib', C.bientot, h('span.petit', C.bientotAide))))]);
 
   return [
-    h('header.entete', h('div.titres', h('h1.grand', C.titre), h('span.sous-titre', C.semaineDu(date(debut, { day: 'numeric', month: 'short', year: 'numeric' })))),
+    h('header.entete', h('div.titres', h('h1.grand', C.titre), h('span.sous-titre', C.sousTitre)),
       h('button.icone', { 'aria-label': C.ajouter, on: { click: ajouter } }, '+')),
     h('div.contenu',
       h('div.nav-semaine',

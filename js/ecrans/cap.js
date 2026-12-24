@@ -28,7 +28,7 @@ const K_ = T.cap;
 const CR = T.cap.c;
 
 /** La vue choisie et la saison regardée, gardées tant que l'app tourne. */
-const etat = { vue: /** @type {'carte'|'liste'|'saisons'} */ ('carte'), saison: 0 };
+const etat = { vue: /** @type {'objectifs'|'saison'} */ ('objectifs'), saison: 0, passes: false };
 
 /** Ce que les critères regardent (le carnet affiché). @returns {import('../noyau/cap.js').Contexte} */
 export function contexte() {
@@ -84,8 +84,8 @@ const servis = (o) => (/** @type {string[]} */ (lire(o, 'sert', []))).map(i => c
  */
 export function ongletCap(racine, nav) {
   majObjectifs().then(c => { if (c && document.querySelector('.ecran[data-onglet="cap"]')) nav.revenir(); }).catch(() => {});
-  const vues = /** @type {const} */ ([['carte', K_.carte], ['liste', K_.liste], ['saisons', K_.saisons]]);
-  const corps = etat.vue === 'liste' ? vueListe(racine, nav) : etat.vue === 'saisons' ? vueSaisons(racine, nav) : vueCarte(racine, nav);
+  const vues = /** @type {const} */ ([['objectifs', K_.objectifs], ['saison', K_.saisonVue]]);
+  const corps = etat.vue === 'saison' ? vueSaisons(racine, nav) : vueObjectifs(racine, nav);
   return [
     h('header.entete', h('div.titres', h('h1.grand', K_.titre), h('span.sous-titre', K_.sousTitre)),
       h('button.icone', { 'aria-label': K_.nouvelTitre, 'data-nom': 'nouvel-objectif', on: { click: () => editeurObjectif(racine, nav.revenir) } }, '+')),
@@ -121,15 +121,19 @@ function carteObjectif(racine, nav, o, x, tous) {
   return toucherOuAppuyer(b, () => ficheObjectif(racine, o.id, nav.revenir), () => panneauRelier(o, nav.revenir));
 }
 
-/** Carte (Cap1). @param {HTMLElement} racine @param {Nav} nav */
-function vueCarte(racine, nav) {
+/**
+ * Objectifs (Q330, Red, 24/12 : Carte et Liste réunies) : ce qui est en cours et à venir, par horizon ;
+ * les objectifs passés (atteints, non atteints, abandonnés) repliés en bas.
+ * @param {HTMLElement} racine @param {Nav} nav
+ */
+function vueObjectifs(racine, nav) {
   const tous = mesObjectifs();
   const x = contexte();
   if (!tous.length) return [h('section.vide', { 'data-nom': 'cap-vide' }, picto('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z', { taille: 30 }), h('strong', K_.videTitre), h('span', K_.vide),
     h('button.btn.principal', { on: { click: () => editeurObjectif(racine, nav.revenir) } }, K_.premier))];
   const vivants = tous.filter(o => ['aconfirmer', 'encours', 'avenir', 'nonevalue'].includes(K.etatObjectif(o, x)));
   const aConf = K.aConfirmer(tous, x);
-  const passes = tous.length - vivants.length;
+  const passes = tous.filter(o => !vivants.includes(o));
   const ordre = (/** @type {Element} */ a, /** @type {Element} */ b) => (Number(lire(a, 'echeance', 0)) || 9e15) - (Number(lire(b, 'echeance', 0)) || 9e15);
   /** @type {HTMLElement[]} */
   const out = [];
@@ -141,10 +145,11 @@ function vueCarte(racine, nav) {
   return [
     aConf.length > 0 && blocAConfirmer(racine, nav, aConf),
     ...out,
-    h('p.petit', { style: 'margin:0' }, K_.aideCarte),
-    h('div.lignes',
-      passes > 0 && h('button.ligne', { on: { click: () => { etat.vue = 'liste'; nav.revenir(); } } }, h('span.lib', K_.passes(passes)), h('span.val', K_.passesAide), h('span.val', '›')),
-      h('button.ligne', { on: { click: () => editeurObjectif(racine, nav.revenir) } }, h('span.lib', K_.nouvel), h('span.val', '›')))
+    vivants.length > 0 ? h('p.petit', { style: 'margin:0' }, K_.aideCarte) : h('p.aide', K_.aucunVivant),
+    passes.length > 0 && h('section.repli', { 'data-nom': 'objectifs-passes', ...(etat.passes ? { 'open-repli': true } : {}) },
+      h('button.tete', { 'aria-expanded': String(etat.passes), on: { click: () => { etat.passes = !etat.passes; nav.revenir(); } } },
+        h('span', { style: 'color:var(--gris)', 'aria-hidden': 'true' }, etat.passes ? '▾' : '▸'), h('span', { style: 'flex:1' }, K_.passes), h('span.resume', String(passes.length))),
+      etat.passes && h('div.corps-repli', ...groupesPasses(racine, nav, passes, x)))
   ];
 }
 
@@ -167,25 +172,22 @@ export async function confirmerAtteint(o) {
   message(K_.confirme);
 }
 
-/** Liste : tous les objectifs, par état. @param {HTMLElement} racine @param {Nav} nav */
-function vueListe(racine, nav) {
-  const tous = mesObjectifs();
-  const x = contexte();
-  if (!tous.length) return vueCarte(racine, nav);
+/** Les objectifs passés, par état. @param {HTMLElement} racine @param {Nav} nav @param {Element[]} passes @param {ReturnType<typeof contexte>} x */
+function groupesPasses(racine, nav, passes, x) {
   /** @type {K.EtatObjectif[]} */
-  const ordre = ['aconfirmer', 'encours', 'avenir', 'nonevalue', 'atteint', 'nonatteint', 'abandonne'];
+  const ordre = ['atteint', 'nonatteint', 'abandonne'];
   return ordre.map(e => {
-    const l = tous.filter(o => K.etatObjectif(o, x) === e).sort((a, b) => (Number(lire(b, 'echeance', 0)) || 9e15) - (Number(lire(a, 'echeance', 0)) || 9e15));
+    const l = passes.filter(o => K.etatObjectif(o, x) === e).sort((a, b) => (Number(lire(b, 'echeance', 0)) || 9e15) - (Number(lire(a, 'echeance', 0)) || 9e15));
     if (!l.length) return null;
-    return h('section.carte', { style: 'gap:4px', 'data-etat': e }, h('h2', K_.groupes[e], h('span.petit', String(l.length))),
+    return h('div', { 'data-etat': e }, h('span.etiquette', `${K_.groupes[e]} · ${l.length}`),
       h('div.lignes.lignes-plates', ...l.map(o => {
         const a = K.avancement(o, x);
         const fini = Number(lire(o, 'atteintLe', 0));
         return h('button.ligne', { on: { click: () => ficheObjectif(racine, o.id, nav.revenir) } },
-          h('span.lib', titreDe(o), h('span.petit', [sousObjectif(o), K_.sorteCourt[/** @type {Sorte} */ (lire(o, 'sorte', 'resultat'))], fini ? K_.atteintLe(date(fini, { day: 'numeric', month: 'short', year: 'numeric' })) : ''].filter(Boolean).join(' · '))),
+          h('span.lib', titreDe(o), h('span.petit', [sousObjectif(o), fini ? K_.atteintLe(date(fini, { day: 'numeric', month: 'short', year: 'numeric' })) : ''].filter(Boolean).join(' · '))),
           a.evalue && e !== 'atteint' && h('span.val', `${Math.round(a.part * 100)} %`), h('span.val', '›'));
       })));
-  }).filter(/** @returns {x is HTMLElement} */ x => x !== null);
+  }).filter(/** @returns {y is HTMLElement} */ y => y !== null);
 }
 
 // ---- Saisons (Cap4) ----
@@ -234,14 +236,13 @@ function vueSaisons(racine, nav) {
         auj >= s.debut && auj < s.fin && h('span.frise-auj', { style: `left:${pos(auj)}` }),
         ...objs.map(o => h('span.frise-obj', { style: `left:${pos(Number(lire(o, 'echeance', 0)))}` }, '◆'))),
       auj >= s.debut && auj < s.fin && h('span.sous-jour', eC && enCours ? K_.aujourdhuiS(eC.semaine + 1, nomPhase(eC.phase)) : K_.aujourdhui),
-      objs.length > 0 && h('span.sous-jour', objs.map(o => `◆ ${titreDe(o)} ${jourMois(Number(lire(o, 'echeance', 0)))}`).join(' · '))),
+      // Q330 : les objectifs datés n'apparaissent qu'ici, sous la frise, et se touchent
+      ...objs.map(o => h('button.jour-prochaine', { 'data-nom': 'objectif-date', on: { click: () => ficheObjectif(racine, o.id, nav.revenir) } },
+        h('span', `◆ ${titreDe(o)}`, h('span.petit-nuit', ` · ${K_.etats[K.etatObjectif(o, x)]}`)), h('span', `${jourMois(Number(lire(o, 'echeance', 0)))} ›`)))),
     h('section.carte', { style: 'gap:4px' }, h('h2', K_.cyclesSaison, h('span.petit', String(cycles.length))),
       cycles.length ? h('div.lignes.lignes-plates', ...cycles.map(ligneCycle)) : h('p.aide', K_.aucunCycleSaison)),
     h('div.lignes', h('button.ligne', { 'data-nom': 'construire-saison', on: { click: () => construireSaison(racine, nav.revenir) } },
       h('span.ico-ajout', { 'aria-hidden': 'true' }, '⇤'), h('span.lib', K_.construire, h('span.petit', K_.construireAide)), h('span.val', '›'))),
-    h('section.carte', { style: 'gap:4px' }, h('h2', K_.objectifsDates(objs.length)),
-      objs.length ? h('div.lignes.lignes-plates', ...objs.map(o => h('button.ligne', { on: { click: () => ficheObjectif(racine, o.id, nav.revenir) } },
-        h('span.losange', '◆'), h('span.lib', titreDe(o), h('span.petit', K_.etats[K.etatObjectif(o, x)])), h('span.val', jourMois(Number(lire(o, 'echeance', 0)))), h('span.val', '›')))) : h('p.aide', K_.aucunDate)),
     h('section.carte', { style: 'gap:4px', 'data-nom': 'bilans' }, h('h2', K_.bilans),
       h('div.lignes.lignes-plates',
         h('button.ligne', { on: { click: () => ecrireBilanSaison(s.nom - 1, nav.revenir) } }, h('span.losange', bilanAvant ? '✓' : '○'), h('span.lib', K_.bilanSaison(s.nom - 1)),
@@ -374,7 +375,7 @@ export function ficheObjectif(racine, id, retour) {
     h('button.ligne', { on: { click: async () => { fermer(); await changer(coffre.trouver(id) ?? o, { abandonne: !lire(o, 'abandonne', false) }); ici(); } } }, h('span.lib', lire(o, 'abandonne', false) ? K_.reprendre : K_.abandonner)),
     h('button.ligne', { on: { click: () => { fermer(); supprimerObjectif(o, retour); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, K_.supprimer)))]);
 
-  afficher(racine, h('section.ecran',
+  afficher(racine, h('section.ecran', { 'data-ecran': `objectif:${id}` },
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'),
       h('div.titres', h('h1', K_.fiche), h('span.sous-titre', `${K_.horizonsCourt[K.horizonDe(o)]} · ${K_.sorteCourt[sorte]}`)),
       h('button.icone', { 'aria-label': K_.fiche, 'data-nom': 'menu-objectif', on: { click: menu } }, '⋯')),
@@ -652,13 +653,11 @@ export function construireSaison(racine, retour, idObjectif) {
         phases: Array(x.semaines).fill(x.phase), jours: {}, objectif: '', objectifs: [cible.id], filRouge: '', seances: {}, exceptions: {}, feux: [], termine: 0, aConstruire: true, bilan: '' });
     }
     message(K_.cyclesCrees(poses.length));
-    etat.vue = 'saisons'; etat.saison = 0;
+    etat.vue = 'saison'; etat.saison = 0;
     retour();
   };
   tete(zone, h('div.bas', h('button.btn', { on: { click: retour } }, K_.annuler), h('button.btn.principal', { 'data-nom': 'creer-cycles', on: { click: creer } }, K_.creerCycles)));
 }
 
-/** Pour les parcours : revenir à la Carte. */
-export function vueCarteCap() { etat.vue = 'carte'; etat.saison = 0; }
 /** Pour d'autres écrans : ouvrir un cycle « à construire » dans l'assistant. @param {HTMLElement} racine @param {Element} c @param {() => void} retour */
 export function remplirCycle(racine, c, retour) { assistant(racine, retour, { cycle: c, etape: 0 }); }

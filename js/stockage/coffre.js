@@ -135,6 +135,24 @@ export async function changerCode(ancien, nouveau, iterations = C.ITERATIONS_PBK
 }
 
 /**
+ * B25 (1.0.3) : un coffre « sans code » reçoit un code. La clé principale est enveloppée par le code,
+ * puis l'enveloppe qui s'ouvrait seule disparaît : les deux dans la même écriture. Les données, la clé
+ * de secours et les sauvegardes ne bougent pas. Renvoie false si le coffre a déjà un code.
+ * @param {string} code @param {number} [iterations]
+ */
+export async function mettreCode(code, iterations = C.ITERATIONS_PBKDF2) {
+  const m = await meta();
+  const e = m?.enveloppes.sans;
+  if (!m || m.mode !== 'sans' || !e || !code) return false;
+  const brute = new Uint8Array(await C.dechiffrerOctets(e.cle, e));
+  const sel = C.aleatoire(16);
+  const enveloppe = { sel, iterations, ...(await C.chiffrerOctets(await C.cleDepuisCode(code, sel, iterations), brute)) };
+  brute.fill(0);
+  await B.ecrireMeta('coffre', /** @type {MetaCoffre} */ ({ ...m, mode: 'code', enveloppes: { code: enveloppe } }));
+  return true;
+}
+
+/**
  * Ajoute Face ID à un coffre ouvert par code (R18). Renvoie false si le code est faux.
  * @param {string} code
  * @param {{credId: Uint8Array<ArrayBuffer>, selPrf: Uint8Array<ArrayBuffer>, sortie: ArrayBuffer}} prf

@@ -132,19 +132,30 @@ export function signesDuJour(cle, douleursDuJour) {
     douleursDuJour.length ? h('span.signe.douleur', picto(ICO.eclair, { taille: 13, plein: true, trait: 1.2 }), String(dmax)) : null);
 }
 
+/**
+ * « Genou gauche », ou la zone seule : une douleur reprise de Grimpe n'a pas de côté (B24, 1.0.3),
+ * et « les deux » ne se dit pas dans une liste.
+ * @param {Element} d une douleur
+ */
+export function zoneCote(d) {
+  const zone = T.seance.zones[/** @type {'doigts'} */ (String(lire(d, 'zone', 'autre')))] ?? T.seance.zones.autre;
+  const c = String(lire(d, 'cote', ''));
+  const cote = c === 'deux' ? '' : T.seance.cotes[/** @type {'gauche'} */ (c)] ?? '';
+  return cote ? `${zone} ${cote.toLowerCase()}` : zone;
+}
+
 /** @param {string} id d'une douleur @param {() => void} apres */
 export function panneauEncoreMal(id, apres) {
   const d = coffre.trouver(id);
   if (!d) return;
   const zone = T.seance.zones[/** @type {'doigts'} */ (String(lire(d, 'zone', 'autre')))];
-  const cote = T.seance.cotes[/** @type {'gauche'} */ (String(lire(d, 'cote', 'gauche')))];
   panneau(J.encoreMal(zone.toLowerCase()), fermer => [
-    h('p.aide', J.encoreMalAide(`${zone} ${cote.toLowerCase()}`, Number(lire(d, 'intensite', 0)))),
+    h('p.aide', J.encoreMalAide(zoneCote(d), Number(lire(d, 'intensite', 0)))),
     h('button.btn', { on: { click: async () => { await changer(d, { passee: true }); fermer(); apres(); } } }, J.cestPasse),
     h('span.etiquette', J.ouiCombien),
     h('div.boites.intensite', { style: 'grid-template-columns:repeat(11,1fr);gap:3px' },
       ...Array.from({ length: 11 }, (_, i) => h('button.boite', { style: 'padding:0', on: { click: async () => {
-        await ajouter('douleur', { seance: '', zone: lire(d, 'zone', 'autre'), cote: lire(d, 'cote', 'gauche'), intensite: i, heure: Date.now(), suiviDe: d.id });
+        await ajouter('douleur', { seance: '', zone: lire(d, 'zone', 'autre'), cote: lire(d, 'cote', ''), intensite: i, heure: Date.now(), suiviDe: d.id });
         fermer(); apres();
       } } }, String(i))))
   ]);

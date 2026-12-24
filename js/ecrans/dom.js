@@ -93,14 +93,54 @@ export const PICTOS = {
 };
 
 /**
+ * B26 (1.0.3, Red) : les écrans ouverts l'un sur l'autre, avec leur défilement. Le même écran
+ * redessiné ne bouge pas ; un écran neuf s'ouvre en haut (R5) ; un retour retrouve sa place.
+ * @type {Array<{cle: string, y: number}>}
+ */
+const pile = [];
+
+/** La barre du bas repart à zéro : l'onglet touché s'ouvre en haut. */
+export function oublierPositions() { pile.length = 0; }
+
+/**
+ * Ce qui reconnaît un écran : `data-ecran` (posé quand le titre ne suffit pas), sinon l'onglet
+ * et sa vue, sinon le titre. « a|b » : b est une vue ou une étape de a.
+ * @param {HTMLElement} racine
+ */
+function cleEcran(racine) {
+  const e = /** @type {HTMLElement|null} */ (racine.querySelector('.ecran'));
+  if (!e) return '';
+  if (e.dataset.ecran) return e.dataset.ecran;
+  if (e.dataset.onglet) return `${e.dataset.onglet}|${e.querySelector('.segments[data-nom^="vues"] [aria-pressed="true"]')?.textContent ?? ''}`;
+  return e.querySelector('h1')?.textContent ?? '';
+}
+
+/**
+ * Où placer l'écran qui vient d'être dessiné. @param {string} cle @param {number} avant défilement de l'écran quitté
+ * @returns {number}
+ */
+function position(cle, avant) {
+  const haut = pile[pile.length - 1];
+  if (haut) haut.y = avant;
+  if (!cle) return 0;   // attente, verrou : rien à retenir
+  const i = pile.findIndex(x => x.cle === cle);
+  if (i >= 0) { pile.length = i + 1; return pile[i].y; }
+  // une autre vue ou étape du même écran s'ouvre en haut
+  if (haut && haut.cle.split('|')[0] === cle.split('|')[0]) pile.pop();
+  pile.push({ cle, y: 0 });
+  return 0;
+}
+
+/**
  * Remplace le contenu de l'écran.
  * @param {HTMLElement} racine
  * @param {...Enfant} contenu
  */
 export function afficher(racine, ...contenu) {
+  const avant = window.scrollY;
   racine.replaceChildren();
   ajouter(racine, contenu);
-  window.scrollTo(0, 0);   // R5 : un écran neuf s'ouvre en haut
+  window.scrollTo(0, position(cleEcran(racine), avant));
   // retour de Red (14/12) : un écran sur fond nuit le garde jusque sous l'heure et la batterie (H8)
   const nuit = !!racine.querySelector('.ecran.nuit');
   document.documentElement.classList.toggle('fond-nuit', nuit);
@@ -149,17 +189,6 @@ export function panneau(titre, contenu) {
   document.addEventListener('keydown', echap);
   /** @type {HTMLElement|null} */ (boite.querySelector('button, input, select'))?.focus();
   return fermer;
-}
-
-/**
- * Règle du 14/12 : ce qu'on déplie vient en haut de l'écran (sous l'en-tête) ;
- * s'il est plus long que l'écran, on fait défiler pour voir la suite.
- * @param {Element} el
- */
-export function amenerEnHaut(el) {
-  const tete = document.querySelector('.ecran > header.entete');
-  const h = tete ? tete.getBoundingClientRect().height : 0;
-  window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - h - 8));
 }
 
 // F6 (audit 0.7) : un message d'erreur (« Choisis où et combien. ») disparaît dès qu'on

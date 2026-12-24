@@ -333,7 +333,7 @@ export function assistant(racine, retour, o = {}) {
     const coach = coffre.trouver(b.coach);
     const sous = [b.source === 'coach' ? C.duCoach(coach ? String(lire(coach, 'nom', '')) : P.sansNomCoach) : '', C.toutFacultatif].filter(Boolean).join(' · ');
     const derniere = etat.etape === 6;
-    afficher(racine, h('section.ecran.assistant',
+    afficher(racine, h('section.ecran.assistant', { 'data-ecran': `assistant|${etat.etape}` },
       h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: quitter } }, '‹'),
         h('div.titres', h('h1', remplir ? C.titreRemplir : existant ? C.titreModifier : C.titre), h('span.sous-titre', sous))),
       h('nav.points-etapes', { 'aria-label': C.titre },
@@ -405,7 +405,7 @@ export function ficheCycle(racine, id, retour) {
       const r = await supprimer([c, ...aRetirer]);
       fermer(); retour(); message(C.supprime, { annuler: async () => { await r(); retour(); } });
     } } }, C.supprimerOui))]);
-  afficher(racine, h('section.ecran',
+  afficher(racine, h('section.ecran', { 'data-ecran': `cycle:${id}` },
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'),
       h('div.titres', h('h1', C.fiche), h('span.sous-titre', `${nomCycle(c)} · ${src.long}`))),
     h('div.contenu',

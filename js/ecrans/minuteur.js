@@ -11,7 +11,7 @@ import { ajouter, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { etatA, changement, mmss, resumeReglage, ecouleMs } from '../noyau/minuteur.js';
 import { roue, nombres } from './roue.js';
-import { bip, preparerSon } from '../adaptateurs/son.js';
+import { bip, preparerSon, essayerSon } from '../adaptateurs/son.js';
 import { vibrer } from '../adaptateurs/vibrer.js';
 import { mesMinuteurs } from './plancommun.js';
 import { reposParDefaut, fixerRepos, reposAuto, fixerReposAuto } from './seance.js';
@@ -57,6 +57,9 @@ export function ticMinuteur() {
   garder();
   return (enArret(S.marche) ? '⏸ ' : '') + mmss(e.reste);
 }
+
+/** « Essayer le son » (B29) : deux bips, et ce que le téléphone en a fait. */
+export async function essayer() { message(await essayerSon() ? T.reglages.sonJoue : T.reglages.sonRefuse); }
 
 /** Anneau d'avancement (SVG). @param {number} p part restante (0 à 1) @param {string} classe */
 function anneau(p, classe) {
@@ -148,15 +151,17 @@ export function ecranMinuteur(racine, retour, o = {}) {
   ], ([m, x]) => { const n = Number(m) * 60 + Number(x); ok(Math.max(5, n)); }, { entetes: ['min', 's'] });
   const ligne = (/** @type {string} */ l, /** @type {string} */ v, /** @type {() => void} */ f) => h('button.ligne', { disabled: actifIci, on: { click: f } }, h('span.lib', l), h('span.val', v), h('span.val', '›'));
 
+  const ligneSon = h('button.ligne', { 'data-nom': 'essayer-son', on: { click: essayer } }, h('span.lib', T.reglages.essayerSon), h('span.val', '›'));
   const reglages = mode === 'intervalles'
     ? h('div.lignes',
         ligne(M.travail, mmss(S.inter.travail), () => duree(M.travail, S.inter.travail, n => { S.inter.travail = n; S.inter.nom = ''; garder(); ici(); })),
         ligne(M.pauseLib, mmss(S.inter.pause), () => duree(M.pauseLib, S.inter.pause, n => { S.inter.pause = n; S.inter.nom = ''; garder(); ici(); })),
         ligne(M.series, String(S.inter.series), () => roue(M.series, [{ valeurs: nombres(1, 20), choix: S.inter.series }], ([n]) => { S.inter.series = Number(n); S.inter.nom = ''; garder(); ici(); })),
         ligne(M.son, M.sons[/** @type {'bip'} */ (S.inter.son)] ?? M.sons.bip, () => { S.inter.son = S.inter.son === 'aucun' ? 'bip' : 'aucun'; garder(); ici(); }),
+        ligneSon,
         h('button.ligne', { on: { click: enregistrer } }, h('span.lib', M.enregistrerComme(S.inter.nom || resumeReglage(S.inter))), h('span.val', '›')))
     : mode === 'minuteur'
-      ? h('div.lignes', ligne(M.duree, mmss(S.min), () => duree(M.duree, S.min, n => { S.min = n; garder(); ici(); })))
+      ? h('div.lignes', ligne(M.duree, mmss(S.min), () => duree(M.duree, S.min, n => { S.min = n; garder(); ici(); })), ligneSon)
       : null;
 
   function enregistrer() {
