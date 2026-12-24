@@ -24,6 +24,8 @@ import { preparerSon, bip, sonVoulu } from '../adaptateurs/son.js';
 import { boutonsForme, cleDuJour, formeDu, noterJour, rondForme } from './monjour.js';
 import { statut, etapesDe, prevuesEntre, minuit, plusJours } from '../noyau/plan.js';
 import { ecranMinuteur, minuteurEnCours, ticMinuteur } from './minuteur.js';
+import { ecranTests, nouvelleJourneeTests } from './tests.js';
+import { boutonFiche, choisirExercice } from './bibliotheque.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {'bloc'|'voie'|'maison'|'course'} Activite */
@@ -74,7 +76,7 @@ export function demarrerSeance(fini, prevueChoisie) {
   };
   // la dernière activité faite, sinon la discipline du profil
   const derniereAct = mesSeances.sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)))[0];
-  if (derniereAct) etat.activite = /** @type {Activite} */ (String(lire(derniereAct, 'activite', etat.activite)));
+  if (derniereAct && ACTIVITES.includes(/** @type {any} */ (lire(derniereAct, 'activite', '')))) etat.activite = /** @type {Activite} */ (String(lire(derniereAct, 'activite', etat.activite)));
   etat.salle = salleDe(etat.activite);
   /** Choisir la séance prévue (ou « libre ») : l'activité et la salle viennent du plan. @param {string} id */
   const suivre = (id) => {
@@ -87,6 +89,7 @@ export function demarrerSeance(fini, prevueChoisie) {
   };
   suivre(etat.prevue);
   const derniere = mesSeances.filter(s => lire(s, 'prochaineFois', '')).sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)))[0];
+  let fermerDepart = () => {};
   const zone = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
   const dessiner = () => {
     const avecSalle = etat.activite === 'bloc' || etat.activite === 'voie';
@@ -104,6 +107,8 @@ export function demarrerSeance(fini, prevueChoisie) {
       !choisie && h('div.boites', { role: 'group', 'aria-label': X.activite, style: 'grid-template-columns:repeat(4,1fr)' },
         ...ACTIVITES.map(a => h('button.boite.activite', { class: a, 'aria-pressed': String(etat.activite === a), style: 'min-height:64px;flex-direction:column', on: { click: () => { etat.activite = a; etat.salle = salleDe(a); dessiner(); } } },
           picto(PICTOS[a], { taille: 22 }), X.activites[a]))),
+      // 1.1 : la journée tests part aussi de ▶ (Q257)
+      !choisie && h('div.lignes', h('button.ligne', { 'data-nom': 'depart-tests', on: { click: async () => { fermerDepart(); if (!dejaForme && etat.forme) await noterJour(cleDuJour(), { forme: etat.forme }); fini(await nouvelleJourneeTests()); } } }, h('span.lettre-act.tests', { 'aria-hidden': 'true' }, 'T'), h('span.lib', T.tests.titre, h('span.petit', T.tests.departAide)), h('span.val', '›'))),
       avecSalle && (sallesOk.length ? ligneSalle(sallesOk, etat.salle, (/** @type {string} */ id) => { etat.salle = id; dessiner(); }) : h('p.aide', X.sansSalle)),
       etat.activite === 'voie' && h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('span.etiquette', X.assurage),
         h('div.segments', { role: 'group', 'aria-label': X.assurage }, ...Object.entries(X.assurages).map(([k, lib]) =>
@@ -112,12 +117,12 @@ export function demarrerSeance(fini, prevueChoisie) {
       dejaForme
         ? h('div.lignes', h('div.ligne', rondForme(etat.forme), h('span.lib', T.jour.forme, h('span.petit', `${T.jour.formes[/** @type {'1'} */ (String(etat.forme))]} · ${X.deMonJour}`))))
         : h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('span.etiquette', `${T.jour.forme} · ${X.facultatif}`), boutonsForme(etat.forme, n => { etat.forme = n; dessiner(); })),
-      h('div.lignes', h('button.ligne', { on: { click: () => choisirRepos(etat.activite, () => dessiner()) } },
+      /** @type {string} */ (etat.activite) !== 'tests' && h('div.lignes', h('button.ligne', { on: { click: () => choisirRepos(etat.activite, () => dessiner()) } },
         picto(PICTOS.minuteur, { taille: 20 }), h('span.lib', X.reposParDefaut), h('span.val', X.minutes(rep)), h('span.val', '›')))
     ].filter(x => x instanceof Node));
   };
   dessiner();
-  panneau(X.nouvelle, fermer => [
+  fermerDepart = panneau(X.nouvelle, fermer => [
     zone,
     derniere && h('div.rappel', { style: 'padding:10px 12px;gap:2px' }, h('b', X.pourAujourdhui), h('span', String(lire(derniere, 'prochaineFois', '')))),
     h('button.btn.principal', { style: 'min-height:56px', on: { click: async () => {
@@ -125,6 +130,7 @@ export function demarrerSeance(fini, prevueChoisie) {
       if (!dejaForme && etat.forme) await noterJour(cleDuJour(), { forme: etat.forme });
       preparerSon();
       const p = prevues.find(x => x.id === etat.prevue);
+      if (/** @type {string} */ (etat.activite) === 'tests') { const s = await nouvelleJourneeTests(p); fermer(); fini(s); return; }
       // la séance garde sa copie des étapes : journal et plan restent séparés
       const s = await ajouter('seance', { activite: etat.activite, salle: avecSalle ? etat.salle : '', debut: Date.now(), pauses: [], assurage: etat.activite === 'voie' ? etat.assurage : '', bilanFait: false,
         ...(p ? { prevue: p.id, etapes: etapesDe(p), etapesFaites: [] } : {}) });
@@ -192,38 +198,28 @@ export function grouper(blocs, par, salle, act, echelle) {
 }
 
 /**
- * Écran de séance.
- * @param {HTMLElement} racine
- * @param {string} id
- * @param {{retour: () => void, bilan: (id: string) => void}} nav
- * @param {{choisi?: string, cote?: string, ressenti?: string, filtre?: string}} [vue]
+ * La bande (Q258) : durée · repos · pause · minuteur, commune à la séance et à la journée tests (1.1).
+ * @param {HTMLElement} racine @param {Element} seance @param {string} act
+ * @param {() => void} garder redessine l'écran tel quel @param {() => void} neuf redessine l'écran au repos (pause, retour du minuteur)
  */
-export function ecranSeance(racine, id, nav, vue = {}) {
+export function bande(racine, seance, act, garder, neuf) {
   clearInterval(minuterie);
-  const seance = coffre.trouver(id);
-  if (!seance || lire(seance, 'fin', 0)) { nav.retour(); return; }
-  garderEveille(true);            // Q148 : l'écran reste allumé pendant la séance
-  const act = /** @type {Activite} */ (lire(seance, 'activite', 'bloc'));
-  const grimpe = act === 'bloc' || act === 'voie';
-  const salle = grimpe ? coffre.trouver(String(lire(seance, 'salle', ''))) : undefined;
-  const echelle = salle ? echelleDe(salle, /** @type {any} */ (act)) : [];
-  const ps = passagesDe(id);
+  const id = seance.id;
   /** @type {Array<{debut: number, fin?: number}>} */
   const pauses = lire(seance, 'pauses', []);
   const enPause = pauses.some(p => !p.fin);
-  const ici = (/** @type {typeof vue} */ v = {}) => ecranSeance(racine, id, nav, { filtre: vue.filtre, ...v });
-
-  // la bande : durée, repos (automatique), pause, durée du repos
   const cleRepos = 'repos-' + id;
+  const cleTotal = 'repos-total-' + id;
   const finRepos = Number(sessionStorage.getItem(cleRepos) || 0);
-  const lancerRepos = () => sessionStorage.setItem(cleRepos, String(Date.now() + reposParDefaut(act) * 60_000));
+  const lancer = (/** @type {number} */ ms) => { sessionStorage.setItem(cleRepos, String(Date.now() + ms)); sessionStorage.setItem(cleTotal, String(ms)); };
+  const arreter = () => { clearInterval(minuterie); sessionStorage.removeItem(cleRepos); };
   const affChrono = h('b.bande-temps', { 'aria-live': 'off' }, chrono(duree(seance)));
   const affRepos = h('b.bande-temps');
   const anneau = h('span.anneau-repos', { 'aria-hidden': 'true' });
   const btnRepos = h('button.bande-repos', { 'aria-label': finRepos > Date.now() ? X.reposArreter : X.reposLancer(reposParDefaut(act)), on: { click: () => {
     preparerSon();
-    if (Number(sessionStorage.getItem(cleRepos) || 0) > Date.now()) sessionStorage.removeItem(cleRepos); else lancerRepos();
-    ici({ choisi: vue.choisi, cote: vue.cote, ressenti: vue.ressenti });
+    if (Number(sessionStorage.getItem(cleRepos) || 0) > Date.now()) sessionStorage.removeItem(cleRepos); else lancer(reposParDefaut(act) * 60_000);
+    garder();
   } } }, anneau, h('span.bande-col', h('span.bande-lib', reposAuto() ? X.reposAutoLib : X.reposBtn), affRepos));
   const affMinuteur = h('span.bande-minuteur');
   const tic = () => {
@@ -233,7 +229,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
     btnMinuteur.classList.toggle('en-cours', m !== null);
     const fin = Number(sessionStorage.getItem(cleRepos) || 0);
     const reste = fin - Date.now();
-    const total = reposParDefaut(act) * 60_000;
+    const total = Number(sessionStorage.getItem(cleTotal)) || reposParDefaut(act) * 60_000;
     if (fin && reste > 0) {
       affRepos.textContent = chrono(reste);
       btnRepos.classList.add('en-cours');
@@ -245,16 +241,45 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       anneau.style.setProperty('--p', '0');
     }
   };
-  const btnMinuteur = h('button.bande-btn.bande-btn-minuteur', { 'aria-label': X.minuteur, on: { click: () => { clearInterval(minuterie); preparerSon(); ecranMinuteur(racine, () => ici({}), { activite: act, seance: id }); } } }, picto(PICTOS.minuteur, { taille: 20 }), affMinuteur);
+  const btnMinuteur = h('button.bande-btn.bande-btn-minuteur', { 'aria-label': X.minuteur, on: { click: () => { clearInterval(minuterie); preparerSon(); ecranMinuteur(racine, neuf, { activite: act, seance: id }); } } }, picto(PICTOS.minuteur, { taille: 20 }), affMinuteur);
   tic();
   if (!enPause || minuteurEnCours()) minuterie = window.setInterval(tic, 1000);
-
   const pause = async () => {
     const p = pauses.map(x => ({ ...x }));
     if (enPause) /** @type {any} */ (p[p.length - 1]).fin = Date.now(); else { p.push({ debut: Date.now() }); sessionStorage.removeItem(cleRepos); }
     await changer(seance, { pauses: p });
-    ici({});
+    neuf();
   };
+  const el = h('div.bande', { class: act },
+    h('span.bande-col.bande-seance', h('span.bande-lib', enPause ? X.enPauseLib : X.seanceLib), affChrono),
+    btnRepos,
+    h('button.bande-btn', { 'aria-label': enPause ? X.reprendre : X.pause, 'aria-pressed': String(enPause), on: { click: pause } }, enPause ? picto(PICTOS.lancer, { taille: 18, plein: true, trait: 1.5 }) : picto(PICTOS.pause, { taille: 18, trait: 3 })),
+    btnMinuteur);
+  return { el, lancer, arreter, arreterTic: () => clearInterval(minuterie) };
+}
+
+/**
+ * Écran de séance.
+ * @param {HTMLElement} racine
+ * @param {string} id
+ * @param {{retour: () => void, bilan: (id: string) => void}} nav
+ * @param {{choisi?: string, cote?: string, ressenti?: string, filtre?: string}} [vue]
+ */
+export function ecranSeance(racine, id, nav, vue = {}) {
+  clearInterval(minuterie);
+  const seance = coffre.trouver(id);
+  if (!seance || lire(seance, 'fin', 0)) { nav.retour(); return; }
+  garderEveille(true);            // Q148 : l'écran reste allumé pendant la séance
+  if (String(lire(seance, 'activite', '')) === 'tests') { ecranTests(racine, id, nav); return; }   // 1.1 : journée tests
+  const act = /** @type {Activite} */ (lire(seance, 'activite', 'bloc'));
+  const grimpe = act === 'bloc' || act === 'voie';
+  const salle = grimpe ? coffre.trouver(String(lire(seance, 'salle', ''))) : undefined;
+  const echelle = salle ? echelleDe(salle, /** @type {any} */ (act)) : [];
+  const ps = passagesDe(id);
+  const ici = (/** @type {typeof vue} */ v = {}) => ecranSeance(racine, id, nav, { filtre: vue.filtre, ...v });
+
+  const b = bande(racine, seance, act, () => ici({ choisi: vue.choisi, cote: vue.cote, ressenti: vue.ressenti }), () => ici({}));
+  const lancerRepos = () => b.lancer(reposParDefaut(act) * 60_000);
 
   // noter
   /** @param {'ok'|'sec'|'echec'} r */
@@ -287,7 +312,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
     act === 'voie' && h('button.ligne', { on: { click: () => { fermer(); panneau(X.assurageSeance, f2 => [h('div.boites', { style: 'grid-template-columns:repeat(3,1fr)' }, ...Object.entries(X.assurages).map(([k, lib]) => h('button.boite', { 'aria-pressed': String(lire(seance, 'assurage', '') === k), on: { click: async () => { await changer(seance, { assurage: k }); f2(); ici({}); } } }, lib)))]); } } }, h('span.lib', X.changerAssurage), h('span.val', '›')),
     grimpe && h('button.ligne', { on: { click: () => { fermer(); const salles = coffre.liste('salle').filter(x => disciplinesDe(x).includes(/** @type {any} */ (act))); panneau(X.salle, f2 => [h('div.mini-salles.grille-salles', ...salles.map(x => h('button.mini-salle', { style: `background:${couleurSalle(x)}`, 'aria-pressed': String(x.id === salle?.id), on: { click: async () => { await changer(seance, { salle: x.id }); f2(); ici({}); } } }, h('b', String(lire(x, 'nom', ''))))))]); } } }, h('span.lib', X.changerDeSalle), h('span.val', '›')),
     h('button.ligne', { on: { click: () => { fermer(); panneau(X.abandonner, f2 => [h('p', { style: 'margin:0;line-height:1.45' }, X.abandonnerAide),
-      h('button.btn.danger', { on: { click: async () => { clearInterval(minuterie); for (const e of avecSeance(seance, ps, coffre.liste('douleur'))) await changer(e, { supprime: true }); sessionStorage.removeItem(cleRepos); f2(); nav.retour(); } } }, X.abandonnerOui)]); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, X.abandonner)))]);
+      h('button.btn.danger', { on: { click: async () => { clearInterval(minuterie); for (const e of avecSeance(seance, ps, coffre.liste('douleur'))) await changer(e, { supprime: true }); b.arreter(); f2(); nav.retour(); } } }, X.abandonnerOui)]); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, X.abandonner)))]);
   const douleur = () => panneauDouleur(id);
 
   // grille
@@ -373,7 +398,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       h('button.btn.douleur', { on: { click: douleur } }, picto(ICO.eclair, { taille: 18, plein: true, trait: 1.5 }), X.douleur),
       h('button.btn.principal', { on: { click: async () => {
         clearInterval(minuterie);
-        sessionStorage.removeItem(cleRepos);
+        b.arreter();
         await changer(seance, { fin: Date.now() }); nav.bilan(id);
       } } }, X.fin));
   }
@@ -396,11 +421,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       h('h1', { style: 'font-size:16px;text-align:center' }, [X.activites[act], salle ? String(lire(salle, 'nom', '')) : ''].filter(Boolean).join(' · ')),
       h('button.icone', { 'aria-label': X.laSeance, on: { click: menuSeance } }, '⋯')),
     // Q258 : la bande (durée · repos · pause · minuteur)
-    h('div.bande', { class: act },
-      h('span.bande-col.bande-seance', h('span.bande-lib', enPause ? X.enPauseLib : X.seanceLib), affChrono),
-      btnRepos,
-      h('button.bande-btn', { 'aria-label': enPause ? X.reprendre : X.pause, 'aria-pressed': String(enPause), on: { click: pause } }, enPause ? picto(PICTOS.lancer, { taille: 18, plein: true, trait: 1.5 }) : picto(PICTOS.pause, { taille: 18, trait: 3 })),
-      btnMinuteur),
+    b.el,
     h('div.contenu', { style: 'gap:10px' },
       carteAuProgramme(seance, !grimpe, () => ici({ choisi: vue.choisi, cote: vue.cote })),
       act === 'voie' && h('span.petit', X.assurageDuJour(X.assurages[/** @type {keyof typeof X.assurages} */ (lire(seance, 'assurage', 'moulinette'))] ?? '')),
@@ -448,7 +469,8 @@ function carteAuProgramme(seance, ouvertParDefaut, redessiner) {
   };
   const ajouterEtape = () => panneau(X.nouvelleEtape, fermer => {
     const t = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 200, 'aria-label': X.nouvelleEtape }));
-    return [h('label.champ', X.nouvelleEtape, t), h('button.btn.principal', { on: { click: async () => {
+    const biblio = async (/** @type {string} */ nom) => { const s = coffre.trouver(seance.id) ?? seance; await changer(s, { etapes: [...etapesDe(s), `« ${nom} »`] }); redessiner(); };
+    return [h('button.btn.tonal', { on: { click: () => { fermer(); choisirExercice(biblio); } } }, T.biblio.depuisBiblio), h('label.champ', T.biblio.texteLibre, t), h('button.btn.principal', { on: { click: async () => {
       if (!t.value.trim()) return;
       const s = coffre.trouver(seance.id) ?? seance;
       await changer(s, { etapes: [...etapesDe(s), t.value.trim()] }); fermer(); redessiner();
@@ -461,7 +483,7 @@ function carteAuProgramme(seance, ouvertParDefaut, redessiner) {
       !etapes.length && h('p.petit', { style: 'margin:0' }, X.ceQueJeFaisAide),
       ...etapes.map((e, i) => h('div.etape-coche', { class: faites.includes(i) ? 'fait' : '' },
         h('button.coche-seance', { role: 'checkbox', 'aria-checked': String(faites.includes(i)), 'aria-label': X.cocher(e), on: { click: () => cocher(i) } }, h('span.rond-coche', { 'aria-hidden': 'true' }, faites.includes(i) ? '✓' : '')),
-        h('span.lib', e))),
+        h('span.lib', e), boutonFiche(e, redessiner))),
       h('button.btn.ajout.petit-btn', { style: 'align-self:flex-start;margin-top:6px', on: { click: ajouterEtape } }, X.plusEtape)));
 }
 

@@ -5,7 +5,7 @@
 import { h, panneau, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer, monCarnet } from '../session.js';
+import { ajouter, changer, monCarnet, proprietaire } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { ICO } from './tuiles.js';
 import { panneauDouleur } from './seance.js';
@@ -112,7 +112,69 @@ export function carteMonJour(redessiner) {
         () => panneauForme(cle, redessiner), forme ? `${J.forme} : ${J.formes[/** @type {'1'} */ (String(forme))]}` : J.noterForme),
       case_(J.douleur, d0 ? h('span.douleur-jour', picto(ICO.eclair, { taille: 15, plein: true, trait: 1.2 }), ` ${Number(lire(d0, 'intensite', 0))}`) : J.aucune,
         d0 ? `${T.seance.zones[/** @type {'doigts'} */ (String(lire(d0, 'zone', 'autre')))]}${douleurs.length > 1 ? ` +${douleurs.length - 1}` : ''}` : J.douleurPlus,
-        () => panneauDouleur('', redessiner), d0 ? J.douleursActuelles(douleurs.length) : T.seance.noterDouleur)));
+        () => panneauDouleur('', redessiner), d0 ? J.douleursActuelles(douleurs.length) : T.seance.noterDouleur)),
+    optionsJour().length > 0 && h('div.options-jour', ...optionsJour().map(k => puceOption(k, cle, redessiner))));
+}
+
+/** 1.1 (Q238) : ce que l'athlète suit en plus, éteint par défaut. */
+export const OPTIONS = /** @type {const} */ (['fc', 'poids', 'motivation', 'stress', 'cycle']);
+const monProfil = () => coffre.liste('profil').find(p => p.carnet === proprietaire());
+/** @returns {string[]} */
+export function optionsJour() { const p = monProfil(); const l = p ? lire(p, 'optionsJour', /** @type {string[]} */ ([])) : []; return OPTIONS.filter(k => l.includes(k)); }
+const champDe = (/** @type {string} */ k) => k === 'cycle' ? 'regles' : k;
+const nomOption = (/** @type {string} */ k) => J.opts[/** @type {'fc'} */ (k)][0];
+
+/** Premier jour des dernières règles notées → jour du cycle aujourd'hui (0 : rien de noté depuis 60 jours). */
+export function debutDeCycle() {
+  const l = coffre.liste('jour').filter(j => j.carnet === monCarnet() && lire(j, 'regles', false)).map(j => String(lire(j, 'date', ''))).filter(d => d <= cleDuJour()).sort();
+  if (!l.length) return 0;
+  const t = (/** @type {string} */ d) => new Date(`${d}T12:00`).getTime();
+  let i = l.length - 1;
+  while (i > 0 && Math.round((t(l[i]) - t(l[i - 1])) / 86_400_000) <= 2) i--;
+  const n = Math.round((t(cleDuJour()) - t(l[i])) / 86_400_000) + 1;
+  return n <= 60 ? n : 0;
+}
+
+/** Une puce « FC 52 », « Stress + » : un toucher note la valeur du jour. @param {string} k @param {string} cle @param {() => void} apres */
+function puceOption(k, cle, apres) {
+  const j = jourDe(cle);
+  const v = j ? lire(j, champDe(k), 0) : 0;
+  const nom = nomOption(k);
+  const texte = k === 'cycle' ? `${J.reglesAujourdhui}${v ? ' ✓' : ' +'}` : `${nom} ${v ? `${String(v).replace('.', ',')}${k === 'poids' ? ' kg' : k === 'fc' ? '' : '/5'}` : '+'}`;
+  return h('button.puce-option', { 'data-nom': `option-${k}`, class: v ? 'notee' : '', 'aria-label': J.noterOption(nom), on: { click: async () => {
+    if (k === 'cycle') { await noterJour(cle, { regles: !v }); apres(); return; }
+    panneauOption(k, cle, apres);
+  } } }, texte);
+}
+
+/** Noter une option (échelle de 1 à 5, ou un nombre). @param {string} k @param {string} cle @param {() => void} apres */
+function panneauOption(k, cle, apres) {
+  const j = jourDe(cle);
+  const v = j ? Number(lire(j, k, 0)) : 0;
+  const [nom, aide] = J.opts[/** @type {'fc'} */ (k)];
+  panneau(nom, fermer => {
+    const garder = async (/** @type {number} */ n) => { await noterJour(cle, { [k]: n }); fermer(); apres(); };
+    if (k === 'motivation' || k === 'stress') return [h('p.aide', aide), h('div.boites', { role: 'radiogroup', 'aria-label': nom, style: 'grid-template-columns:repeat(5,1fr)' }, ...[1, 2, 3, 4, 5].map(n => h('button.boite', { role: 'radio', 'aria-checked': String(v === n), 'aria-pressed': String(v === n), style: 'min-height:52px;font-size:18px', on: { click: () => garder(v === n ? 0 : n) } }, String(n))))];
+    const [min, max] = k === 'fc' ? [25, 220] : [20, 250];
+    const el = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', inputmode: 'decimal', maxlength: 6, value: v ? String(v).replace('.', ',') : '', 'aria-label': nom }));
+    const err = h('p.erreur', { role: 'alert' });
+    return [h('label.champ', `${nom} · ${aide}`, el), err, h('button.btn.principal', { on: { click: () => { const n = Number(el.value.trim().replace(',', '.')); if (!el.value.trim()) { void garder(0); return; } if (!Number.isFinite(n) || n < min || n > max) { err.textContent = J.valeurFausse(min, max); return; } void garder(k === 'fc' ? Math.round(n) : Math.round(n * 10) / 10); } } }, T.enregistrer)];
+  });
+}
+
+/** Choisir ce qu'on suit dans Mon jour. @param {() => void} apres */
+export function panneauOptions(apres) {
+  panneau(J.optionsTitre, fermer => {
+    const zone = h('div.lignes');
+    const d = () => zone.replaceChildren(...OPTIONS.map(k => { const on = optionsJour().includes(k); return h('button.ligne', { role: 'switch', 'aria-checked': String(on), on: { click: async () => {
+      const l = on ? optionsJour().filter(x => x !== k) : [...optionsJour(), k];
+      const p = monProfil();
+      if (p) await changer(p, { optionsJour: l }); else await ajouter('profil', { optionsJour: l });
+      d();
+    } } }, h('span.lib', nomOption(k), h('span.petit', J.opts[k][1])), h('span.interrupteur', { 'aria-hidden': 'true', 'aria-checked': String(on) })); }));
+    d();
+    return [h('p.aide', J.optionsAide), zone, h('button.btn.principal', { on: { click: () => { fermer(); apres(); } } }, T.enregistrer)];
+  });
 }
 
 /**

@@ -1,6 +1,7 @@
 // Une séance prévue (0.2, toile page 20) : sa fiche, « Une séance seule » (P4), et les gestes
 // sur place de la carte du jour (Q254.1) : Déplacer · Modifier · Sauter (raison en puces).
 
+import { boutonFiche, choisirExercice } from './bibliotheque.js';
 import { h, afficher, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
@@ -60,7 +61,7 @@ export function fichePrevue(racine, id, retour, ouvrirSeance) {
         st === 'aujourdhui' && h('b', { style: 'font-size:13px' }, V.aujourdhui)),
       lire(p, 'consigne', '') && h('section.carte', h('h2', V.consigne), h('span', { style: 'font-size:14px;line-height:1.45;white-space:pre-line' }, String(lire(p, 'consigne', '')))),
       h('section.carte', { style: 'gap:2px' }, h('h2', V.etapes),
-        ...(etapes.length ? etapes.map(e => h('div.etape-coche', h('span.coche', { 'aria-hidden': 'true' }), h('span.lib', e))) : [h('span.petit', V.sansEtape)])),
+        ...(etapes.length ? etapes.map(e => h('div.etape-coche', h('span.coche', { 'aria-hidden': 'true' }), h('span.lib', e), boutonFiche(e, ici))) : [h('span.petit', V.sansEtape)])),
       lire(p, 'planB', '') && h('section.carte', h('h2', V.planB), h('span', { style: 'font-size:14px;line-height:1.45' }, String(lire(p, 'planB', ''))))),
     h('div.bas',
       faite
@@ -147,7 +148,7 @@ export function editeurPrevue(racine, retour, o = {}) {
     const jourEl = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: iso(etat.jour), 'aria-label': V.jour, on: { change: (/** @type {Event} */ e) => { const x = /** @type {HTMLInputElement} */ (e.target).value; if (x) etat.jour = depuisIso(x); } } }));
     zone.replaceChildren(...[
       champ(V.jour, jourEl),
-      h('div.boites', { role: 'group', 'aria-label': V.activite, style: 'grid-template-columns:repeat(4,1fr)' },
+      etat.activite !== 'tests' && h('div.boites', { role: 'group', 'aria-label': V.activite, style: 'grid-template-columns:repeat(4,1fr)' },
         ...ACTS.map(a => h('button.boite.activite', { class: a, 'aria-pressed': String(etat.activite === a), on: { click: () => { etat.activite = a; dessiner(); } } }, nomAct(a)))),
       h('div.lignes',
         h('button.ligne', { on: { click: () => choisirCoach(etat.source === 'coach' ? etat.coach : 'moi', id => { if (id === 'moi') { etat.source = 'moi'; etat.coach = ''; } else { etat.source = 'coach'; etat.coach = id; } dessiner(); }, true) } },
@@ -161,6 +162,7 @@ export function editeurPrevue(racine, retour, o = {}) {
       entree('titre', V.titreChamp),
       entree('consigne', V.consigne, true),
       entree('etapes', C2.etapesUneParLigne, true),
+      etat.activite !== 'tests' && h('button.btn.tonal', { on: { click: () => choisirExercice(nom => { etat.etapes = [etat.etapes.trimEnd(), `« ${nom} »`].filter(Boolean).join('\n'); dessiner(); }) } }, T.biblio.dansPlan),
       entree('planB', C2.planB)
     ].filter(x => x instanceof Node));
   };

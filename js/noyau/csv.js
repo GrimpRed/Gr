@@ -8,6 +8,8 @@ import { lire, estSupprime } from './modele.js';
 import { equivalence, COULEURS, INCLINAISONS } from './echelles.js';
 import { duree } from './calculs.js';
 import { zipper } from './zip.js';
+import { batterie } from './capacites.js';
+import { mesFiches } from './fiches.js';
 import { T } from '../textes.js';
 
 /** @typedef {import('./modele.js').Element} Element */
@@ -95,7 +97,8 @@ export function tableaux(tous, carnet) {
 
   // Mon jour (D3 et D4 modifiées du 20/12) : nuit, heures, forme en 5 niveaux
   const jours = miens('jour').sort((a, b) => String(lire(a, 'date', '')).localeCompare(String(lire(b, 'date', '')))).map(j =>
-    [j.id, String(lire(j, 'date', '')), lire(j, 'nuit', '') || '', lire(j, 'heures', '') || '', lire(j, 'forme', '') || '', lire(j, 'forme', '') ? lib(T.jour.formes, lire(j, 'forme', '')) : '']);
+    [j.id, String(lire(j, 'date', '')), lire(j, 'nuit', '') || '', lire(j, 'heures', '') || '', lire(j, 'forme', '') || '', lire(j, 'forme', '') ? lib(T.jour.formes, lire(j, 'forme', '')) : '',
+      lire(j, 'fc', '') || '', lire(j, 'poids', '') || '', lire(j, 'motivation', '') || '', lire(j, 'stress', '') || '', lire(j, 'regles', false) ? 'oui' : '']);
 
   const salles = communs('salle').map(s => [s.id, String(lire(s, 'nom', '')),
     (/** @type {string[]} */ (lire(s, 'disciplines', ['bloc']))).map(d => lib(S.activites, d)).join(', '),
@@ -135,19 +138,29 @@ export function tableaux(tous, carnet) {
     date(Number(lire(o, 'echeance', 0))), String(lire(o, 'horizon', '')) || 'déduit', (/** @type {any[]} */ (lire(o, 'criteres', []))).map(critere).join(' | '),
     (/** @type {string[]} */ (lire(o, 'sert', []))).map(titreObj).join(' | '), date(Number(lire(o, 'debut', 0))), date(Number(lire(o, 'atteintLe', 0))), Boolean(lire(o, 'abandonne', false)),
     Number(lire(o, 'auto', 0)) || '', Boolean(lire(o, 'acquis', false)), String(lire(o, 'note', ''))]);
-  const mesures = ordre(miens('mesure'), 'date').map(m => [m.id, date(Number(lire(m, 'date', 0))), String(lire(m, 'test', '')), Number(lire(m, 'valeur', 0)), String(lire(m, 'unite', ''))]);
+  const mesures = ordre(miens('mesure'), 'date').map(m => [m.id, date(Number(lire(m, 'date', 0))), String(lire(m, 'test', '')), Number(lire(m, 'valeur', 0)), String(lire(m, 'unite', '')), String(lire(m, 'seance', ''))]);
   const bilans = ordre(miens('bilan'), 'date').map(b => [b.id, String(lire(b, 'horizon', '')), Number(lire(b, 'saison', 0)) || '', date(Number(lire(b, 'date', 0))), String(lire(b, 'texte', ''))]);
 
+  // 1.1 · l'athlète : batterie de tests, épisodes de blessure, suivi des exercices
+  const tests = batterie(vivants.filter(e => e.type === 'test' && e.carnet === carnet)).map(t => [t.nom, lib(T.capacites.qualites, t.qualite), t.unite, t.sens === 'bas' ? 'moins = mieux' : 'plus = mieux', t.actif, t.amoi, t.essais, t.repos, t.protocole]);
+  const episodes = ordre(miens('episode'), 'debut').map(e => [e.id, String(lire(e, 'titre', '')), lib(S.zones, lire(e, 'zone', '')), lib(S.cotes, lire(e, 'cote', '')), date(Number(lire(e, 'debut', 0))), date(Number(lire(e, 'fin', 0))),
+    (/** @type {Array<{date: number, sorte: string, texte: string}>} */ (lire(e, 'lignes', []))).map(l => `${date(l.date)} ${lib(T.sante.sortes, l.sorte)} : ${l.texte}`).join(' | ')]);
+  const exercices = mesFiches(vivants.filter(e => e.type === 'fiche' && e.carnet === carnet), miens('seance')).filter(f => f.amoi || f.changee || f.favori || f.etat !== 'decouvrir')
+    .map(f => [f.nom, lib(T.biblio.etats, f.etat), f.favori, f.amoi, f.qualites.map(q => lib(T.capacites.qualites, q)).join(', '), f.dates.length, f.dates.join(' ')]);
+
   return {
+    'tests.csv': tableau(['test', 'qualité', 'unité', 'sens', 'dans les journées tests', 'à moi', 'essais', 'repos (s)', 'protocole'], tests),
+    'épisodes.csv': tableau(['id', 'titre', 'zone', 'côté', 'début', 'fin', 'suivi'], episodes),
+    'exercices.csv': tableau(['exercice', 'suivi', 'favori', 'à moi', 'qualités', 'fois', 'jours'], exercices),
     'objectifs.csv': tableau(['id', 'titre', 'sorte', 'échéance', 'horizon', 'critères', 'sert', 'compté depuis', 'atteint le', 'abandonné', 'auto-évaluation', 'acquis', 'note'], objectifs),
-    'mesures.csv': tableau(['id', 'date', 'test', 'valeur', 'unité'], mesures),
+    'mesures.csv': tableau(['id', 'date', 'test', 'valeur', 'unité', 'journée tests'], mesures),
     'bilans.csv': tableau(['id', 'horizon', 'saison', 'date', 'texte'], bilans),
     'cycles.csv': tableau(['id', 'nom', 'source', 'début', 'semaines', 'phases', 'objectif', 'fil rouge', 'feux verts', 'terminé le', 'texte du coach'], cycles),
     'séances prévues.csv': tableau(['id', 'jour', 'activité', 'titre', 'source', 'cycle', 'semaine du cycle', 'salle', 'durée prévue (min)', 'étapes', 'consigne', 'plan B', 'état', 'raison', 'séance faite'], prevues),
     'séances.csv': tableau(['id', 'date', 'début', 'fin', 'durée (min)', 'activité', 'salle', 'assurage', 'passages', 'réussis', 'effort (1-10)', 'distance (km)', 'ce que j\'ai appris', 'pour la prochaine fois', 'bilan fait', 'séance prévue', 'étapes faites'], seances),
     'passages.csv': tableau(['id', 'séance', 'date', 'heure', 'discipline', 'salle', 'bloc', 'couleur', 'cote', 'équivalence', 'inclinaison', 'résultat', 'ressenti', 'cause', 'assurage'], lignesPassages),
     'douleurs.csv': tableau(['id', 'date', 'heure', 'zone', 'côté', 'intensité (0-10)', 'passée', 'séance', 'suite de'], douleurs),
-    'jours.csv': tableau(['id', 'date', 'nuit (1-5)', 'heures de sommeil', 'forme (1-5)', 'forme'], jours),
+    'jours.csv': tableau(['id', 'date', 'nuit (1-5)', 'heures de sommeil', 'forme (1-5)', 'forme', 'FC au repos', 'poids (kg)', 'motivation (1-5)', 'stress (1-5)', 'règles'], jours),
     'salles.csv': tableau(['id', 'nom', 'disciplines', 'secteurs'], salles),
     'blocs.csv': tableau(['id', 'salle', 'discipline', 'couleur', 'cote', 'équivalence', 'inclinaison', 'secteur', 'couloir', 'nom', 'monté le', 'démonté'], blocs)
   };

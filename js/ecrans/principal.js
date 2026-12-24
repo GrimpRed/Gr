@@ -1,7 +1,7 @@
 // Organisation de Gᴿ (D16, toile page 19) : barre flottante Cap · Plan · ▶ · Carnet · Moi.
 // L'app s'ouvre sur Plan, avec « Mon jour » en tête (Q249). ▶ est la seule entrée pour
 // commencer une séance ; pendant une séance, il montre le chrono et y ramène.
-// 0.3 : Cap (objectifs, saisons). Moi est encore « à venir » (Outils est dans le ⋯ de Moi).
+// 0.3 : Cap (objectifs, saisons). 1.1 : Moi (état, capacités, santé, exercices ; Outils dans son ⋯).
 
 import { h, afficher, picto, PICTOS, oublierPositions } from './dom.js';
 import { T } from '../textes.js';
@@ -35,8 +35,8 @@ export function afficherPrincipal(racine, onglet = 'plan', actions) {
   const vues = {
     cap: () => ongletCap(racine, { revenir: () => aller('cap') }),
     plan: () => ongletPlan(racine, { revenir: () => aller('plan'), carnet: () => { oublierPositions(); aller('carnet'); }, ouvrirSeance, bilan: (id) => ecranBilan(racine, id, () => aller('plan')), effacer }),
-    carnet: () => ongletCarnet(racine, { revenir: () => aller('carnet') }),
-    moi: () => ongletMoi(racine, { revenir: () => aller('moi'), effacer })
+    carnet: () => ongletCarnet(racine, { revenir: () => aller('carnet'), ouvrirSeance }),
+    moi: () => ongletMoi(racine, { revenir: () => aller('moi'), effacer, ouvrirSeance })
   };
 
   /** @param {Onglet} o @param {string} lib @param {string} ico */

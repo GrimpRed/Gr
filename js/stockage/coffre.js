@@ -30,6 +30,7 @@ let cle = null;
 const elements = new Map();
 /** Années déjà déchiffrées (0 = ce qui ne date pas). @type {Set<number>} */
 const ouvertes = new Set();
+let toutOuvert = false;
 
 export function estOuvert() { return cle !== null; }
 
@@ -183,6 +184,7 @@ export function fermer() {
   cle = null;
   elements.clear();
   ouvertes.clear();
+  toutOuvert = false;
 }
 
 /**
@@ -195,6 +197,7 @@ async function charger() {
   if (!cle) throw new Error('coffre fermé');
   elements.clear();
   ouvertes.clear();
+  toutOuvert = false;
   const d = new Date();
   const a = d.getFullYear();
   const debut = d.getMonth() === 0 || (d.getMonth() === 1 && d.getDate() <= 11);
@@ -221,7 +224,11 @@ export async function ouvrirAnnee(annee) {
 /** Déchiffre toutes les années (sauvegarde, export, restauration). */
 export async function toutOuvrir() {
   for (const a of await B.annees()) await ouvrirAnnee(a);
+  toutOuvert = true;
 }
+
+/** 1.1 : toutes les années sont-elles déchiffrées ? (Moi, Capacités et Santé regardent toute la carrière) */
+export const estToutOuvert = () => toutOuvert;
 
 /** @param {number} annee */
 export function anneeOuverte(annee) { return ouvertes.has(annee); }

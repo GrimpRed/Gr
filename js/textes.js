@@ -74,7 +74,10 @@ export const T = {
     signes: (/** @type {number} */ n, /** @type {number} */ f, /** @type {number} */ d) => [n ? `nuit ${n} sur 5` : '', f ? `forme ${f} sur 5` : '', d ? `${d} douleur${d > 1 ? 's' : ''}` : ''].filter(Boolean).join(', '),
     encoreMal: (/** @type {string} */ z) => `Encore mal ${z.startsWith('é') || z.startsWith('a') ? 'à l\'' : z.endsWith('s') ? 'aux ' : 'au '}${z} ?`,
     encoreMalAide: (/** @type {string} */ z, /** @type {number} */ n) => `${z}, notée ${n}/10. Une douleur reste « en cours » jusqu'à ce que tu dises qu'elle est passée, ou 14 jours.`,
-    cestPasse: 'Non, c\'est passé', ouiCombien: 'Oui, combien aujourd\'hui ? (0 à 10)'
+    cestPasse: 'Non, c\'est passé', ouiCombien: 'Oui, combien aujourd\'hui ? (0 à 10)',
+    optionsTitre: 'Mon jour : ce que je suis', optionsAide: 'Nuit, forme et douleur sont toujours là. Ajoute seulement ce que tu veux vraiment noter.',
+    opts: { fc: ['FC au repos', 'au réveil, en battements par minute'], poids: ['Poids', 'en kg'], motivation: ['Motivation', 'de 1 à 5'], stress: ['Stress', 'de 1 à 5'], cycle: ['Cycle menstruel', 'les jours de règles ; le jour du cycle s\'en déduit'] },
+    reglesAujourdhui: 'Règles', noterOption: (/** @type {string} */ n) => `Noter : ${n}`, valeurFausse: (/** @type {number} */ a, /** @type {number} */ b) => `Un nombre entre ${a} et ${b}.`, effacerValeur: 'Effacer'
   },
   plan: {
     titre: 'Plan', aujourdhui: (/** @type {string} */ d) => `Aujourd'hui · ${d}`,
@@ -114,7 +117,6 @@ export const T = {
     cycleEnCours: 'Cycle en cours', cycleAVenir: 'Cycle à venir', cycleFini: 'Cycle fini', semaineParSemaine: 'Semaine par semaine', prevuFait: 'prévu · fait',
     seances: 'séances', feux: 'feux verts', effortMoyen: 'effort moyen', ficheCycle: 'Fiche du cycle', ficheCycleAide: 'tout ce qui a été réglé · ✎ par section',
     autresCycles: 'Autres cycles', choisirCycle: 'Choisir le cycle', du: (/** @type {string} */ a, /** @type {string} */ b) => `${a} → ${b}`, nSemaines: (/** @type {number} */ n) => `${n} semaine${n > 1 ? 's' : ''}`,
-    bientotTests: 'Journée tests : avec la 1.1',
     objectifAConfirmer: (/** @type {string} */ t) => `Objectif atteint ? ${t}`, objectifAConfirmerAide: 'tous ses critères sont remplis : à toi de confirmer',
     aConstruire: (/** @type {string} */ n) => `Cycle à construire : ${n}`, aConstruireAide: (/** @type {string} */ d) => `commence ${d} · jours et séances à choisir`
   },
@@ -125,7 +127,7 @@ export const T = {
     fichier: 'Ouvrir un fichier reçu', fichierAide: 'un programme ou un modèle envoyé par fichier',
     modele: 'Partir d\'un modèle', modeleAide: 'les tiens et ceux de l\'app',
     seule: 'Une séance seule', seuleAide: 'un jour, une activité, des étapes · source au choix',
-    tests: 'Une journée tests', testsAide: 'arrive avec la 1.1 (tests et capacités)',
+    tests: 'Une journée tests', testsAide: 'ta batterie, guidée test par test',
     recu: (/** @type {string} */ n) => `Modèle reçu : ${n}`, pasProgramme: 'Ce fichier n\'est pas un programme Gᴿ.'
   },
   cycle: {
@@ -218,13 +220,13 @@ export const T = {
     titre: 'Carnet', sousTitre: 'ce qui est fait', semaineDu: (/** @type {string} */ d) => `semaine du ${d}`, cetteSemaine: 'Cette semaine',
     resume: (/** @type {number} */ n, /** @type {string} */ d) => `${n} séance${n > 1 ? 's' : ''} · ${d}`,
     semainePrecedente: 'Semaine précédente', semaineSuivante: 'Semaine suivante', revenirCetteSemaine: 'Revenir à cette semaine',
-    filtrer: 'Filtrer le carnet', tout: 'Tout', seances: 'Séances', corps: 'Corps', momentsForts: 'Moments forts', momentFort: 'moment fort',
+    filtrer: 'Filtrer le carnet', tout: 'Tout', seances: 'Séances', corps: 'Corps', tests: 'Tests', nValeurs: (/** @type {number} */ n) => `${n} valeur${n > 1 ? 's' : ''}`, valeurNotee: 'Test', episode: (/** @type {string} */ t, /** @type {string} */ e) => `${t} · ${e}`, momentsForts: 'Moments forts', momentFort: 'moment fort',
     aujourdhui: 'aujourd\'hui', monJourDe: (/** @type {string} */ d) => `Mon jour du ${d}`, monJourVide: 'Mon jour +', rien: 'rien de noté',
     enCours: 'en cours', essais: (/** @type {number} */ n, /** @type {number} */ ok) => `${n} essai${n > 1 ? 's' : ''} · ${ok} ✓`, meilleure: (/** @type {string} */ c) => `meilleure ${c}`, effort: (/** @type {number} */ e) => `effort ${e}`,
     bilanACompleter: 'bilan à compléter',
     douleur: (/** @type {string} */ z, /** @type {number} */ n) => `Douleur · ${z} ${n}/10`, horsSeance: 'notée hors séance', encoreMal: 'encore là', passee: 'passée',
     ajouter: 'Ajouter au carnet', seancePassee: 'Séance passée', seancePasseeAide: 'une séance faite sans l\'app',
-    bientot: 'Compétition, lecture, rencontre, stage, réflexion, blessure', bientotAide: 'arrivent avec le journal de vie (1.3)',
+    bientot: 'Compétition, lecture, rencontre, stage, réflexion', bientotAide: 'arrivent avec le journal de vie (1.3)',
     videTitre: 'Rien cette semaine', vide: 'Ce que tu fais et vis s\'écrit ici, jour par jour.', videEtoiles: 'Marque ★ une séance (son ⋯) pour la retrouver ici.'
   },
   cap: {
@@ -301,9 +303,73 @@ export const T = {
   moi: {
     titre: 'Moi', outils: 'Outils', sansPrenom: 'Mon carnet', cetteAnnee: (/** @type {number} */ a) => `en ${a}`,
     seances: (/** @type {number} */ n) => ` séance${n > 1 ? 's' : ''}`, heures: ' de grimpe et d\'entraînement', salles: (/** @type {number} */ n) => ` salle${n > 1 ? 's' : ''}`,
-    aVenir: 'Toi, l\'athlète : bientôt ici', aVenirAide: 'Ton état, tes capacités et ta santé viendront ici (1.1) :',
-    contenu: ['tes tests et ton profil de capacités', 'ta santé : douleurs et épisodes de blessure', 'tes coachs successifs', 'tes stats à tous les horizons'],
-    ouvrirOutils: 'Outils (lieux, sauvegarde, réglages)'
+    ouvrirOutils: 'Outils', ouvrirOutilsAide: 'lieux, sauvegarde, réglages, aide', infos: 'Infos', bientot: 'Tes coachs comparés et tes stats arrivent ici avec la 1.4.',
+    grimpeDepuis: (/** @type {number} */ mois) => mois < 1 ? 'grimpe depuis ce mois-ci' : mois < 24 ? `grimpe depuis ${mois} mois` : `grimpe depuis ${Math.floor(mois / 12)} ans`,
+    niveauBloc: (/** @type {string} */ c) => `Bloc ${c}`, niveauVoie: (/** @type {string} */ c) => `Voie ${c}`,
+    etat: 'État', etatVide: 'Note ta nuit et ta forme dans Mon jour : la tendance apparaît ici.', forme4: 'Forme · 4 sem.', nuit4: 'Nuit · 4 sem.',
+    capacites: 'Capacités', capacitesVide: 'Fais une première journée tests pour voir ton profil.', dernierTest: (/** @type {string} */ d) => `Derniers tests : ${d}`, testsPrevus: (/** @type {string} */ d) => `Journée tests prévue ${d}`,
+    sante: 'Santé', santeVide: 'Aucune douleur en cours.', douleursEnCours: (/** @type {number} */ n) => `${n} douleur${n > 1 ? 's' : ''} en cours`, episodesEnCours: (/** @type {number} */ n) => `${n} épisode${n > 1 ? 's' : ''} en cours`, episodesFinis: (/** @type {number} */ n) => `${n} terminé${n > 1 ? 's' : ''}`,
+    exercices: 'Exercices', exercicesSous: (/** @type {number} */ n, /** @type {number} */ f) => `${n} fiches · ${f ? `${f} déjà essayée${f > 1 ? 's' : ''}` : 'à découvrir'}`
+  },
+  mots: { gris: 'pas assez de données', hausse: 'en hausse', stable: 'stable', surveiller: 'à surveiller', important: 'important' },
+  surveiller: {
+    titre: 'À surveiller', fatigue: 'Fatigue', charge: 'Charge', rien: 'Rien à surveiller.', pourquoi: 'Pourquoi', conventions: 'Ce sont des repères de l\'app, pas un diagnostic. Rien ne change dans ton plan sans toi.',
+    examiner: 'Fais-la examiner par un professionnel.', depuisJours: (/** @type {number} */ j) => j < 1 ? 'depuis aujourd\'hui' : `depuis ${j} jour${j > 1 ? 's' : ''}`,
+    douleur: (/** @type {string} */ zone, /** @type {string} */ quoi) => `${zone} : ${quoi}.`,
+    codesDouleur: { forte: 'douleur forte', dure: 'une douleur qui dure', repete: 'une douleur qui se répète', monte: 'une douleur qui monte', doigts: 'à ménager', revient: 'une douleur qui revient' },
+    raisonsDouleur: { forte: 'Elle est notée 7 ou plus sur 10.', dure: 'Tu as répondu deux fois « encore mal », ou elle est encore notée 14 jours après la première fois.', repete: 'Elle est notée 4 ou plus au moins deux fois en 10 jours.', monte: 'Elle est plus forte que la fois d\'avant, et atteint 4 ou plus.', doigts: 'Aux doigts et au poignet, le repère commence à 5 sur 10.', revient: 'Tu avais dit qu\'elle était passée, et elle revient dans les 3 mois.' },
+    codesEtat: { forme: 'forme « fatigué » 2 fois sur les 3 dernières', nuit: 'mauvaise nuit 2 fois sur les 3 dernières', habitude: 'plus souvent fatigué que d\'habitude', zones: 'mal à 3 endroits ou plus en 7 jours', sautees: '2 séances sautées pour fatigue', effort: 'deux séances très dures dans une phase calme', dure: 'cela dure depuis plus d\'une semaine' },
+    raisonEtat: 'Deux signes en même temps, ou un signe qui dure plus d\'une semaine, deviennent « important ». La forme et la nuit viennent de Mon jour.', alleger: 'Allège la prochaine séance.',
+    hausse: (/** @type {number} */ p) => `Charge +${p} % sur 7 jours`, reprise: (/** @type {number} */ j) => `Reprise après ${j} jours sans séance : premières séances plus courtes et plus faciles.`,
+    raisonHausse: 'La charge est la durée (sans les pauses) × l\'effort de tes séances, toutes activités. On compare tes 7 derniers jours à la moyenne des 4 semaines d\'avant : +30 % à surveiller, +50 % important. Un effort non noté est estimé d\'après ton habitude ; s\'il en manque trop, rien n\'est dit.',
+    raisonReprise: 'Après 14 jours ou plus sans séance, comparer la charge n\'a pas de sens : on reprend en douceur.'
+  },
+  etat: {
+    titre: 'État', sousTitre: 'ce que dit Mon jour', semaines: ['4 sem.', '3 mois', '1 an'], forme: 'Forme', nuit: 'Nuit', moyenne: (/** @type {string} */ m) => `moyenne ${m}`, notes: (/** @type {number} */ n) => `${n} jour${n > 1 ? 's' : ''} noté${n > 1 ? 's' : ''}`,
+    pasAssez: 'pas assez de données', heures: 'Heures de sommeil', options: 'Ce que je suis dans Mon jour', optionsAide: 'nuit, forme et douleur, toujours · le reste au choix', derniere: (/** @type {string} */ v) => `dernière ${v}`,
+    cycle: 'Cycle menstruel', jourDuCycle: (/** @type {number} */ n) => `jour ${n} du cycle`
+  },
+  capacites: {
+    titre: 'Capacités', sousTitre: 'comparé à toi-même', vues: { profil: 'Profil', qualite: 'Par qualité', historique: 'Historique' },
+    qualites: { doigts: 'Doigts', tirage: 'Tirage', gainage: 'Gainage', souplesse: 'Souplesse', endurance: 'Endurance', puissance: 'Puissance', condition: 'Condition', technique: 'Technique', mental: 'Mental' },
+    profilAria: 'Profil des capacités', legende: 'Plein = tes derniers tests · pointillés = il y a un an, ou ton premier test. Le bord est ton meilleur à toi. En gris : pas encore testé.',
+    profilVide: 'Ton profil apparaît dès 3 qualités testées.', calcul: 'Chaque valeur est comparée à ton propre record, jamais à quelqu\'un d\'autre. Technique et mental viennent de ton auto-évaluation de 1 à 5. Tendance : tes 4 dernières valeurs ; +3 % ou plus = en hausse, −10 % ou plus = à surveiller ; moins de 3 valeurs = pas assez de données.',
+    auto: 'auto-évaluation', avant: (/** @type {string} */ v) => `avant ${v}`, aucuneValeur: 'pas encore de valeur', travail: (/** @type {number} */ n) => `${n} exercice${n > 1 ? 's' : ''} fait${n > 1 ? 's' : ''} ces 3 derniers mois`,
+    journee: 'Faire une journée tests', journeeAide: 'guidée, avec le minuteur', prevoir: 'Prévoir une journée tests', prochaine: 'Prochaine journée tests', batterie: 'Ma batterie de tests', nTests: (/** @type {number} */ n) => `${n} test${n > 1 ? 's' : ''}`,
+    noter: '+ Noter une valeur', record: 'Ton meilleur', valeursTitre: 'Valeurs', supprimer: 'Supprimer cette valeur', supprimee: 'Valeur supprimée.', deMonJour: 'Notée dans Mon jour (médiane de la semaine).', exercices: 'Exercices qui la travaillent', protocole: 'Protocole',
+    vide: 'Aucun test noté', videAide: 'Une journée tests au début et à la fin d\'un cycle suffit pour voir ce qui change.'
+  },
+  batterie: {
+    titre: 'Batterie de tests', sousTitre: 'proposée par l\'app · tout se modifie', amoi: 'à moi', change: 'modifié', plus: 'plus = mieux', moins: 'moins = mieux', technique: 'Technique et mental',
+    auto: 'Auto-évaluation', autoAide: '1 à 5 · lecture, pieds, chute, gestion de l\'échec', aide: 'Décocher un test le retire des journées tests, sans effacer ses valeurs. Protocoles à relire avec un professionnel.',
+    cocher: (/** @type {string} */ n) => `${n}, dans les journées tests`, nouveau: 'Nouveau test', modifier: 'Modifier le test', nom: 'Nom', qualite: 'Qualité', unite: 'Unité', uniteAide: 's, min, kg, cm, m, bpm, ou rien', sens: 'Le mieux, c\'est', haut: 'Plus haut', bas: 'Plus bas',
+    protocole: 'Protocole', protocoleAide: 'toujours le même, pour pouvoir comparer', essais: 'Essais', repos: 'Repos entre deux essais', nomPris: 'Ce nom est déjà pris.', nomManque: 'Donne un nom au test.', supprimer: 'Supprimer ce test', supprimerAide: 'Ses valeurs déjà notées restent dans ton carnet.', supprime: 'Test supprimé.', original: 'Revenir à l\'original',
+    doigtsTitre: 'Tests de doigts', doigtsAide: 'Les doigts s\'adaptent lentement : des années, pas des semaines. Ces tests chargent fort les tendons et les poulies. À garder pour plus tard si tu débutes, et jamais avec une douleur aux doigts.', doigtsOui: 'Je l\'ajoute quand même'
+  },
+  tests: {
+    titre: 'Journée tests', nTests: (/** @type {number} */ n) => `${n} test${n > 1 ? 's' : ''}`, testN: (/** @type {number} */ i, /** @type {number} */ n, /** @type {string} */ q) => `Test ${i} / ${n} · ${q}`, demarrer: 'Démarrer', stop: 'Stop', saisir: 'Saisir à la main',
+    essai: (/** @type {number} */ i, /** @type {number} */ n) => i > n ? `essai ${i}` : `essai ${i} / ${n}`, meilleur: (/** @type {string} */ v) => `meilleur : ${v}`, avant: (/** @type {string} */ v, /** @type {string} */ d) => `avant : ${v} (${d})`, premiere: 'première fois',
+    batterie: 'La batterie du jour', fait: 'fait', enCours: 'en cours', suivant: 'Test suivant', auto: 'Auto-évaluation technique et mental', autoAide: 'Où tu en es aujourd\'hui, de 1 (à travailler) à 5 (solide).',
+    autoLignes: { 'Lecture · auto-évaluation': ['Lecture', 'prévoir les mouvements'], 'Pieds · auto-évaluation': ['Pieds', 'précision, confiance'], 'Chute · auto-évaluation': ['Chute', 'grimper sans la craindre'], 'Échec · auto-évaluation': ['Gestion de l\'échec', 'rester lucide après un raté'] },
+    aide: 'Chaque valeur rejoint ton profil (Moi › Capacités). Un test sauté reste vide, sans pénalité.', fin: 'Fin des tests', valeur: (/** @type {string} */ u) => `Valeur${u ? ` (${u})` : ''}`, valeurFausse: 'Un nombre, par exemple 12,5.', retirer: (/** @type {string} */ v) => `Retirer l'essai ${v}`, retire: 'Essai retiré.',
+    choisir: 'Choisir les tests du jour', choisirAide: 'pour cette journée seulement', aucun: 'Aucun test coché dans ta batterie.', ouvrirBatterie: 'Ouvrir la batterie', resultats: 'Résultats', sansResultat: 'Aucune valeur notée.', prevue: 'Journée tests ajoutée au plan.', quand: 'Quel jour ?', prevueAide: 'Au début ou à la fin d\'un cycle, reposé, à la même heure si tu peux.', ajouter: 'Ajouter au plan', departAide: 'ta batterie, guidée test par test',
+    echauffement: 'Échauffe-toi 15 minutes avant de commencer.'
+  },
+  sante: {
+    titre: 'Santé', sousTitre: 'reste sur ce téléphone', enCours: 'En cours', aucune: 'Aucune douleur en cours.', notee: (/** @type {number} */ i, /** @type {number} */ n, /** @type {string} */ d) => `${i} / 10 · notée ${n} fois depuis le ${d}`, encore: (/** @type {number} */ n) => `« encore mal ? » oui × ${n}`,
+    diagnostic: 'L\'app ne pose aucun diagnostic.', ouvrirEpisode: 'Ouvrir un épisode de blessure', depuisDouleur: 'à partir de cette douleur', episodes: 'Épisodes de blessure', aucunEpisode: 'Un épisode suit une blessure du début au retour : avis, rééducation, reprise.', episode: 'Épisode', enCoursMot: 'en cours', termine: 'terminé',
+    parZone: 'Par zone · depuis le début', nFois: (/** @type {number} */ n, /** @type {number} */ e) => [n ? `${n} fois` : '', e ? `${e} ép.` : ''].filter(Boolean).join(' · '), ajouter: 'Ajouter', noterDouleur: 'Noter une douleur', nouvelEpisode: 'Nouvel épisode', modifierEpisode: 'Modifier l\'épisode',
+    titreEpisode: 'Titre (en quelques mots)', titreAide: 'par exemple : doigt gauche', zone: 'Où ?', cote: 'Côté', debut: 'Début', creer: 'Ouvrir l\'épisode', sortes: { avis: 'Avis d\'un professionnel', reeducation: 'Rééducation', retour: 'Retour progressif', rechute: 'Rechute', note: 'Note' },
+    sortesAide: { avis: 'ses mots, recopiés tels quels', reeducation: 'ce que tu fais pour te soigner', retour: 'ce que tu reprends, et comment', rechute: 'ce qui s\'est passé', note: 'ce que tu veux garder' }, plusEtape: '+ Étape', texte: 'Ton texte', date: 'Date', fin: 'Fin', finir: 'C\'est fini', finirAide: 'Plus de douleur, retour à la normale.', rouvrir: 'Rouvrir l\'épisode',
+    supprimer: 'Supprimer l\'épisode', supprime: 'Épisode supprimé.', supprimerEtape: 'Supprimer cette étape', etapeSupprimee: 'Étape supprimée.', exercices: 'Exercices de rééducation', exercicesAide: 'choisis avec ton professionnel', fois: (/** @type {number} */ n) => n ? `${n} fois depuis le début` : 'pas encore fait', plusExercice: '+ Exercice', retirerExercice: (/** @type {string} */ n) => `Retirer ${n}`,
+    prive: 'Donnée de santé : chiffrée, jamais partagée sans ton accord.', dureeJours: (/** @type {number} */ j) => j < 14 ? `${j} jour${j > 1 ? 's' : ''}` : `${Math.round(j / 7)} semaines`, chercher: 'Ailleurs : précise dans le titre.'
+  },
+  biblio: {
+    titre: 'Exercices', chercher: 'Chercher un exercice', disciplines: { bloc: 'Bloc', voie: 'Voie', maison: 'Prépa' }, niveaux: ['Débutant', 'Intermédiaire', 'Avancé'], monSuivi: 'Mon suivi', etats: { decouvrir: 'À découvrir', essaye: 'Essayé', reussi: 'Réussi', maitrise: 'Maîtrisé' },
+    familles: { technique: 'Technique', force: 'Force et gainage', methode: 'Méthode et endurance', prevention: 'Prévention et récupération', tests: 'Tests', amoi: 'Mes exercices' }, routines: 'Routines', genres: { echauffement: 'Échauffements', controle: 'Contrôles', retour: 'Retour au calme et soin', renfo: 'Renforcement' },
+    favoris: 'Favoris', aucun: 'Aucun exercice avec ces filtres.', toutEffacer: 'Effacer les filtres', nFiches: (/** @type {number} */ n) => `${n} fiche${n > 1 ? 's' : ''}`, amoi: 'à moi', changee: 'ta version', plus: 'Nouvel exercice', modifier: 'Modifier la fiche', originale: 'Revenir à l\'originale', supprimer: 'Supprimer cet exercice', supprime: 'Exercice supprimé.',
+    faitAujourdhui: '+ Fait aujourd\'hui', dejaAujourdhui: '✓ Fait aujourd\'hui', nFois: (/** @type {number} */ n, /** @type {string} */ d) => n ? `fait ${n} fois · dernière le ${d}` : 'pas encore fait', depuis: 'À partir de', depuisAide: 'depuis tes débuts en escalade : un repère de prudence', dose: 'Dose', reussi: 'Réussi quand', but: 'But', comment: 'Comment faire', erreurs: 'Erreurs fréquentes', facile: 'Plus facile', difficile: 'Plus difficile', securite: 'Sécurité', ensuite: 'Ensuite', qualites: 'Qualités travaillées', tests: 'Tests liés',
+    ajouterFavori: 'Ajouter aux favoris', retirerFavori: 'Retirer des favoris', nom: 'Nom', nomManque: 'Donne un nom à l\'exercice.', nomPris: 'Un exercice a déjà ce nom.', discipline: 'Discipline', niveau: 'Niveau', minutes: 'Durée', min: (/** @type {number} */ n) => `${n} min`, uneParLigne: 'une étape par ligne', choisir: 'Choisir un exercice', voir: (/** @type {string} */ n) => `Voir la fiche ${n}`, depuisBiblio: 'Depuis la bibliothèque', texteLibre: 'Ou un texte libre', dansPlan: '+ Exercice de la bibliothèque', filtrer: 'Filtrer'
   },
   outils: {
     titre: 'Outils', mesDonnees: 'Mes données', sauver: 'Sauvegarder', sauverMaintenant: 'Sauvegarder maintenant', ouvrirPoints: 'Ouvrir…', enClair: 'En clair',
@@ -314,7 +380,7 @@ export const T = {
     plan: 'Plan', modeles: 'Modèles de cycle', modelesSous: (/** @type {number} */ n) => n ? `${n} à toi, et ceux de l'app` : 'ceux de l\'app ; les tiens et ceux reçus',
     minuteurs: 'Chrono et minuteurs', minuteursSous: 'intervalles, mes minuteurs',
     lieux: 'Lieux', mesSalles: 'Mes salles', nSalles: (/** @type {number} */ n) => n ? `${n} salle${n > 1 ? 's' : ''} · échelles, secteurs, blocs` : 'aucune pour l\'instant',
-    moi: 'Moi', monProfil: 'Mon profil', monProfilSous: 'prénom, discipline',
+    moi: 'Moi', monProfil: 'Infos', monProfilSous: 'nom, discipline, taille, contact d\'urgence', monJour: 'Mon jour', monJourSous: 'nuit, forme, douleur, et ce que tu ajoutes', sEntrainer: 'S\'entraîner', exercices: 'Exercices', exercicesSous: 'fiches, routines, mon suivi',
     reglages: 'Réglages', reglagesApp: 'Apparence, séance, code', reglagesSous: 'thème, repos, ouverture et verrou',
     mesDonneesEnClair: 'Mes données en clair', toutEffacerSous: 'exporter (CSV et JSON) ou tout effacer',
     aide: 'Aide et lexique', version: (/** @type {string} */ v) => `Gᴿ ${v}`, uneErreur: 'une erreur notée (Réglages)', aucuneErreur: 'aucune erreur notée',
@@ -330,9 +396,9 @@ export const T = {
       `${r.douleurs} douleur${r.douleurs > 1 ? 's' : ''} · ${r.mesures} mesure${r.mesures > 1 ? 's' : ''}`,
       `${r.objectifs} objectif${r.objectifs > 1 ? 's' : ''} (grand objectif et jalons)`,
       `${r.cycles} cycle${r.cycles > 1 ? 's' : ''} · ${r.prevues} séance${r.prevues > 1 ? 's' : ''} prévue${r.prevues > 1 ? 's' : ''}${r.sautees ? `, dont ${r.sautees} sautée${r.sautees > 1 ? 's' : ''}` : ''}`,
+      ...(r.exercices ? [`${r.exercices} exercice${r.exercices > 1 ? 's' : ''} (suivi, favoris, fiches à toi)`] : []),
       ...(r.formes ? [`${r.formes} jour${r.formes > 1 ? 's' : ''} de forme (l'énergie notée dans Grimpe)`] : [])],
     pasRepris: 'Pas repris', sansDate: (/** @type {number} */ n) => n > 1 ? `${n} passages sans date : rattachés à leur bloc, hors des calculs` : '1 passage sans date : rattaché à son bloc, hors des calculs',
-    exercices: (/** @type {number} */ n) => `${n} exercice${n > 1 ? 's' : ''} suivi${n > 1 ? 's' : ''} ou fiche${n > 1 ? 's' : ''} à toi : ils restent dans Grimpe, en attendant la bibliothèque (1.1)`,
     autres: (/** @type {number} */ n) => `${n} carnet${n > 1 ? 's' : ''} d'autre${n > 1 ? 's' : ''} grimpeur${n > 1 ? 's' : ''} : Gᴿ est le carnet d'un seul athlète`,
     passees: 'la récupération notée par séance (doigts, coudes, épaules, motivation) : seule l\'énergie devient ta forme du jour',
     sansDoublon: 'Reprendre deux fois le même fichier ne crée aucun doublon : ce que tu as changé dans Gᴿ depuis reste.',
@@ -349,11 +415,12 @@ export const T = {
       niveau: { titre: 'Ton niveau', texte: ['Ton niveau est la cote consolidée : la cote la plus dure à laquelle tu as réussi au moins 3 blocs (ou voies) différents ces 4 dernières semaines.', 'Les cotes des salles sont traduites dans l\'échelle commune (Fontainebleau pour le bloc, française pour la voie), grâce à l\'échelle de chaque salle.', 'Un « sec » ne compte pas comme une réussite.'] },
     },
     sujets: /** @type {Array<[string, string[]]>} */ ([
-      ['L\'app en bref', ['Gᴿ est ton carnet d\'athlète. En bas : Cap (où tu vas), Plan (ce qui vient, et Mon jour), ▶ (commencer), Carnet (ce qui est fait), Moi (toi, et tes outils dans ⋯).', 'Tes tests, ta santé, tes coachs et la falaise arrivent version par version. Le numéro de version est en bas d\'Outils.']],
+      ['L\'app en bref', ['Gᴿ est ton carnet d\'athlète. En bas : Cap (où tu vas), Plan (ce qui vient, et Mon jour), ▶ (commencer), Carnet (ce qui est fait), Moi (toi, et tes outils dans ⋯).', 'La falaise, la compétition, tes coachs comparés et tes stats arrivent version par version. Le numéro de version est en bas d\'Outils.']],
       ['Le cap', ['Objectifs montre ce que tu vises, du plus lointain au plus proche : vision, saison, cycle, semaine. Les objectifs passés sont repliés en bas.', 'Un appui long relie un objectif à un autre. Quand tous ses critères sont remplis, Gᴿ te demande de confirmer : rien n\'est marqué atteint sans toi.', 'Saison montre la frise de tes cycles, tes objectifs datés et tes bilans ; « Construire la saison » propose les cycles à rebours depuis un objectif daté.']],
       ['Le plan', ['Plan a trois vues : Semaine (aujourd\'hui et ce qui vient ; ce qui est fait est dans le Carnet), Mois (le calendrier) et Cycle (où en est chaque cycle).', 'Touche + en haut pour ajouter : construire un cycle (7 étapes, toutes facultatives, dans l\'ordre que tu veux), le programme d\'un coach (son texte gardé tel quel), un modèle, un fichier reçu, ou une séance seule.', 'Plusieurs plans vivent ensemble (le coach pour la grimpe, toi pour la prépa) : chaque séance montre sa source, M pour toi, l\'initiale du coach sinon. Les alertes (jours de grimpe collés, trop de séances) regardent l\'ensemble et ne bloquent jamais.', 'La séance du jour se déplace, se modifie ou se saute sur place. En Mois, un appui long sur un jour prévu puis un autre jour la déplace (s\'il y en a plusieurs, tu choisis laquelle).', 'Une séance commencée d\'une séance prévue garde sa liste « Au programme », à cocher dans l\'ordre que tu veux.']],
       ['Chrono et minuteur', ['⏲ dans la bande de la séance ouvre le chrono, le minuteur et les intervalles (travail, pause, séries, par exemple 3 min de pan, 3 min de pause, × 3).', 'Enregistre un réglage sous un nom pour le relancer d\'un toucher. Le minuteur continue quand tu reviens à la séance : la bande montre le temps qui reste.', 'Le repos entre les passages se règle aussi là.', 'Pas de son ? « Essayer le son » (ici ou dans Réglages) joue deux bips. En silencieux, l\'iPhone se tait, sauf si tu allumes « Sonner même en silencieux ». iPhone verrouillé, rien ne sonne.']],
-      ['Mon jour', ['En tête de Plan : ta nuit (1 à 5, heures si tu veux), ta forme (5 niveaux) et tes douleurs. Une fois par jour, tout est facultatif.', 'Une douleur reste « en cours » jusqu\'à ce que tu dises qu\'elle est passée (la question revient le lendemain), ou 14 jours.']],
+      ['Mon jour', ['En tête de Plan : ta nuit (1 à 5, heures si tu veux), ta forme (5 niveaux) et tes douleurs. Une fois par jour, tout est facultatif.', 'Une douleur reste « en cours » jusqu\'à ce que tu dises qu\'elle est passée (la question revient le lendemain), ou 14 jours.', 'Moi › État › « Ce que je suis dans Mon jour » ajoute au choix : fréquence cardiaque au repos, poids, motivation, stress, cycle menstruel.']],
+      ['Moi', ['Moi montre ton état, tes capacités et ta santé. « À surveiller » dit en une phrase ce qui mérite ton attention, avec son pourquoi (ⓘ) : des repères, jamais un diagnostic. Ce qui est « important » apparaît aussi dans Plan.', 'Capacités : une journée tests (▶ › Journée tests, ou Plan › +) te guide test par test. Ton profil te compare à toi-même. La batterie se modifie : décoche, change, ajoute tes tests.', 'Santé : une douleur notée se suit ici ; un épisode garde l\'histoire d\'une blessure, du début au retour.', 'Exercices : la bibliothèque, avec ton suivi. Dans une étape de séance, un nom entre « » ouvre sa fiche, et cocher l\'étape compte l\'exercice comme fait.']],
       ['Noter une séance', ['Touche ▶ : choisis l\'activité et la salle (la dernière utilisée est proposée).', 'Touche une tuile puis ✓ (réussi) ou ✗ ; en voie, aussi « sec » (arrivé en haut avec du repos sur la corde). Après un ✓, une rangée de 5 s propose « Facile · Correct · Arraché » (et « À vue » au premier essai) : c\'est facultatif.', 'La bande du haut montre la durée et le repos : il part seul après chaque passage noté ; un toucher l\'arrête ou le relance. ⏸ met en pause, ⏲ ouvre le minuteur (et la durée du repos).', 'Beaucoup de blocs ? Ils sont rangés par secteur (ou ligne, couleur, niveau) ; chaque groupe se replie.', 'Le bilan se complète quand tu veux : « Plus tard » le garde dans Plan.']],
       ['Le Carnet', ['Le fil de tes jours, semaine par semaine : Mon jour en petits signes, puis tes séances et douleurs. Touche une séance pour la relire ou la modifier, un jour pour noter sa nuit ou sa forme après coup.', '★ : marque une séance comme moment fort (son ⋯).']],
       ['Sauvegarde et sécurité', ['Tout reste sur ce téléphone, chiffré, rangé par année. Pas de serveur, pas de compte.', 'Sauvegarde chaque semaine (Moi › ⋯ › Mes données) et garde ta clé de secours (12 mots) : sans elles, rien ne peut être récupéré.', 'Mes données › En clair donne tes tableaux pour Excel et tout ton carnet en JSON, lisibles sans l\'app (non chiffrés).']]
@@ -457,7 +524,7 @@ export const T = {
   },
   seance: {
     nouvelle: 'Nouvelle séance', activite: 'Activité', salle: 'Salle', commencer: '▶ Commencer', commencerSans: 'Commencer', changerSalle: 'Changer ›',
-    activites: { bloc: 'Bloc', voie: 'Voie', maison: 'Prépa', course: 'Course' },
+    activites: { bloc: 'Bloc', voie: 'Voie', maison: 'Prépa', course: 'Course', tests: 'Tests' },
     assurage: 'Assurage', assurageSeance: 'Assurage pour la séance', assurages: { moulinette: 'Moulinette', tete: 'Tête', auto: 'Auto' },
     assurageDuJour: (/** @type {string} */ a) => `Assurage du jour : ${a}`,
     sansSalle: 'Ajoute d\'abord une salle (Moi › ⋯ › Mes salles) pour noter tes blocs et tes voies.',
@@ -560,8 +627,8 @@ export const T = {
   },
   reglages: {
     titre: 'Réglages',
-    monProfil: 'Mon profil', prenom: 'Prénom', discipline: 'Discipline préférée', lesDeux: 'Les deux', enregistre: 'Enregistré.',
-    profilPlusTard: 'Ta fiche d\'athlète (naissance, taille, envergure, coachs…) arrive avec Moi (1.1).',
+    monProfil: 'Infos', prenom: 'Prénom', discipline: 'Discipline préférée', lesDeux: 'Les deux', enregistre: 'Enregistré.',
+    nom: 'Nom', naissance: 'Naissance (mois et année)', debutGrimpe: 'Début de l\'escalade (mois et année)', taille: 'Taille (cm)', envergure: 'Envergure (cm)', main: 'Main forte', mains: { droite: 'Droite', gauche: 'Gauche', deux: 'Les deux' }, urgence: 'Contact d\'urgence', urgenceAide: 'nom et téléphone', facultatif: 'Tout est facultatif, et reste sur ce téléphone.',
     apparence: 'Apparence', auto: 'Auto', clair: 'Clair', sombre: 'Sombre', autoAide: 'Auto = comme le téléphone',
     mesSalles: 'Mes salles', gererSalles: 'Gérer les salles', ajouterSalle: 'Ajouter une salle', gererSallesAide: 'ajouter, recevoir ou partager une salle',
     salleDefautAide: "proposée tant que tu n'as pas fait de séance ; ensuite, c'est la dernière salle de l'activité",

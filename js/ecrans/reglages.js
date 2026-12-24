@@ -58,16 +58,25 @@ export async function afficherReglages(racine, o, partie = 'reglages') {
   };
 
   const prenom = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 40, autocomplete: 'given-name', value: profil ? String(lire(profil, 'prenom', '')) : '', 'aria-label': R.prenom }));
+  /** 1.1 (Q175) : les infos de l'athlète, toutes facultatives. @type {Array<[string, string, HTMLInputElement]>} */
+  const infos = /** @type {Array<[string, string, Record<string, unknown>]>} */ ([
+    ['nom', R.nom, { type: 'text', maxlength: 60, autocomplete: 'family-name' }], ['naissance', R.naissance, { type: 'month' }], ['debutGrimpe', R.debutGrimpe, { type: 'month' }],
+    ['taille', R.taille, { type: 'text', inputmode: 'numeric', maxlength: 5 }], ['envergure', R.envergure, { type: 'text', inputmode: 'numeric', maxlength: 5 }], ['urgence', R.urgence, { type: 'text', maxlength: 120, placeholder: R.urgenceAide }]
+  ]).map(([k, lib, a]) => [k, lib, /** @type {HTMLInputElement} */ (h('input.texte', { ...a, value: profil ? String(lire(profil, k, '')) : '', 'aria-label': lib }))]);
+  /** Ce qui est tapé dans la page : gardé aussi quand on touche un choix. */
+  const saisies = () => ({ prenom: prenom.value.trim(), ...Object.fromEntries(infos.map(([k, , el]) => [k, el.value.trim()])) });
   const disciplines = /** @type {Array<[string, string]>} */ ([['bloc', 'Bloc'], ['voie', 'Voie'], ['deux', R.lesDeux]]);
   const titres = { profil: R.monProfil, sauvegarde: R.sauvegarde, donnees: R.enClair, reglages: R.titre };
   const groupes = {
     profil: () => [
-      h('label.champ', R.prenom, prenom),
-      h('button.btn.moyen', { on: { click: async () => { await sauver({ prenom: prenom.value.trim() }); message(R.enregistre); } } }, T.enregistrer),
+      h('label.champ', R.prenom, prenom), ...infos.map(([k, lib, el]) => h('label.champ', { 'data-champ': k }, lib, el)),
+      h('button.btn.principal', { on: { click: async () => { await sauver(saisies()); message(R.enregistre); } } }, T.enregistrer),
+      h('div.groupe', h('span.titre', R.main),
+        h('div.segments', { role: 'group', 'aria-label': R.main }, ...Object.entries(R.mains).map(([v, lib]) => h('button', { 'aria-pressed': String((profil ? lire(profil, 'main', '') : '') === v), on: { click: () => sauver({ ...saisies(), main: v }) } }, lib)))),
       h('div.groupe', h('span.titre', R.discipline),
         h('div.segments', { role: 'group', 'aria-label': R.discipline }, ...disciplines.map(([v, lib]) =>
-          h('button', { 'aria-pressed': String(disc === v), on: { click: () => sauver({ discipline: v }) } }, lib)))),
-      h('p.petit', R.profilPlusTard)],
+          h('button', { 'aria-pressed': String(disc === v), on: { click: () => sauver({ ...saisies(), discipline: v }) } }, lib)))),
+      h('p.petit', R.facultatif)],
     reglages: () => [
       h('div.groupe', h('span.titre', `${R.apparence} · ${R.autoAide}`),
         h('div.segments', { role: 'group', 'aria-label': R.apparence }, seg('auto', R.auto), seg('clair', R.clair), seg('sombre', R.sombre))),

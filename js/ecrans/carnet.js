@@ -3,7 +3,7 @@
 // 1.3). Un en-tête par jour avec Mon jour en petits signes (nuit, forme, douleur),
 // puis les entrées du jour : séances, douleurs notées hors séance.
 // Moments forts : ★ marqués par l'athlète sur une séance (l'app en repérera plus tard).
-// Filtres : Tout · ★ · Séances · Corps.
+// Filtres : Tout · ★ · Séances · Corps · Tests (1.1 : journées tests, valeurs notées, épisodes de blessure).
 
 import { h, panneau, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
@@ -15,9 +15,14 @@ import { passagesDe } from './seance.js';
 import { seancePassee, nouvelleSeancePassee } from './journal.js';
 import { zoneCote, signesDuJour, cleDuJour, jourDe, FORME, panneauNuit, panneauForme } from './monjour.js';
 import { ICO } from './tuiles.js';
+import { mesuresDe } from './tests.js';
+import { ecranCapacites } from './capacites.js';
+import { ficheEpisode } from './sante.js';
+import { mesEpisodes } from './plancommun.js';
+import { ecrire } from '../noyau/capacites.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
-/** @typedef {'tout'|'etoile'|'seances'|'corps'} Filtre */
+/** @typedef {'tout'|'etoile'|'seances'|'corps'|'tests'} Filtre */
 
 const C = T.carnet;
 /** La semaine affichée (décalage en semaines depuis celle-ci) et le filtre, gardés tant que l'app tourne. */
@@ -28,7 +33,7 @@ const date = (t, o) => new Date(t).toLocaleDateString('fr-BE', o);
 
 /**
  * @param {HTMLElement} racine
- * @param {{revenir: () => void}} nav
+ * @param {{revenir: () => void, ouvrirSeance: (id: string) => void}} nav
  * @returns {HTMLElement[]}
  */
 export function ongletCarnet(racine, nav) {
@@ -53,7 +58,7 @@ export function ongletCarnet(racine, nav) {
     const r = resume(s, passagesDe(s.id), coffre.trouver);
     const titre = [T.seance.activites[/** @type {'bloc'} */ (act)], salle ? String(lire(salle, 'nom', '')) : '', lire(s, 'fin', 0) ? hm(duree(s)) : C.enCours].filter(Boolean).join(' · ');
     const details = [(act === 'bloc' || act === 'voie') && r.passages ? C.essais(r.passages, r.ok) : '', r.meilleure ? C.meilleure(r.meilleure.eq) : '',
-      lire(s, 'distance', '') ? `${lire(s, 'distance', '')} km` : '', lire(s, 'effort', 0) ? C.effort(Number(lire(s, 'effort', 0))) : ''].filter(Boolean).join(' · ');
+      act === 'tests' ? C.nValeurs(mesuresDe(s.id).length) : '', lire(s, 'distance', '') ? `${lire(s, 'distance', '')} km` : '', lire(s, 'effort', 0) ? C.effort(Number(lire(s, 'effort', 0))) : ''].filter(Boolean).join(' · ');
     const etoile = Boolean(lire(s, 'etoile', false));
     return h('button.entree-fil', { class: etoile ? 'forte' : '', on: { click: ouvrir(s) } },
       h('span.lettre-act', { class: act }, T.seance.activites[/** @type {'bloc'} */ (act)].slice(0, 1)),
@@ -69,6 +74,16 @@ export function ongletCarnet(racine, nav) {
     h('span.corps-fil', h('b', C.douleur(zoneCote(d), Number(lire(d, 'intensite', 0)))),
       h('span.petit', lire(d, 'suiviDe', '') ? C.encoreMal : lire(d, 'passee', false) ? C.passee : C.horsSeance)));
 
+  const mesures = coffre.liste('mesure').filter(m => m.carnet === monCarnet() && !lire(m, 'seance', '') && dans(Number(lire(m, 'date', 0))));
+  const memeJour = (/** @type {number} */ t, /** @type {number} */ d0) => cleDuJour(t) === cleDuJour(d0);
+  /** @type {Array<{t: number, titre: string, quoi: string, id: string}>} */
+  const evenements = mesEpisodes().flatMap(e => { const de = (/** @type {number} */ t, /** @type {string} */ quoi) => ({ t, titre: String(lire(e, 'titre', '')), quoi, id: e.id });
+    return [de(Number(lire(e, 'debut', 0)), T.sante.debut), ...(/** @type {Array<{date: number, sorte: 'avis'}>} */ (lire(e, 'lignes', []))).map(l => de(l.date, T.sante.sortes[l.sorte] ?? '')), de(Number(lire(e, 'fin', 0)), T.sante.fin)]; }).filter(e => dans(e.t));
+  /** @param {typeof evenements[number]} e */
+  const entreeEpisode = (e) => h('button.entree-fil', { on: { click: () => ficheEpisode(racine, e.id, nav.revenir) } }, h('span.lettre-act.douleur', '+'), h('span.corps-fil', h('b', C.episode(T.sante.episode, e.titre)), h('span.petit', e.quoi)), h('span.fleche', '›'));
+  /** @param {Element[]} ms */
+  const entreeMesures = (ms) => h('button.entree-fil', { on: { click: () => ecranCapacites(racine, nav.revenir, nav.ouvrirSeance) } }, h('span.lettre-act.tests', 'T'), h('span.corps-fil', h('b', C.nValeurs(ms.length)), h('span.petit', ms.map(m => `${lire(m, 'test', '')} ${ecrire(Number(lire(m, 'valeur', 0)), String(lire(m, 'unite', '')))}`).join(' · '))), h('span.fleche', '›'));
+
   const jours = Array.from({ length: 7 }, (_, i) => debut + (6 - i) * JOUR).filter(d0 => d0 <= maintenant);
   const blocs = jours.map(d0 => {
     const cle = cleDuJour(d0);
@@ -77,10 +92,14 @@ export function ongletCarnet(racine, nav) {
     let ds = dsJour.filter(d => !lire(d, 'seance', ''));
     if (vue.filtre === 'etoile') { ss = ss.filter(s => lire(s, 'etoile', false)); ds = []; }
     if (vue.filtre === 'seances') ds = [];
-    if (vue.filtre === 'corps') ss = [];
+    if (vue.filtre === 'corps' || vue.filtre === 'tests') ss = ss.filter(s => vue.filtre === 'tests' && String(lire(s, 'activite', '')) === 'tests');
+    if (vue.filtre === 'tests') ds = [];
+    // 1.1 : valeurs de tests notées hors d'une journée tests, et étapes des épisodes de blessure
+    const ms = ['tout', 'tests'].includes(vue.filtre) ? mesures.filter(m => memeJour(Number(lire(m, 'date', 0)), d0)) : [];
+    const es = ['tout', 'corps'].includes(vue.filtre) ? evenements.filter(e => memeJour(e.t, d0)) : [];
     const j = jourDe(cle);
     const aJour = !!j && (Number(lire(j, 'nuit', 0)) > 0 || Number(lire(j, 'forme', 0)) > 0);
-    const vide = !ss.length && !ds.length;
+    const vide = !ss.length && !ds.length && !ms.length && !es.length;
     if (vide && vue.filtre !== 'tout' && !(vue.filtre === 'corps' && (aJour || dsJour.length))) return null;
     const aujourdhui = cleDuJour(maintenant) === cle;
     return h('section.jour-fil', { 'data-jour': cle },
@@ -88,12 +107,12 @@ export function ongletCarnet(racine, nav) {
         h('b', date(d0, { weekday: 'long', day: 'numeric' }), aujourdhui ? ` · ${C.aujourdhui}` : ''),
         signesDuJour(cle, dsJour) ?? h('span.petit', C.monJourVide)),
       vide ? h('span.petit.rien-fil', C.rien) : null,
-      ...ss.map(entreeSeance), ...ds.map(entreeDouleur));
+      ...ss.map(entreeSeance), ...ds.map(entreeDouleur), ...es.map(entreeEpisode), ms.length ? entreeMesures(ms) : null);
   }).filter(x => x instanceof Node);
 
   const nbSeances = seances.filter(s => lire(s, 'fin', 0)).length;
   const temps = seances.filter(s => lire(s, 'fin', 0)).reduce((n, s) => n + duree(s), 0);
-  const filtres = /** @type {Array<[Filtre, string]>} */ ([['tout', C.tout], ['etoile', '★'], ['seances', C.seances], ['corps', C.corps]]);
+  const filtres = /** @type {Array<[Filtre, string]>} */ ([['tout', C.tout], ['etoile', '★'], ['seances', C.seances], ['corps', C.corps], ['tests', C.tests]]);
   const ajouter = () => panneau(C.ajouter, fermer => [h('div.lignes',
     h('button.ligne', { on: { click: () => { fermer(); nouvelleSeancePassee(racine, nav.revenir); } } }, picto(PICTOS.seances, { taille: 20 }), h('span.lib', C.seancePassee, h('span.petit', C.seancePasseeAide)), h('span.val', '›')),
     h('div.ligne', h('span.lib', C.bientot, h('span.petit', C.bientotAide))))]);
@@ -106,7 +125,7 @@ export function ongletCarnet(racine, nav) {
         h('button.btn.petit-btn.fleche-nav', { 'aria-label': C.semainePrecedente, on: { click: () => { vue.decalage--; nav.revenir(); } } }, '‹'),
         h('span.resume-semaine', h('b', vue.decalage === 0 ? C.cetteSemaine : C.semaineDu(date(debut, { day: 'numeric', month: 'short' }))), h('span.petit', C.resume(nbSeances, hm(temps)))),
         vue.decalage < 0 ? h('button.btn.petit-btn.fleche-nav', { 'aria-label': C.semaineSuivante, on: { click: () => { vue.decalage++; nav.revenir(); } } }, '›') : h('span', { style: 'width:44px' })),
-      h('div.filtres', { role: 'group', 'aria-label': C.filtrer },
+      h('div.filtres.serres', { role: 'group', 'aria-label': C.filtrer },
         ...filtres.map(([k, lib]) => h('button.puce', { 'aria-pressed': String(vue.filtre === k), 'aria-label': k === 'etoile' ? C.momentsForts : undefined, on: { click: () => { vue.filtre = k; nav.revenir(); } } }, lib))),
       ...(blocs.length ? blocs : [h('div.vide', picto(PICTOS.carnet, { taille: 28 }), h('strong', C.videTitre), h('span', vue.filtre === 'etoile' ? C.videEtoiles : C.vide))]),
       vue.decalage < 0 && h('button.btn.moyen', { on: { click: () => { vue.decalage = 0; nav.revenir(); } } }, C.revenirCetteSemaine))

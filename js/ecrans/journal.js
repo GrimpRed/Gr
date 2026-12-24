@@ -12,6 +12,7 @@ import { hm, resume, JOUR } from '../noyau/calculs.js';
 import { teinte } from '../noyau/echelles.js';
 import { passagesDe, panneauDouleur } from './seance.js';
 import { ecranBilan } from './bilan.js';
+import { carteResultats } from './tests.js';
 import { zoneCote } from './monjour.js';
 import { resultatsPour } from './passage.js';
 import { nomDuBloc, tuile, court } from './tuile.js';
@@ -71,7 +72,7 @@ export function seancePassee(racine, id, retour, o = {}) {
     h('button.ligne', { role: 'switch', 'aria-checked': String(Boolean(lire(s, 'etoile', false))), on: { click: async () => { await changer(s, { etoile: !lire(s, 'etoile', false) }); fermer(); ici(); } } }, h('span.lib', J.momentFort, h('span.petit', J.momentFortAide)), h('span.val', lire(s, 'etoile', false) ? '★' : '☆')),
     h('button.ligne', { on: { click: () => { fermer(); panneau(J.supprimerSeance, f2 => [
       h('p', { style: 'margin:0' }, J.supprimerSeanceAide),
-      h('button.btn.danger', { on: { click: async () => { const r = await supprimer(avecSeance(s, ps, douleurs)); f2(); retour(); message(J.seanceSupprimee, { annuler: async () => { await r(); retour(); } }); } } }, J.supprimerOui)]); } } },
+      h('button.btn.danger', { on: { click: async () => { const r = await supprimer(avecSeance(s, ps, douleurs, coffre.liste('mesure'))); f2(); retour(); message(J.seanceSupprimee, { annuler: async () => { await r(); retour(); } }); } } }, J.supprimerOui)]); } } },
       h('span.lib', { style: 'color:var(--echec-texte)' }, J.supprimerSeance)))]);
 
   const grimpe = act === 'bloc' || act === 'voie';
@@ -84,6 +85,7 @@ export function seancePassee(racine, id, retour, o = {}) {
         h('span.ligne-titre', h('span.pilule-claire', T.seance.activites[/** @type {keyof typeof T.seance.activites} */ (act)]),
           h('span.petit', [date(Number(lire(s, 'debut', 0)), { weekday: 'short', day: 'numeric', month: 'short' }), `${heure(Number(lire(s, 'debut', 0)))} – ${heure(Number(lire(s, 'fin', 0)))}`, salle ? String(lire(salle, 'nom', '')) : ''].filter(Boolean).join(' · '))),
         h('span.petit', [hm(r.duree), lire(s, 'effort', 0) ? J.effortSur10(Number(lire(s, 'effort', 0))) : '', lire(s, 'etoile', false) ? `★ ${J.momentFort}` : ''].filter(Boolean).join(' · '))),
+      act === 'tests' && carteResultats(id),
       // En bref
       grimpe && h('section.carte', h('b', J.enBref),
         h('div.chiffres-bref',

@@ -8,6 +8,9 @@ import { monCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { genreCycle } from '../noyau/plan.js';
 import { horizonDe } from '../noyau/cap.js';
+import { batterie, mesuresFc } from '../noyau/capacites.js';
+import { mesFiches } from '../noyau/fiches.js';
+import { aSurveiller } from '../noyau/surveiller.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 
@@ -34,7 +37,34 @@ export const mesModeles = () => miens('modele');
 export const mesMinuteurs = () => miens('minuteur');
 /** 0.3 : objectifs, mesures et bilans du carnet. */
 export const mesObjectifs = () => miens('objectif');
-export const mesMesures = () => miens('mesure');
+export const mesMesures = () => { const fc = mesTests().find(t => t.cle === 'fc'); return [...miens('mesure'), ...mesuresFc(miens('jour'), fc?.nom ?? '')]; };
+/** 1.1 : batterie de tests, épisodes, exercices suivis, douleurs. */
+export const elementsTests = () => miens('test');
+export const mesTests = () => batterie(elementsTests());
+export const mesEpisodes = () => miens('episode').sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)));
+export const mesExercices = () => mesFiches(miens('fiche'), mesSeances());
+export const mesDouleurs = () => miens('douleur');
+export const mesJours = () => miens('jour');
+/** La phase du cycle en cours à un instant (le premier qui la couvre). @param {number} t */
+function phaseDu(t) {
+  for (const c of mesCycles()) {
+    const k = Math.floor((t - Number(lire(c, 'debut', 0))) / (7 * 86_400_000));
+    const fin = Number(lire(c, 'termine', 0));
+    if (k >= 0 && k < Number(lire(c, 'semaines', 0)) && (!fin || t < fin)) return String((/** @type {string[]} */ (lire(c, 'phases', [])))[k] ?? '');
+  }
+  return '';
+}
+/** « À surveiller » sur le carnet (Q269). */
+export const signaux = () => aSurveiller({ douleurs: mesDouleurs(), jours: mesJours(), seances: mesSeances(), prevues: mesPrevues(), phaseDu });
+/**
+ * Moi, Capacités et Santé regardent toute la carrière : les autres années se déchiffrent une fois, puis l'écran
+ * se redessine s'il est encore là (Q246). @param {string} repere sélecteur de l'écran @param {() => void} redessiner
+ */
+export function touteLaCarriere(repere, redessiner) {
+  if (!coffre.estToutOuvert()) coffre.toutOuvrir().then(() => { if (document.querySelector(repere)) redessiner(); }).catch(() => {});
+}
+/** Le mot d'un chiffre (D13) : pastille « stable », « à surveiller »… @param {string} mot */
+export const pastilleMot = (mot) => mot ? h('span.mot', { class: mot }, T.mots[/** @type {'stable'} */ (mot)] ?? mot) : null;
 export const mesBilans = () => miens('bilan');
 /** « saison · 31 août 2027 », « vision · sans date ». @param {Element} o */
 export function sousObjectif(o) {

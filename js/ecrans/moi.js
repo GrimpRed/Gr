@@ -1,15 +1,22 @@
-// Moi et Cap en 0.1 (D16, D7 nouveau) : les deux onglets existent déjà dans la barre,
-// avec ce qu'ils contiendront et quand. Moi a son ⋯, qui ouvre Outils (Q272) :
+// Moi (1.1, D16, Q268) : l'athlète, du général au détail. Son ⋯ ouvre Outils (Q272) :
 // Mes données (carte nuit quand une sauvegarde est due, sinon une ligne verte),
 // Lieux, Mon profil, Réglages, Aide.
 
-import { h, afficher, picto, PICTOS, message } from './dom.js';
+import { h, afficher, panneau, picto, PICTOS, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import * as fichiers from '../adaptateurs/fichiers.js';
 import { monCarnet, proprietaire, changer } from '../session.js';
 import { lire } from '../noyau/modele.js';
-import { duree, hm, JOUR } from '../noyau/calculs.js';
+import { duree, hm, JOUR, niveauConsolide } from '../noyau/calculs.js';
+import { ecrire, motCapacites, profil as profilDe, valeurs } from '../noyau/capacites.js';
+import { motDe, suitesEnCours } from '../noyau/surveiller.js';
+import { date, mesDouleurs, mesEpisodes, mesExercices, mesMesures, mesSeances, mesTests, pastilleMot, signaux, touteLaCarriere } from './plancommun.js';
+import { carteSurveiller, ecranEtat, ecranSante, pointsJour } from './sante.js';
+import { dessinProfil, ecranBatterie, ecranCapacites, prochaineJournee } from './capacites.js';
+import { ecranBibliotheque } from './bibliotheque.js';
+import { panneauOptions, zoneCote } from './monjour.js';
+import { courbe } from './graphes.js';
 import { VERSION } from '../version.js';
 import { etat as etatSauv, rappelDu, sauvegarder, panneauCsv, ouvrirSauvegarde, integrer, ecranResume } from './sauvegarde.js';
 import { afficherReglages } from './reglages.js';
@@ -27,35 +34,70 @@ import { lireGrimpe, convertirGrimpe, FORMAT_GRIMPE } from '../noyau/importGrimp
 const M = T.moi, O = T.outils;
 
 /**
- * Moi en 0.1 : la carte nuit (l'année en cours), puis ce qui viendra (1.1).
+ * Moi (1.1, Q268, toile page 24, Moi1) : la carte nuit, « À surveiller », puis une carte par sujet ; chaque
+ * carte ouvre son détail. Coachs comparés et stats arrivent en 1.4 (Q338) : seule la cote du niveau est là.
  * @param {HTMLElement} racine
- * @param {{revenir: () => void, effacer: () => Promise<void>}} nav
+ * @param {{revenir: () => void, effacer: () => Promise<void>, ouvrirSeance: (id: string) => void}} nav
  * @returns {HTMLElement[]}
  */
 export function ongletMoi(racine, nav) {
+  touteLaCarriere('.ecran[data-onglet="moi"]', nav.revenir);
   const profil = coffre.liste('profil').find(p => p.carnet === proprietaire());
   const prenom = profil ? String(lire(profil, 'prenom', '')) : '';
   const annee = new Date().getFullYear();
   const debutAnnee = new Date(annee, 0, 1).getTime();
-  const seances = coffre.liste('seance').filter(s => s.carnet === monCarnet() && lire(s, 'fin', 0) && Number(lire(s, 'debut', 0)) >= debutAnnee);
+  const seances = mesSeances().filter(s => lire(s, 'fin', 0) && Number(lire(s, 'debut', 0)) >= debutAnnee);
   const temps = seances.reduce((n, s) => n + duree(s), 0);
-  const salles = new Set(seances.map(s => String(lire(s, 'salle', ''))).filter(Boolean)).size;
+  const passages = coffre.liste('passage').filter(p => p.carnet === monCarnet());
+  const nb = niveauConsolide('bloc', passages, coffre.trouver), nv = niveauConsolide('voie', passages, coffre.trouver);
+  const debut = /^\d{4}-\d{2}$/.test(String(profil ? lire(profil, 'debutGrimpe', '') : '')) ? String(lire(/** @type {any} */ (profil), 'debutGrimpe', '')).split('-').map(Number) : null;
+  const d = new Date();
+  const mois = debut ? (d.getFullYear() - debut[0]) * 12 + d.getMonth() + 1 - debut[1] : -1;
   const outils = () => ecranOutils(racine, nav);
+  const infos = () => afficherReglages(racine, { retour: nav.revenir, effacer: nav.effacer }, 'profil');
+  const l = signaux();
+  const sante = () => ecranSante(racine, nav.revenir), etat = () => ecranEtat(racine, nav.revenir), capacites = () => ecranCapacites(racine, nav.revenir, nav.ouvrirSeance);
+  /** Une carte résumé. @param {string} nom @param {string} titre @param {string} mot @param {() => void} f @param {...any} corps */
+  const carte = (nom, titre, mot, f, ...corps) => h('button.carte.carte-sujet', { 'data-nom': nom, on: { click: f } }, h('span.ligne-titre-carte', h('b', titre), pastilleMot(mot), h('span.fleche', '›')), ...corps);
+  // État : la forme et la nuit sur 4 semaines
+  const forme = pointsJour('forme', 28), nuit = pointsJour('nuit', 28);
+  const de = Date.now() - 28 * JOUR;
+  const mini = (/** @type {string} */ titre, /** @type {Array<{t: number, v: number}>} */ p, /** @type {string} */ classe) => h('span.mini-courbe', h('span.etiquette', titre), courbe(p, { min: 1, max: 5, de, a: Date.now(), classe, haut: 60, aria: titre }));
+  const assez = forme.length >= 3 || nuit.length >= 3;
+  // Capacités
+  const tests = mesTests(), mesures = mesMesures();
+  const avecV = tests.map(t => ({ t, vs: valeurs(t.nom, mesures) })).filter(x => x.vs.length);
+  const dernierTest = Math.max(0, ...avecV.map(x => x.vs[x.vs.length - 1].date));
+  const prochaine = prochaineJournee();
+  const jma = (/** @type {number} */ t) => date(t, { day: 'numeric', month: 'short', year: 'numeric' });
+  const enForme = profilDe(tests, mesures).filter(x => x.part !== null).length >= 3;
+  // Santé
+  const cours = suitesEnCours(mesDouleurs()), eps = mesEpisodes();
+  const epCours = eps.filter(e => !lire(e, 'fin', 0));
+  const phraseSante = [cours.length ? `${M.douleursEnCours(cours.length)} (${cours.map(s => zoneCote(s.notes[0]).toLowerCase()).join(', ')})` : M.santeVide.replace('.', ''), epCours.length ? M.episodesEnCours(epCours.length) : ''].filter(Boolean).join(' · ') + '.';
+  const fiches = mesExercices();
   return [
-    h('header.entete', h('h1.grand', M.titre), h('button.icone', { 'aria-label': M.outils, 'data-nom': 'outils', on: { click: outils } }, '⋯')),
+    h('header.entete', h('div.titres', h('h1.grand', M.titre), mois >= 0 && h('span.sous-titre', M.grimpeDepuis(mois))), h('button.icone', { 'aria-label': M.outils, 'data-nom': 'outils', on: { click: outils } }, '⋯')),
     h('div.contenu',
       h('section.carte-nuit-moi',
         h('span.initiale-moi', (prenom || M.titre).slice(0, 1).toUpperCase()),
         h('b.nom-moi', prenom || M.sansPrenom),
         h('span.sous-moi', M.cetteAnnee(annee)),
+        (nb || nv) && h('div.niveaux-moi', { 'data-nom': 'niveaux' }, nb && h('span.pilule-act.bloc', M.niveauBloc(nb)), nv && h('span.pilule-act.voie', M.niveauVoie(nv)),
+          h('button.info.nuit', { 'aria-label': T.aide.commentCalcule, on: { click: () => panneau(T.aide.calculs.niveau.titre, () => T.aide.calculs.niveau.texte.map(x => h('p', { style: 'margin:0;line-height:1.5' }, x))) } }, 'ⓘ')),
         h('div.chiffres-moi',
           h('span', h('b', String(seances.length)), M.seances(seances.length)),
-          h('span', h('b', hm(temps)), M.heures),
-          h('span', h('b', String(salles)), M.salles(salles)))),
-      h('section.a-venir', { 'data-nom': 'moi' },
-        picto(PICTOS.moi, { taille: 30 }), h('b', M.aVenir), h('span', M.aVenirAide),
-        h('ul', ...M.contenu.map(x => h('li', x))),
-        h('button.btn.moyen', { on: { click: outils } }, M.ouvrirOutils)))
+          h('span', h('b', hm(temps)), M.heures)),
+        h('button.btn.contour-nuit.infos-moi', { 'data-nom': 'infos', on: { click: infos } }, `${M.infos} ›`)),
+      carteSurveiller(l, s => s.sujet === 'douleur' ? sante() : etat()),
+      carte('carte-etat', M.etat, motDe(l, ['etat']), etat, assez ? h('span.deux-courbes', mini(M.forme4, forme, 'forme'), mini(M.nuit4, nuit, 'nuit')) : h('span.petit', M.etatVide)),
+      carte('carte-capacites', M.capacites, avecV.length ? motCapacites(tests, mesures) : '', capacites,
+        !avecV.length ? h('span.petit', M.capacitesVide) : h('span.resume-capacites', enForme && dessinProfil(tests, 190), h('span.lignes-resume', ...avecV.sort((a, b) => b.vs[b.vs.length - 1].date - a.vs[a.vs.length - 1].date).slice(0, 4).map(({ t, vs }) => h('span', h('b', t.nom), ` ${ecrire(vs[vs.length - 1].v, t.unite)}`)))),
+        dernierTest > 0 && h('span.petit', M.dernierTest(jma(dernierTest))), prochaine && h('span.petit', M.testsPrevus(date(Number(lire(prochaine, 'jour', 0)), { weekday: 'long', day: 'numeric', month: 'long' })))),
+      carte('carte-sante', M.sante, motDe(l, ['douleur']), sante, h('span.petit', phraseSante)),
+      carte('carte-exercices', M.exercices, '', () => ecranBibliotheque(racine, nav.revenir), h('span.petit', M.exercicesSous(fiches.length, fiches.filter(f => f.etat !== 'decouvrir').length))),
+      h('div.lignes', h('button.ligne', { on: { click: outils } }, h('span.lib', M.ouvrirOutils, h('span.petit', M.ouvrirOutilsAide)), h('span.val', '›'))),
+      h('p.petit', { style: 'margin:0;text-align:center' }, M.bientot))
   ];
 }
 
@@ -102,9 +144,14 @@ export function ecranOutils(racine, nav) {
         h('div.lignes',
           ligne(ICO.livres, O.modeles, O.modelesSous(coffre.liste('modele').filter(m => m.carnet === monCarnet()).length), () => ecranModeles(racine, ici), 'modeles'),
           ligne(PICTOS.minuteur, O.minuteurs, O.minuteursSous, () => ecranMinuteur(racine, ici), 'minuteurs'))),
+      h('div.groupe', h('span.titre', O.sEntrainer),
+        h('div.lignes',
+          ligne(ICO.livres, O.exercices, O.exercicesSous, () => ecranBibliotheque(racine, ici), 'exercices'),
+          ligne(ICO.cible, T.batterie.titre, T.capacites.nTests(mesTests().filter(t => t.actif).length), () => ecranBatterie(racine, ici), 'tests'))),
       h('div.groupe', h('span.titre', O.moi),
         h('div.lignes',
-          ligne(ICO.profil, O.monProfil, O.monProfilSous, () => afficherReglages(racine, o, 'profil'), 'profil'))),
+          ligne(ICO.profil, O.monProfil, O.monProfilSous, () => afficherReglages(racine, o, 'profil'), 'profil'),
+          ligne(ICO.jours, O.monJour, O.monJourSous, () => panneauOptions(ici), 'mon-jour'))),
       h('div.groupe', h('span.titre', O.reglages),
         h('div.lignes',
           ligne(ICO.reglages, O.reglagesApp, O.reglagesSous, () => afficherReglages(racine, o, 'reglages'), 'reglages'),
@@ -155,7 +202,7 @@ export function ecranRepriseGrimpe(racine, g, retour) {
   const z = r.resume;
   const jm = (/** @type {number} */ t) => new Date(t).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' });
   const exporte = Date.parse(String(g.exporteLe || ''));
-  const pasRepris = [z.sansDate ? R.sansDate(z.sansDate) : '', z.exercices ? R.exercices(z.exercices) : '', z.autres ? R.autres(z.autres) : '', R.passees].filter(Boolean);
+  const pasRepris = [z.sansDate ? R.sansDate(z.sansDate) : '', z.autres ? R.autres(z.autres) : '', R.passees].filter(Boolean);
   const reprendre = async () => {
     afficher(racine, h('section.ecran', h('div.verrou', h('p.aide', { role: 'status' }, R.attente))));
     const n = await coffre.importer(r.elements);

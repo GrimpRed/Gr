@@ -14,10 +14,12 @@
 //   prévues à venir deviennent des séances prévues, gardées dans le cycle comme séances de leur semaine ;
 // - les mesures deviennent des mesures (une par test et par date) ;
 // - les passages sans date sont rattachés à leur bloc, sans séance, et ignorés des calculs (Q168 = C) ;
-// - exercices suivis et fiches à soi : pas encore repris (bibliothèque en 1.1), seulement comptés.
+// - 1.1 : exercices suivis (état, jours faits), favoris et fiches à soi → fiches de la bibliothèque.
 
 import { creer } from './modele.js';
 import { cleException } from './plan.js';
+import { FICHES } from './bibliotheque.js';
+import { normal } from './fiches.js';
 import { COMMUNE, COULEURS, niveauxDuModele } from './echelles.js';
 
 /** @typedef {import('./modele.js').Element} Element */
@@ -450,8 +452,23 @@ export function convertirGrimpe(obj, o) {
     }
   }
 
-  // --- Exercices : pas encore de bibliothèque (1.1) ; comptés seulement ---
-  resume.exercices = new Set([...Object.keys(doc.exosSuivi || {}), ...(Array.isArray(doc.favoris) ? doc.favoris : [])]).size + (doc.exos || []).filter((/** @type {any} */ x) => x && x.nom).length;
+  // --- 1.1 · Exercices : suivi, favoris et fiches à soi → fiches (une version changée d'une fiche de l'app garde sa base) ---
+  const deLapp = new Map(FICHES.map(f => [normal(f.nom), f.id]));
+  /** @type {Map<string, Record<string, unknown>>} */
+  const exos = new Map();
+  const favoris = new Set((Array.isArray(doc.favoris) ? doc.favoris : []).map(String));
+  const txt = (/** @type {unknown} */ v) => (Array.isArray(v) ? v.join('\n') : String(v ?? '')).slice(0, 2000);
+  for (const x of Array.isArray(doc.exos) ? doc.exos : []) {
+    if (!x || !x.nom) continue;
+    exos.set(String(x.nom), { nom: String(x.nom).slice(0, 80), ...Object.fromEntries(Object.entries({ comment: x.comment ?? x.how, but: x.but, dose: x.dose, reussi: x.reussite ?? x.reussi, minutes: x.duree, securite: x.securite, erreurs: x.erreurs, facile: x.facile, difficile: x.difficile }).filter(([, v]) => v).map(([k, v]) => [k, k === 'minutes' ? Number(v) || 10 : txt(v)])) });
+  }
+  for (const nom of [...Object.keys(doc.exosSuivi || {}), ...favoris]) {
+    const s = (doc.exosSuivi || {})[nom] || {};
+    exos.set(nom, { ...(exos.get(nom) ?? (deLapp.has(normal(nom)) ? {} : { nom })), etat: ['essaye', 'reussi', 'maitrise'].includes(s.etat) ? s.etat : '',
+      dates: (Array.isArray(s.dates) ? s.dates : []).map(String).filter((/** @type {string} */ d) => /^\d{4}-\d{2}-\d{2}$/.test(d)), favori: favoris.has(nom) });
+  }
+  for (const [nom, v] of exos) mettre('fiche', `G-fiche-${normal(nom).replace(/[^a-z0-9]+/g, '-')}`, { base: deLapp.get(normal(nom)) ?? '', ...v });
+  resume.exercices = exos.size;
 
   // --- Grand objectif → objectif de résultat ; jalons → objectifs qui le servent ---
   // 1.0.1 (F1) : sans date de début réglée, la semaine 1 est celle du début du journal (ou du programme)

@@ -7,12 +7,12 @@ import { lire, estSupprime } from './modele.js';
 
 /**
  * B21 : une séance part avec ses passages et ses douleurs.
- * @param {Element} seance @param {Element[]} passages @param {Element[]} douleurs
+ * @param {Element} seance @param {Element[]} passages @param {Element[]} douleurs @param {Element[]} [mesures] 1.1 : une journée tests part avec ses valeurs
  * @returns {Element[]} la séance en dernier
  */
-export function avecSeance(seance, passages, douleurs) {
+export function avecSeance(seance, passages, douleurs, mesures = []) {
   const lies = (/** @type {Element[]} */ l) => l.filter(e => !estSupprime(e) && lire(e, 'seance', '') === seance.id);
-  return [...lies(passages), ...lies(douleurs), seance];
+  return [...lies(passages), ...lies(douleurs), ...lies(mesures), seance];
 }
 
 /**

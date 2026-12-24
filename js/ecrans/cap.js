@@ -13,7 +13,7 @@ import { COMMUNE, INCLINAISONS } from '../noyau/echelles.js';
 import { JOUR } from '../noyau/calculs.js';
 import * as PL from '../noyau/plan.js';
 import * as K from '../noyau/cap.js';
-import { date, jourMois, nomAct, nomPhase, mesSeances, mesCycles, mesObjectifs, mesMesures, mesBilans, sousObjectif, bandePhases, nomCycle } from './plancommun.js';
+import { date, jourMois, nomAct, nomPhase, mesSeances, mesCycles, mesObjectifs, mesMesures, mesTests, mesBilans, sousObjectif, bandePhases, nomCycle } from './plancommun.js';
 import { ficheCycle, assistant } from './assistant.js';
 import { seancePassee } from './journal.js';
 import { iso, depuisIso } from './prevue.js';
@@ -560,10 +560,10 @@ function editeurCritere(type, fini) {
       const t = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 160, placeholder: CR.texteAide, 'aria-label': CR.texte }));
       zone.append(h('label.champ', CR.texte, t), h('button.btn.principal', { 'data-nom': 'ok-critere', on: { click: () => { if (t.value.trim()) ok({ type: 'coche', texte: t.value.trim(), fait: false }); } } }, T.enregistrer));
     } else if (type === 'test') {
-      const connus = K.testsConnus(mesMesures());
+      const connus = [...mesTests().map(t => ({ test: t.nom, unite: t.unite, sens: t.sens })), ...K.testsConnus(mesMesures()).map(t => ({ ...t, sens: 'haut' }))].filter((t, i, l) => l.findIndex(x => x.test.toLowerCase() === t.test.toLowerCase()) === i);
       const liste = h('datalist', { id: 'tests-connus' }, ...connus.map(c => h('option', { value: c.test })));
       const nom = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 60, list: 'tests-connus', placeholder: CR.nomTestAide, 'aria-label': CR.nomTest,
-        on: { change: () => { const c = connus.find(x => x.test.toLowerCase() === nom.value.trim().toLowerCase()); if (c && !unite.value) unite.value = c.unite; } } }));
+        on: { change: () => { const c = connus.find(x => x.test.toLowerCase() === nom.value.trim().toLowerCase()); if (c && !unite.value) unite.value = c.unite; if (c) { s.sens = c.sens === 'bas' ? 'bas' : 'haut'; ds(); } } } }));
       const cible = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', inputmode: 'decimal', 'aria-label': CR.cible }));
       const unite = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 12, placeholder: CR.uniteAide, 'aria-label': CR.unite }));
       const s = { sens: /** @type {'haut'|'bas'} */ ('haut') };

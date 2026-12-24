@@ -25,7 +25,9 @@ import { assistant, ficheCycle, ecranModeles, texteAlerte } from './assistant.js
 import { choisirFichier } from '../adaptateurs/fichiers.js';
 import { majObjectifs, contexte as contexteCap, ficheObjectif } from './cap.js';
 import { aConfirmer } from '../noyau/cap.js';
-import { mesObjectifs } from './plancommun.js';
+import { mesObjectifs, signaux } from './plancommun.js';
+import { prevoirTests } from './tests.js';
+import { ecranEtat, ecranSante, phraseSignal, titreSignal } from './sante.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {{revenir: () => void, carnet: () => void, ouvrirSeance: (id: string) => void, bilan: (id: string) => void, effacer: () => Promise<void>}} Nav */
@@ -39,15 +41,17 @@ export function vueSemaine() { etat.vue = 'semaine'; }
  * Ce qui attend une réponse (règle « les rappels ne s'empilent pas ») : une ligne « n à régler ».
  * 0.2 : les alertes du plan (sur l'ensemble des plans, Q251) s'y ajoutent, jamais bloquantes.
  * @param {HTMLElement} racine @param {Nav} nav
- * @returns {Array<{titre: string, sous?: string, f: () => void}>}
+ * @returns {Array<{titre: string, court?: string, sous?: string, f: () => void}>}
  */
 export function rappels(racine, nav) {
-  /** @type {Array<{titre: string, sous?: string, f: () => void}>} */
+  /** @type {Array<{titre: string, court?: string, sous?: string, f: () => void}>} */
   const r = [];
   for (const d of douleursARedemander(coffre.liste('douleur').filter(x => x.carnet === monCarnet()))) {
     const zone = T.seance.zones[/** @type {'doigts'} */ (String(lire(d, 'zone', 'autre')))];
     r.push({ titre: T.jour.encoreMal(zone.toLowerCase()), sous: P.noteeLe(date(Number(lire(d, 'heure', 0)), { weekday: 'long' }), Number(lire(d, 'intensite', 0))), f: () => panneauEncoreMal(d.id, nav.revenir) });
   }
+  // 1.1 (Q269) : ce qui est « important » dans À surveiller a une ligne ici
+  for (const s of signaux().filter(x => x.niveau === 'important')) r.push({ titre: phraseSignal(s), court: titreSignal(s), sous: T.surveiller.titre, f: () => s.sujet === 'douleur' ? ecranSante(racine, nav.revenir) : ecranEtat(racine, nav.revenir) });
   const aCompleter = mesSeances().filter(s => lire(s, 'fin', 0) && !lire(s, 'bilanFait', false) && Number(lire(s, 'fin', 0)) > Date.now() - 14 * JOUR)
     .sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)));
   for (const s of aCompleter) r.push({ titre: P.bilanACompleter(nomAct(String(lire(s, 'activite', 'bloc'))), date(Number(lire(s, 'debut', 0)), { weekday: 'long' })), sous: lire(s, 'finAuto', false) ? P.arreteeSeule : undefined, f: () => nav.bilan(s.id) });
@@ -114,7 +118,7 @@ function panneauAjouter(racine, nav) {
     }),
     ligne('◫', A.modele, A.modeleAide, () => { fermer(); ecranModeles(racine, nav.revenir); }),
     ligne('+', A.seule, A.seuleAide, () => { fermer(); editeurPrevue(racine, nav.revenir); }),
-    ligne('T', A.tests, A.testsAide, null))]);
+    ligne('T', A.tests, A.testsAide, () => { fermer(); prevoirTests(nav.revenir); }))]);
 }
 
 /** Les séances faites (ou en cours) et les prévues pas encore faites d'une période, dans l'ordre. @param {number} de @param {number} a */
@@ -176,7 +180,7 @@ function vueSemaine2(racine, nav) {
     carteMonJour(nav.revenir),
     attente.length > 0 && h('button.ligne-rappels', { 'data-nom': 'rappels', on: { click: () => panneau(P.aRegler(attente.length), fermer => [h('div.lignes',
       ...attente.map(x => h('button.ligne', { on: { click: () => { fermer(); x.f(); } } }, h('span.lib', x.titre, x.sous ? h('span.petit', x.sous) : null), h('span.val', '›'))))]) } },
-      picto(PICTOS.alerte, { taille: 18 }), h('b', { style: 'flex:1' }, P.aRegler(attente.length)), h('span.petit.resume-rappels', attente.map(x => x.titre).slice(0, 2).join(' · ')), h('span.fleche', '›')),
+      picto(PICTOS.alerte, { taille: 18 }), h('b', { style: 'flex:1' }, P.aRegler(attente.length)), h('span.petit.resume-rappels', attente.map(x => x.court ?? x.titre).slice(0, 2).join(' · ')), h('span.fleche', '›')),
     carteDuJour(racine, nav),
     salles.length === 0 && seances.length === 0 && mesPrevues().length === 0 && h('section.carte', { 'data-nom': 'pour-commencer' },
       h('h2', P.pourCommencer),
@@ -425,7 +429,7 @@ function vueCycle(racine, nav) {
       })),
     h('div.lignes',
       h('button.ligne', { 'data-nom': 'fiche-cycle', on: { click: () => ficheCycle(racine, c.id, ici) } }, picto('M5 4h14v16H5zM8 8h8M8 12h8M8 16h5', { taille: 20 }), h('span.lib', P.ficheCycle, h('span.petit', P.ficheCycleAide)), h('span.val', '›')),
-      h('div.ligne.inactive', h('span.lib', h('span.petit', P.bientotTests)))),
+      h('button.ligne', { on: { click: () => prevoirTests(ici) } }, h('span.lettre-act.tests', { 'aria-hidden': 'true' }, 'T'), h('span.lib', T.capacites.prevoir, h('span.petit', T.tests.prevueAide)), h('span.val', '›'))),
     autres.length > 0 && h('section.carte', h('b', P.autresCycles),
       h('div.lignes.lignes-plates', ...autres.slice().reverse().map(x => h('button.ligne', { on: { click: () => { etat.cycle = x.id; ici(); } } }, rondSource(x),
         h('span.lib', nomCycle(x), h('span.petit', `${P.du(jourMois(Number(lire(x, 'debut', 0))), jourMois(PL.finCycle(x) - JOUR))} · ${{ encours: P.cycleEnCours, avenir: P.cycleAVenir, passe: P.cycleFini }[PL.genreCycle(x)]}`)), h('span.val', '›'))))),

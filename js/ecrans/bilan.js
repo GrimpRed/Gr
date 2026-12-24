@@ -13,6 +13,7 @@ import { resume, hm, premiereReussite } from '../noyau/calculs.js';
 import { FORME, batterie, jourDe, cleDuJour, panneauForme } from './monjour.js';
 import { passagesDe, ecranSeance, panneauDouleur } from './seance.js';
 import { nomDuBloc, court } from './tuile.js';
+import { carteResultats } from './tests.js';
 import { teinte } from '../noyau/echelles.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
@@ -165,6 +166,7 @@ export function ecranBilan(racine, id, retour) {
           // 0.2 : « Plan : n étapes sur N » (Q75 repris)
           etapes.length > 0 && chiffre(`${faitesEt}/${etapes.length}`, B.etapesFaites)),
         prevue && h('span.petit', B.suivie(String(lire(prevue, 'titre', '')) || T.seance.activites[/** @type {'bloc'} */ (act)]))),
+      act === 'tests' && carteResultats(id),
       lire(seance, 'finAuto', false) && h('div.rappel', { style: 'padding:10px 12px' }, h('span', B.finAuto)),
       // K3 : l'effort en tête du bilan ; la forme est celle de Mon jour
       h('section.carte', h('h2', B.effort, h('span.petit', B.facultatif)),

@@ -1374,3 +1374,72 @@ button.coche::before { z-index: -1; }
 /* ---- Gᴿ 1.0 · A9 : après « Tout effacer », où retirer la passkey ---- */
 .efface-nuit { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--barre-txt); background: rgba(255,255,255,.06); line-height: 1.45; font-size: 15px; }
 .barre-obj.aconfirmer > span { background: var(--ok); }
+
+/* ===== Gᴿ 1.1 · L'athlète : Moi, Capacités, journée tests, Santé, Exercices ===== */
+:root { --tests: #167A76; --fatigue-1: #2E7D32; --nuit-1: #6A4FA0; }
+:root[data-theme="sombre"] { --fatigue-1: #7CC482; --nuit-1: #B7A0E0; }
+.lettre-act.tests, .bande.tests, .entete-act.tests { background: var(--tests); color: #fff; }
+.points-bande .tests, .points-jour .tests { background: var(--tests); } .points-bande .prevu.tests, .points-jour .prevu.tests { background: transparent; border-color: var(--tests); }
+.ligne-fil.prevue .lettre-act.tests { box-shadow: inset 0 0 0 2.5px var(--tests); color: var(--sar-texte); }
+.pilule-act.tests { background: var(--tests); }
+/* le mot d'un chiffre (D13) */
+.mot { flex: none; display: inline-flex; align-items: center; min-height: 22px; padding: 2px 9px; border-radius: 11px; font: 700 12px/1.2 Inter, sans-serif; background: var(--creux); color: var(--encre); white-space: nowrap; }
+.mot.gris { background: transparent; color: var(--gris); box-shadow: inset 0 0 0 1px var(--trait); }
+.mot.hausse, .mot.suivi-maitrise { background: #2E7D32; color: #fff; }
+.mot.surveiller { background: var(--rappel); color: var(--encre); box-shadow: inset 0 0 0 1.5px var(--rappel-bord); }
+.mot.important { background: #94500F; color: #fff; }
+.mot.nuit { background: var(--barre); color: var(--barre-txt); }
+.mot.suivi-reussi { background: var(--bon-pale); color: var(--ok-texte); } .mot.suivi-essaye { background: var(--sar-fond); color: var(--sar-texte); }
+/* Moi */
+.carte-sujet { width: 100%; border: none; color: var(--encre); font: inherit; text-align: left; }
+.carte-sujet .ligne-titre-carte, .ligne-titre-carte .mot { gap: 8px; } .carte-sujet .ligne-titre-carte b { flex: 1; font-size: 17px; }
+.fleche { color: var(--gris); }
+.niveaux-moi { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.infos-moi { grid-column: 1 / -1; justify-self: start; margin-top: 12px; min-height: 44px; padding: 0 16px; border-radius: 12px; background: transparent; color: #FAF1DC; border: 2px solid var(--barre-txt2); font-weight: 700; }
+.info { width: 44px; min-height: 44px; flex: none; border: none; background: transparent; color: var(--gris); font-size: 20px; padding: 0; } .info.nuit { color: #D9D0E3; }
+.rien-a-surveiller { color: var(--ok-texte); font-weight: 600; }
+.ligne-signal { display: flex; align-items: center; } .ligne-signal + .ligne-signal { border-top: 1px solid var(--sep); }
+.corps-signal { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 0; border: none; background: transparent; color: var(--encre); font: inherit; font-size: 14.5px; line-height: 1.4; text-align: left; }
+.corps-signal > span:not(.mot):not(.fleche) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.deux-courbes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .mini-courbe { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .mini-courbe svg { height: 44px; }
+.resume-capacites { display: flex; align-items: center; gap: 8px; } .lignes-resume { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; }
+/* graphes */
+.radar { max-width: 100%; height: auto; flex: none; } .resume-capacites .radar { width: 60%; }
+.radar-grille { fill: none; stroke: var(--trait); } .radar-avant { fill: none; stroke: var(--gris); stroke-width: 1.6; stroke-dasharray: 4 3; } .radar-plein { fill: var(--prog); fill-opacity: .3; stroke: var(--prog); stroke-width: 2.2; } .radar-point { fill: var(--prog); }
+.radar-lib { fill: var(--encre); font: 700 12.5px Inter, sans-serif; } .radar-lib.vide { fill: var(--gris); font-weight: 400; }
+.resume-capacites .radar-lib { font-size: 17px; }
+.courbe { display: block; width: 100%; } .courbe-axe { stroke: var(--trait); } .courbe-trait { fill: none; stroke: var(--gris); stroke-width: 2.2; stroke-linejoin: round; } .courbe-point { stroke: var(--gris); stroke-width: 6; stroke-linecap: round; }
+.courbe.forme .courbe-trait, .courbe.forme .courbe-point { stroke: var(--fatigue-1); } .courbe.nuit .courbe-trait, .courbe.nuit .courbe-point { stroke: var(--nuit-1); } .courbe.tests .courbe-trait, .courbe.tests .courbe-point { stroke: var(--sarcelle); }
+.carte.centre { align-items: center; } .carte.centre .petit { align-self: stretch; }
+.carte.grise > *:not(.ligne-titre-carte) { opacity: .92; } .carte.grise b { color: var(--gris); }
+.btn.discret { border: none; background: transparent; color: var(--gris); font-weight: 600; font-size: 13px; min-height: 40px; padding: 0 6px; box-shadow: none; }
+/* Capacités */
+.barre-obj.tests > span { background: var(--sarcelle); } .barre-obj.douleur > span { background: var(--douleur); }
+.ligne-capacite { display: flex; flex-direction: column; gap: 6px; min-height: 48px; padding: 8px 0; border: none; border-top: 1px solid var(--sep); background: transparent; color: var(--encre); font: inherit; text-align: left; justify-content: center; }
+.tete-capacite, .barre-capacite { display: flex; align-items: center; gap: 8px; } .tete-capacite .lib { flex: 1; font-weight: 600; } .barre-capacite b { font: 800 16px/1 var(--chiffres); }
+.grande-valeur { display: flex; flex-direction: column; gap: 4px; } .grande-valeur b { font: 800 34px/1 var(--chiffres); }
+.ligne-resultat { display: flex; justify-content: space-between; gap: 10px; font-size: 14.5px; } .ligne-resultat b { font-family: var(--chiffres); white-space: nowrap; }
+.ligne-batterie { display: flex; align-items: center; } .ligne-batterie + .ligne-batterie { border-top: 1px solid var(--sep); } .ligne-batterie > .ligne { flex: 1; min-width: 0; padding-left: 4px; }
+.coche-batterie { width: 52px; min-height: 50px; flex: none; border: none; background: transparent; display: grid; place-items: center; padding: 0; }
+.case-cochee { width: 26px; height: 26px; flex: none; border-radius: 8px; box-shadow: inset 0 0 0 2px var(--gris); display: inline-grid; place-items: center; font-weight: 800; font-size: 15px; color: #fff; } .case-cochee.oui { background: var(--ok); box-shadow: none; }
+/* journée tests */
+.carte-test .sous-jour { line-height: 1.45; } .valeur-test { display: flex; align-items: center; gap: 16px; } .chrono-test { font: 600 46px/1 var(--chiffres); color: #8FD394; white-space: nowrap; }
+.a-cote { display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; color: #D9D0E3; }
+.essais-test { display: flex; flex-wrap: wrap; gap: 6px; } .essais-test .puce { color: #FAF1DC; border-color: var(--barre-txt2); }
+.carte-test .gestes-jour.deux { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } .carte-test .gestes-jour .btn { min-height: 52px; } .carte-test .gestes-jour .btn.principal { background: var(--orange); border-color: var(--orange); color: #261F30; }
+.ligne-auto { display: flex; flex-direction: column; gap: 6px; } .ligne-auto .petit { color: #D9D0E3; margin-left: 8px; }
+.notes-auto { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; } .notes-auto button { min-height: 46px; border-radius: 10px; border: 2px solid var(--barre-txt2); background: transparent; color: #FAF1DC; font: 800 18px var(--chiffres); } .notes-auto button[aria-checked="true"] { background: var(--orange); border-color: var(--orange); color: #261F30; }
+/* Santé */
+.douleur-en-cours { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--sep); padding-top: 4px; } .douleur-en-cours > .ligne { padding: 8px 0; }
+.ligne-zone { display: grid; grid-template-columns: 78px 1fr auto; align-items: center; gap: 10px; min-height: 30px; font-size: 14.5px; font-weight: 600; } .ligne-zone .petit { min-width: 52px; text-align: right; }
+.prive { display: flex; align-items: center; gap: 6px; margin: 0; }
+.titre-episode { font-size: 19px; flex: 1; } .fil-episode { display: flex; flex-direction: column; margin: 6px 0; }
+.point-episode { display: flex; gap: 12px; min-height: 52px; padding: 0 0 12px; border: none; background: transparent; color: var(--encre); font: inherit; text-align: left; position: relative; } .point-episode > span:last-child { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.point-episode:not(:last-child)::before { content: ''; position: absolute; left: 7px; top: 18px; bottom: -4px; width: 2px; background: var(--trait); }
+.rond-episode { width: 16px; height: 16px; flex: none; margin-top: 3px; border-radius: 8px; background: var(--douleur); position: relative; }
+/* Mon jour, options ; exercices */
+.options-jour { display: flex; flex-wrap: wrap; gap: 8px; } .puce-option { min-height: 44px; padding: 0 14px; border: none; border-radius: 12px; background: var(--carte); box-shadow: var(--ombre-carte); color: var(--gris); font: 600 14px Inter, sans-serif; } .puce-option.notee { color: var(--encre); font-weight: 700; }
+.corps-repli > .repli { box-shadow: none; border-radius: 0; } .corps-repli.lignes { padding: 0; box-shadow: none; border-radius: 0; } .corps-repli .repli > button.tete { padding-left: 24px; font-weight: 600; } .repli > button.tete { color: var(--encre); }
+.vers-fiche { font-size: 20px; min-width: 44px; min-height: 44px; }
+.etape-coche .lib { flex: 1; }
+.filtres.serres { gap: 6px; } .filtres.serres .puce { min-width: 44px; padding: 0 10px; font-size: 14px; } .filtres.serres .puce[aria-pressed="true"]::before { content: none; }
