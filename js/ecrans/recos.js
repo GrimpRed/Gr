@@ -109,6 +109,9 @@ function alleger(b, n) {
   }
 }
 
+/** La seconde proposition, si on l'a dépliée ; gardé tant que l'app tourne. */
+let depliee = '';
+
 /** Pourquoi : le constat, la règle, et ce que l'app n'est pas. @param {Reco} r */
 const pourquoi = (r) => panneau(X.pourquoi, () => [h('p', { style: 'margin:0;font-weight:700;line-height:1.45' }, phrases(r).fait), ...(r.signal ? raisons(r.signal).map(x => h('p', { style: 'margin:0;line-height:1.5' }, x)) : []), h('p', { style: 'margin:0;line-height:1.5' }, X.regles[r.code]), h('p.petit', { style: 'margin:0' }, X.conventions)]);
 
@@ -127,9 +130,10 @@ export function carteSurveiller(racine, revenir, ouvrir) {
   const repousser = async (/** @type {Reco} */ r) => { await noter(r, phrases(r), 'repoussee'); message(X.repousseeOk); revenir(); };
   const corps = !l.length && !props.length
     ? h('section.carte.rien-a-surveiller', { 'data-nom': 'surveiller' }, h('span', '✓ ', S.rien))
-    : h('section.carte', { 'data-nom': 'surveiller', style: 'gap:2px' }, h('div.ligne-titre-carte', h('b', S.titre)),
+    : h('section.carte', { 'data-nom': 'surveiller', style: 'gap:2px' }, h('b.titre-centre', S.titre),
       ...l.filter(s => s.sujet === 'douleur').map(s => ligneSignal(s, ouvrir)),
-      ...props.map(r => { const t = phrases(r); return h('div.une-reco', { 'data-reco': r.code },
+      // 1.5.1 (N5) : la première proposition ouverte, la seconde en une ligne à toucher
+      ...props.map((r, i) => { const t = phrases(r); if (i > 0 && depliee !== r.cle) return h('button.reco-fermee', { 'data-reco': r.code, on: { click: () => { depliee = r.cle; revenir(); } } }, r.signal ? pastilleMot(r.signal.niveau) : h('span.mot.prop', X.proposition), h('b', t.titre), h('span.fleche', '›')); return h('div.une-reco', { 'data-reco': r.code },
         h('span.tete-reco', r.signal ? pastilleMot(r.signal.niveau) : h('span.mot.prop', X.proposition), h('button.btn.petit-btn.pourquoi-reco', { on: { click: () => pourquoi(r) } }, `${X.pourquoi} ⓘ`)),
         h('span', t.fait), h('div.bloc-reco', h('b', t.titre), h('span.petit', t.sous)),
         h('div.rangee.deux', h('button.btn', { on: { click: () => repousser(r) } }, X.pasMaintenant), h('button.btn.contour', { on: { click: () => appliquer(racine, revenir, r) } }, X.appliquer))); }),
@@ -233,11 +237,16 @@ export function carteLundi(_racine, revenir) {
     h('span.lib', `${majuscule(nomJour(jourDe(p)))} · ${titrePrevue(p)}`, h('span.petit', [nomAct(String(lire(p, 'activite', ''))), s.coach ? X.parlezEn(s.nom) : ''].filter(Boolean).join(' · '))), h('span.val', '›')); }))]);
   const boite = (/** @type {string} */ t, /** @type {string} */ v) => h('span', h('span.petit', t), h('b', v));
   const plus = x.faites - x.faitesPrevues;
-  return h('section.carte', { 'data-nom': 'lundi', style: 'gap:8px' },
-    h('div.ligne-titre-carte', h('b', L.titre), x.semaines > 0 && x.semaine > 0 && h('span.mot.prop', L.badge(x.semaine, x.semaine + 1, x.semaines))), h('span.petit', L.passee(x.phase ? nomPhase(x.phase) : '')),
+  const corps = (/** @type {() => void} */ fermer) => [h('div.ligne-titre-carte', h('b', a ? L.titre : ''), x.semaines > 0 && x.semaine > 0 && h('span.mot.prop', L.badge(x.semaine, x.semaine + 1, x.semaines))), h('span.petit', L.passee(x.phase ? nomPhase(x.phase) : '')),
     h('div.trois-faits', boite(L.seances, x.sur ? L.sur(x.faitesPrevues, x.sur) : String(x.faites)), boite(L.effort, x.effort ? un(x.effort) : '—'), boite(L.forme, x.forme ? T.jour.formes[/** @type {'1'} */ (String(x.forme))].toLowerCase() : '—')),
     h('span', [L.douleurs(x.douleurs), x.sautees.length ? L.sautees(x.sautees) : '', x.sur && plus > 0 ? L.enPlus(plus) : ''].filter(Boolean).join(' ')),
     a && h('div.bloc-reco', h('b', titre), h('span.petit', `${raison} ${L.rattrape}`)),
     a ? h('div.rangee.deux', h('button.btn', { on: { click: async () => { await repondre('repoussee'); revenir(); } } }, L.garder), h('button.btn.contour', { on: { click: choisir } }, L.choisir))
-      : h('button.btn', { on: { click: async () => { await repondre('vue'); revenir(); } } }, L.vu));
+      : h('button.btn.principal', { on: { click: async () => { fermer(); await repondre('vue'); revenir(); } } }, L.vu)];
+  if (a) return h('section.carte', { 'data-nom': 'lundi', style: 'gap:8px' }, ...corps(() => {}));
+  // 1.5.1 (N4) : rien à proposer, une ligne suffit ; un toucher ouvre le détail
+  const bien = x.sur > 0 && x.faitesPrevues / x.sur >= 2 / 3;
+  return h('button.carte-lien.ligne-point', { 'data-nom': 'lundi', on: { click: () => panneau(L.titre, corps) } },
+    h('span.corps', h('b', L.titre), h('span.petit', [x.sur ? L.seancesSur(x.faitesPrevues, x.sur) : L.nSeances(x.faites), x.effort ? L.effortDe(un(x.effort)) : '', x.forme ? T.jour.formes[/** @type {'1'} */ (String(x.forme))].toLowerCase() : ''].filter(Boolean).join(' · '))),
+    x.sur > 0 && h('span.mot', { class: bien ? 'hausse' : 'gris' }, bien ? L.bienSuivi : L.enPartie), h('span.fleche', '›'));
 }

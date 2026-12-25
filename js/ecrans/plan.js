@@ -50,14 +50,16 @@ export function vueSemaine() { etat.vue = 'semaine'; }
 export function rappels(racine, nav) {
   /** @type {Array<{titre: string, court?: string, sous?: string, f: () => void}>} */
   const r = [];
-  for (const d of douleursARedemander(coffre.liste('douleur').filter(x => x.carnet === monCarnet()))) {
+  const importants = signaux().filter(x => x.niveau === 'important');
+  const demandees = douleursARedemander(coffre.liste('douleur').filter(x => x.carnet === monCarnet()));
+  for (const d of demandees) {
     const zone = T.seance.zones[/** @type {'doigts'} */ (String(lire(d, 'zone', 'autre')))];
-    r.push({ titre: T.jour.encoreMal(zone.toLowerCase()), sous: P.noteeLe(date(Number(lire(d, 'heure', 0)), { weekday: 'long' }), Number(lire(d, 'intensite', 0))), f: () => panneauEncoreMal(d.id, nav.revenir) });
+    r.push({ titre: T.jour.encoreMal(zone.toLowerCase()), sous: ((/** @type {import('../noyau/surveiller.js').Signal|undefined} */ s) => s ? phraseSignal(s) : P.noteeLe(date(Number(lire(d, 'heure', 0)), { weekday: 'long' }), Number(lire(d, 'intensite', 0))))(importants.find(x => x.douleur?.id === d.id)), f: () => panneauEncoreMal(d.id, nav.revenir) });
   }
   // 1.1 (Q269) : ce qui est « important » dans À surveiller a une ligne ici
   // 1.5 (Q427) : les douleurs importantes, puis une seule ligne pour la fatigue ou la charge, qui mène à la proposition dans Moi
-  const importants = signaux().filter(x => x.niveau === 'important');
-  for (const s of importants.filter(x => x.sujet === 'douleur')) r.push({ titre: phraseSignal(s), court: titreSignal(s), sous: T.surveiller.titre, f: () => ecranSante(racine, nav.revenir) });
+  for (const s of importants.filter(x => x.sujet === 'douleur' && !demandees.some(d => d.id === x.douleur?.id)))   // 1.5.1 (AU15) : une seule ligne par douleur
+    r.push({ titre: phraseSignal(s), court: titreSignal(s), sous: T.surveiller.titre, f: () => ecranSante(racine, nav.revenir) });
   const autre = importants.find(x => x.sujet !== 'douleur');
   if (autre) { const p = propositions().l.find(x => x.code === 'alleger'); r.push({ titre: phraseSignal(autre, !p), court: titreSignal(autre), sous: p ? phrasesReco(p).titre : T.surveiller.titre, f: nav.moi }); }
   // 1.5 (Q426.2) : un cycle qui finit attend un choix
@@ -191,13 +193,14 @@ function vueSemaine2(racine, nav) {
   const sourcesSem = [...new Map(aVenir.map(p => { const s = sourceDe(p); return [s.lettre + s.nom, p]; })).values()];
   const pause = pauseJusqua(mesCycles());
   return [
+    // 1.5.1 (N3, N4) : Mon jour, la séance du jour, puis le point de la semaine et ce qui attend
     carteMonJour(nav.revenir),
+    carteDuJour(racine, nav),
     carteLundi(racine, nav.revenir),
     pause > 0 && h('section.carte', { 'data-nom': 'pause', style: 'gap:2px' }, h('b', T.recos.fin.pause(date(pause, { weekday: 'long', day: 'numeric', month: 'long' }))), h('span.petit', T.recos.fin.pauseAide)),
     attente.length > 0 && h('button.ligne-rappels', { 'data-nom': 'rappels', on: { click: () => panneau(P.aRegler(attente.length), fermer => [h('div.lignes',
       ...attente.map(x => h('button.ligne', { on: { click: () => { fermer(); x.f(); } } }, h('span.lib', x.titre, x.sous ? h('span.petit', x.sous) : null), h('span.val', '›'))))]) } },
       picto(PICTOS.alerte, { taille: 18 }), h('b', { style: 'flex:1' }, P.aRegler(attente.length)), h('span.petit.resume-rappels', attente.map(x => x.court ?? x.titre).slice(0, 2).join(' · ')), h('span.fleche', '›')),
-    carteDuJour(racine, nav),
     salles.length === 0 && seances.length === 0 && mesPrevues().length === 0 && h('section.carte', { 'data-nom': 'pour-commencer' },
       h('h2', P.pourCommencer),
       h('div.lignes.lignes-plates',
@@ -270,6 +273,8 @@ function carteDuJour(racine, nav) {
         etapes.length > 4 && h('span.sous-jour', P.etapesPlus(etapes.length - 4)),
         sert && h('span.sert', h('b', P.sert), ` ${sert}`)),
       h('button.btn.commencer-jour', { on: { click: () => demarrerSeance(s => nav.ouvrirSeance(s.id), p) } }, picto(PICTOS.lancer, { taille: 18, plein: true, trait: 1.5 }), P.commencer),
+      // 1.5.1 (AU26) : l'heure de fin, si on part maintenant
+      duree > 0 && h('span.sous-jour.fin-vers', P.finVers(new Date(maintenant + duree * 60_000).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }))),
       h('div.gestes-jour',
         h('button.btn.contour-nuit', { on: { click: () => deplacer(p, nav.revenir) } }, P.deplacer),
         h('button.btn.contour-nuit', { on: { click: () => editeurPrevue(racine, nav.revenir, { existante: p }) } }, P.modifier),
@@ -439,7 +444,7 @@ function vueCycle(racine, nav) {
     feux.length > 0 && h('section.carte', { 'data-nom': 'feux' }, h('div.ligne-titre-carte', h('b', C.etapes[5]), h('span.petit', `${verts} / ${feux.length}`)),
       ...feux.map((f, i) => {
         const x = etats[i];
-        const texte = f.type === 'cote' ? C.feuCoteTexte(f.blocs, f.cote, f.discipline, f.lieu) : f.type === 'objectif' ? C.feuObjectifTexte(x.texte) : f.texte;
+        const texte = f.type === 'cote' ? C.feuCoteTexte(f.blocs, f.cote, f.discipline, f.lieu, f.taux) : f.type === 'objectif' ? C.feuObjectifTexte(x.texte) : f.texte;
         return f.type === 'texte'
           ? h('button.ligne-feu', { role: 'switch', 'aria-checked': String(x.atteint), on: { click: async () => { const n = feux.map((g, j) => j === i && g.type === 'texte' ? { ...g, fait: !g.fait } : g); await changer(coffre.trouver(c.id) ?? c, { feux: n }); ici(); } } },
               h('span.feu', { class: x.atteint ? 'vert' : '' }, x.atteint ? '✓' : ''), h('span.lib', texte))

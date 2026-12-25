@@ -60,7 +60,7 @@ export function ecranFinCycle(racine, id, retour, etat = { semaines: 1, raison: 
     await changer(coffre.trouver(id) ?? c, { decisions: [...R.decisionsDe(c), d] });
     if (k === 'prolonger') {
       const phases = R.phasesProlongees(e.phases, semainesApres - e.semaines), n = await changer(coffre.trouver(id) ?? c, { semaines: semainesApres, phases, termine: 0 });
-      const r = PL.planifier(PL.brouillonDe(n), prevuesDu(n), mesSeances(), Date.now(), gabaritParDefaut);
+      const r = PL.planifier(PL.brouillonDe(n), prevuesDu(n), mesSeances(), Date.now(), gabaritParDefaut, Number(lire(c, 'termine', 0)) ? null : PL.brouillonDe(c));   // AU4
       for (const v of r.creer) await ajouter('prevue', { ...v, cycle: id });
       message(F.prolonge(jour(PL.plusJours(debut, 7 * semainesApres - 1)))); retour(); return;
     }

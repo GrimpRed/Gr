@@ -19,7 +19,8 @@ import { rapprocher, traduire } from '../noyau/activites.js';
 import { activitesProposees, classeAct, couleurAct, initialeAct, lettreAct, mesActivites, sousObjectif, C, P, date, jourMois, nomAct, nomPhase, mesSeances, mesReussites, mesPrevues, mesCycles, mesCoachs, mesModeles, prevuesDu, sourceDe, rondSource, bandePhases, nomCycle } from './plancommun.js';
 import { iso, depuisIso } from './prevue.js';
 import { coteDepart, segLieu } from './falaise.js';
-import { roue, nombres } from './roue.js';
+import { colonneTaux, roue, nombres } from './roue.js';
+import { panneauDecaler } from './decaler.js';
 import { septJours, ICO } from './tuiles.js';
 import { partager } from '../adaptateurs/fichiers.js';
 import { ecranFinCycle } from './fincycle.js';
@@ -254,7 +255,7 @@ export function assistant(racine, retour, o = {}) {
 
   const etapeFeux = () => {
     const ajouterCote = () => {
-      const f = { discipline: /** @type {'bloc'|'voie'} */ ('bloc'), cote: '6A', blocs: 3, lieu: /** @type {'salle'|'falaise'} */ ('salle') };
+      const f = { discipline: /** @type {'bloc'|'voie'} */ ('bloc'), cote: '6A', blocs: 3, lieu: /** @type {'salle'|'falaise'} */ ('salle'), taux: 0 };
       panneau(C.feuCote, fermer => {
         const zone = h('div', { style: 'display:flex;flex-direction:column;gap:10px' });
         const d = () => zone.replaceChildren(
@@ -262,8 +263,9 @@ export function assistant(racine, retour, o = {}) {
           segLieu(f.lieu, l => { f.lieu = l; d(); }),
           h('div.lignes',
             h('button.ligne', { on: { click: () => roue(C.cote, [{ valeurs: COMMUNE[f.discipline].map(c => ({ v: c, t: c })), choix: f.cote }], ([c]) => { f.cote = String(c); d(); }) } }, h('span.lib', C.cote), h('span.val', f.cote), h('span.val', '›')),
-            h('button.ligne', { on: { click: () => roue(C.combien, [{ valeurs: nombres(1, 10), choix: f.blocs }], ([n]) => { f.blocs = Number(n); d(); }) } }, h('span.lib', C.combien), h('span.val', String(f.blocs)), h('span.val', '›'))),
-          h('p.petit', { style: 'margin:0' }, C.feuCoteTexte(f.blocs, f.cote, f.discipline, f.lieu)),
+            h('button.ligne', { on: { click: () => roue(C.combien, [{ valeurs: nombres(1, 20), choix: f.blocs }], ([n]) => { f.blocs = Number(n); d(); }) } }, h('span.lib', C.combien), h('span.val', String(f.blocs)), h('span.val', '›')),
+            h('button.ligne', { 'data-nom': 'taux', on: { click: () => roue(T.stats.tauxTitre, [colonneTaux(f.taux)], ([v]) => { f.taux = Number(v); d(); }, { aide: T.stats.tauxAide }) } }, h('span.lib', T.stats.tauxTitre), h('span.val', f.taux ? `${f.taux} %` : T.stats.tauxSans), h('span.val', '›'))),
+          h('p.petit', { style: 'margin:0' }, C.feuCoteTexte(f.blocs, f.cote, f.discipline, f.lieu, f.taux)),
           h('button.btn.principal', { on: { click: () => { b.feux.push({ type: 'cote', ...f }); marquer(); fermer(); ici(); } } }, T.enregistrer));
         d();
         return [zone];
@@ -303,11 +305,11 @@ export function assistant(racine, retour, o = {}) {
         h('b.titre-recap', b.nom.trim() || C.sansNom),
         h('span.petit', [b.source === 'coach' ? P.source.coachLong(coach ? String(lire(coach, 'nom', '')) : P.sansNomCoach) : P.source.moi, P.du(jourMois(b.debut), date(fin - JOUR, { day: 'numeric', month: 'short', year: 'numeric' })), P.nSemaines(b.semaines)].join(' · ')),
         bandePhases(b.phases),
-        h('span', { style: 'font-size:14px' }, C.joursLigne(jours)),
-        h('span', { style: 'font-size:14px' }, C.recapSeances(prevues.length)),
-        b.objectif && h('span', { style: 'font-size:14px' }, `${P.sert} ${b.objectif}`),
-        b.objectifs.length > 0 && h('span', { style: 'font-size:14px' }, `${P.sert} ${b.objectifs.map(i => coffre.trouver(i)).filter(Boolean).map(x => String(lire(/** @type {Element} */ (x), 'titre', ''))).join(' · ')}`),
-        b.feux.length > 0 && h('span', { style: 'font-size:14px' }, P.feuxVerts(String(b.feux.length)))),
+        h('span', { style: 'font-size:calc(14px*var(--t))' }, C.joursLigne(jours)),
+        h('span', { style: 'font-size:calc(14px*var(--t))' }, C.recapSeances(prevues.length)),
+        b.objectif && h('span', { style: 'font-size:calc(14px*var(--t))' }, `${P.sert} ${b.objectif}`),
+        b.objectifs.length > 0 && h('span', { style: 'font-size:calc(14px*var(--t))' }, `${P.sert} ${b.objectifs.map(i => coffre.trouver(i)).filter(Boolean).map(x => String(lire(/** @type {Element} */ (x), 'titre', ''))).join(' · ')}`),
+        b.feux.length > 0 && h('span', { style: 'font-size:calc(14px*var(--t))' }, P.feuxVerts(String(b.feux.length)))),
       h('section.carte', { style: 'gap:6px' }, h('h2', C.alertesTitre),
         ...(alertes.length || chevauche.length
           ? [...alertes.map(a => h('span.alerte-ligne', picto('M12 3l10 18H2zM12 10v5M12 18v.5', { taille: 16 }), texteAlerte(a))),
@@ -320,13 +322,15 @@ export function assistant(racine, retour, o = {}) {
   };
 
   const creer = async () => {
+    // 1.5.1 (AU4) : une séance supprimée de ce cycle ne revient pas quand on le modifie
+    const garde = existant ? coffre.trouver(existant.id) ?? existant : null, avant = garde && !lire(garde, 'aConstruire', false) && !Number(lire(garde, 'termine', 0)) ? PL.brouillonDe(garde) : null;
     const champs = { nom: b.nom.trim(), source: b.source, coach: b.source === 'coach' ? b.coach : '', texteCoach: b.texteCoach.trim(), depart: b.depart, debut: b.debut, semaines: b.semaines, phases: b.phases,
       jours: b.jours, objectif: b.objectif.trim(), objectifs: b.objectifs, filRouge: b.filRouge.trim(), seances: b.seances, exceptions: b.exceptions, feux: b.feux, aConstruire: false };
     /** @type {Element} */
     let c;
     if (existant) c = await changer(coffre.trouver(existant.id) ?? existant, champs);
     else c = await ajouter('cycle', { ...champs, termine: 0 });
-    const r = PL.planifier(b, existant ? prevuesDu(c) : [], mesSeances(), Date.now(), gabaritParDefaut);
+    const r = PL.planifier(b, existant ? prevuesDu(c) : [], mesSeances(), Date.now(), gabaritParDefaut, avant);
     for (const v of r.creer) await ajouter('prevue', { ...v, cycle: c.id });
     for (const x of r.changer) await changer(coffre.trouver(x.el.id) ?? x.el, x.valeurs);
     if (r.retirer.length) await supprimer(r.retirer);
@@ -358,7 +362,7 @@ export function assistant(racine, retour, o = {}) {
 
 /** Le texte d'un feu vert (cote, critère écrit ou objectif de Cap). @param {Feu} f */
 export function texteFeu(f) {
-  if (f.type === 'cote') return C.feuCoteTexte(f.blocs, f.cote, f.discipline, f.lieu);
+  if (f.type === 'cote') return C.feuCoteTexte(f.blocs, f.cote, f.discipline, f.lieu, f.taux);
   if (f.type === 'objectif') { const o = coffre.trouver(f.objectif); return C.feuObjectifTexte(o ? String(lire(o, 'titre', '')) : ''); }
   return f.texte;
 }
@@ -398,7 +402,7 @@ export function ficheCycle(racine, id, retour) {
   const compte = PL.PHASES.map(p => [p, b.phases.filter(x => x === p).length]).filter(([, n]) => Number(n) > 0).map(([p, n]) => `${nomPhase(String(p))} ${n}`).join(' · ');
   const jours = JOURS3.map((n, j) => (b.jours[String(j)] ?? []).length ? `${n} ${(b.jours[String(j)] ?? []).map(a => nomAct(a).toLowerCase()).join(', ')}` : '').filter(Boolean).join(' · ');
   const acts = Array.from({ length: 7 }, (_, j) => (b.jours[String(j)] ?? [])[0] ?? '');
-  const texte = h('p', { style: 'margin:0;font-size:14px;line-height:1.45;white-space:pre-line', hidden: true }, b.texteCoach);
+  const texte = h('p', { style: 'margin:0;font-size:calc(14px*var(--t));line-height:1.45;white-space:pre-line', hidden: true }, b.texteCoach);
   const supprimerCycle = () => panneau(C.supprimer, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, C.supprimerAide),
     h('div.rangee', h('button.btn', { on: { click: fermer } }, C.annuler), h('button.btn.danger', { on: { click: async () => {
       const aRetirer = prevuesDu(c).filter(p => !['faite', 'en-cours'].includes(PL.statut(p, mesSeances())));
@@ -409,26 +413,28 @@ export function ficheCycle(racine, id, retour) {
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'),
       h('div.titres', h('h1', C.fiche), h('span.sous-titre', `${nomCycle(c)} · ${src.long}`))),
     h('div.contenu',
-      section(0, h('span.ligne-source', rondSource(c), h('span', { style: 'font-size:14px' }, [src.long, P.du(jourMois(b.debut), date(fin - JOUR, { day: 'numeric', month: 'short', year: 'numeric' })), P.nSemaines(b.semaines)].join(' · '))),
+      section(0, h('span.ligne-source', rondSource(c), h('span', { style: 'font-size:calc(14px*var(--t))' }, [src.long, P.du(jourMois(b.debut), date(fin - JOUR, { day: 'numeric', month: 'short', year: 'numeric' })), P.nSemaines(b.semaines)].join(' · '))),
         b.texteCoach && h('button.ligne-rappels', { on: { click: (/** @type {Event} */ ev) => { texte.hidden = !texte.hidden; /** @type {HTMLElement} */ (ev.currentTarget).querySelector('.fleche')?.replaceChildren(texte.hidden ? '›' : '▾'); } } }, h('b', { style: 'flex:1' }, C.sonTexte), h('span.fleche', '›')),
         texte),
       lire(c, 'aConstruire', false) && h('section.carte.rappel-construire', { 'data-nom': 'a-construire' }, h('b', C.aConstruire), h('span.petit', C.aConstruireAide),
         h('button.btn.principal', { 'data-nom': 'remplir', on: { click: () => modifier(0) } }, C.remplir)),
       section(1, ...b.objectifs.map(i => coffre.trouver(i)).filter(x => x && !lire(x, 'supprime', false)).map(x => h('span.ligne-sert', h('span.losange', '◎'), String(lire(/** @type {Element} */ (x), 'titre', '')))),
-        h('span', { style: 'font-size:14px' }, b.objectif || (b.objectifs.length ? '' : C.aucunObjectif)), h('span.petit', b.filRouge ? `${C.filRouge} : ${b.filRouge}` : C.aucunFil)),
+        h('span', { style: 'font-size:calc(14px*var(--t))' }, b.objectif || (b.objectifs.length ? '' : C.aucunObjectif)), h('span.petit', b.filRouge ? `${C.filRouge} : ${b.filRouge}` : C.aucunFil)),
+      ...(/** @type {Array<{date: number, semaines: number, depuis: number}>} */ (lire(c, 'decalages', []))).map(d => h('span.petit', { 'data-nom': 'decalage' }, T.decaler.trace(d.semaines, jourMois(d.depuis)))),
       section(2, septJours(acts.map(couleurAct)), h('span.petit', C.joursLigne(jours))),
       section(3, bandePhases(b.phases, genre === 'encours' ? e.semaine : -1), h('span.petit', compte)),
-      section(4, h('span', { style: 'font-size:14px' }, C.seancesLigne(PL.seancesParSemaine(b.jours), e.total, e.faites))),
-      section(5, h('span', { style: 'font-size:14px' }, C.feuxLigne(b.feux.length, verts))),
+      section(4, h('span', { style: 'font-size:calc(14px*var(--t))' }, C.seancesLigne(PL.seancesParSemaine(b.jours), e.total, e.faites))),
+      section(5, h('span', { style: 'font-size:calc(14px*var(--t))' }, C.feuxLigne(b.feux.length, verts))),
       (genre === 'passe' || lire(c, 'bilan', '') || decisionsDe(c).length > 0) && h('section.carte.section-fiche', { 'data-nom': 'bilan-cycle' },
         h('div.ligne-titre-carte', h('b', C.bilanCycle), h('button.btn.petit-btn.crayon-fiche', { 'aria-label': C.ecrireBilan, on: { click: () => ecrireBilanCycle(c, ici) } }, picto(ICO.crayon, { taille: 16 }))),
-        h('span', { style: 'font-size:14px;white-space:pre-line' }, String(lire(c, 'bilan', '')) || C.bilanVide),
+        h('span', { style: 'font-size:calc(14px*var(--t));white-space:pre-line' }, String(lire(c, 'bilan', '')) || C.bilanVide),
         ...decisionsDe(c).map(d => h('span.petit', { 'data-nom': 'decision' }, `${T.recos.fin.decision} (${jourMois(d.date)}) : ${T.recos.fin.enSemaines(T.recos.fin.choix[d.choix][0].toLowerCase(), d.semaines)}${d.raison ? ` · ${d.raison}` : ''}`)),
         h('span.petit', C.bilanResume(e.faites, e.total, verts, b.feux.length)),
         src.coach && ressentiDe(c) && h('span.petit', { 'data-nom': 'ressenti-cycle' }, `${T.coachs.ressenti} : ${RESSENTIS.map(k => `${T.coachs.points[k][0].toLowerCase()} ${ressentiDe(c)?.[k] || '—'}`).join(' · ')}`)),
       h('div.lignes',
         h('button.ligne', { on: { click: () => enregistrerModele(b, ici) } }, picto(ICO.livres, { taille: 20 }), h('span.lib', C.commeModele), h('span.val', '›')),
         h('button.ligne', { on: { click: () => partagerProgramme(b) } }, picto(ICO.sauve, { taille: 20 }), h('span.lib', C.partager, h('span.petit', C.partagerAide)), h('span.val', '›')),
+        genre !== 'passe' && h('button.ligne', { 'data-nom': 'decaler-cycle', on: { click: () => panneauDecaler(id, ici) } }, picto('M4 12h13M12 6l6 6-6 6', { taille: 20 }), h('span.lib', T.decaler.titre, h('span.petit', T.decaler.sous)), h('span.val', '›')),
         genre !== 'passe' && h('button.ligne', { 'data-nom': 'fin-cycle', on: { click: () => ecranFinCycle(racine, id, ici) } }, picto('M6 6h12v12H6z', { taille: 20 }), h('span.lib', C.terminer, h('span.petit', C.terminerAide)), h('span.val', '›')),
         h('button.ligne', { on: { click: supprimerCycle } }, h('span.lib', { style: 'color:var(--echec-texte)' }, C.supprimer))))));
 }

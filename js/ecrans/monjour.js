@@ -75,7 +75,7 @@ export function panneauNuit(cle, apres) {
   const heures = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', inputmode: 'decimal', maxlength: 5, placeholder: '7,5', value: j && lire(j, 'heures', '') ? String(lire(j, 'heures', '')).replace('.', ',') : '', 'aria-label': J.heures }));
   const boites = h('div.boites', { role: 'radiogroup', 'aria-label': J.qualite, style: 'grid-template-columns:repeat(5,1fr)' });
   const dessiner = () => boites.replaceChildren(...[1, 2, 3, 4, 5].map(n => h('button.boite', { role: 'radio', 'aria-checked': String(q === n), 'aria-pressed': String(q === n), 'aria-label': J.qualites[n - 1], style: 'flex-direction:column;min-height:56px;gap:2px',
-    on: { click: () => { q = q === n ? 0 : n; dessiner(); } } }, h('b', { style: 'font-size:18px' }, String(n)), h('span', { style: 'font-size:11px;font-weight:600' }, J.qualitesCourt[n - 1]))));
+    on: { click: () => { q = q === n ? 0 : n; dessiner(); } } }, h('b', { style: 'font-size:calc(18px*var(--t))' }, String(n)), h('span', { style: 'font-size:calc(12px*var(--t));font-weight:600' }, J.qualitesCourt[n - 1]))));
   dessiner();
   const err = h('p.erreur', { role: 'alert' }), suite = h('div', { role: 'status', style: 'display:flex;flex-direction:column;gap:8px' });
   // 1.5 (Q431) : le sommeil copié par le raccourci « Sommeil » ; il remplit la case, rien n'est gardé avant « Enregistrer »
@@ -171,7 +171,7 @@ function panneauOption(k, cle, apres) {
   const [nom, aide] = J.opts[/** @type {'fc'} */ (k)];
   panneau(nom, fermer => {
     const garder = async (/** @type {number} */ n) => { await noterJour(cle, { [k]: n }); fermer(); apres(); };
-    if (k === 'motivation' || k === 'stress') return [h('p.aide', aide), h('div.boites', { role: 'radiogroup', 'aria-label': nom, style: 'grid-template-columns:repeat(5,1fr)' }, ...[1, 2, 3, 4, 5].map(n => h('button.boite', { role: 'radio', 'aria-checked': String(v === n), 'aria-pressed': String(v === n), style: 'min-height:52px;font-size:18px', on: { click: () => garder(v === n ? 0 : n) } }, String(n))))];
+    if (k === 'motivation' || k === 'stress') return [h('p.aide', aide), h('div.boites', { role: 'radiogroup', 'aria-label': nom, style: 'grid-template-columns:repeat(5,1fr)' }, ...[1, 2, 3, 4, 5].map(n => h('button.boite', { role: 'radio', 'aria-checked': String(v === n), 'aria-pressed': String(v === n), style: 'min-height:52px;font-size:calc(18px*var(--t))', on: { click: () => garder(v === n ? 0 : n) } }, String(n))))];
     const [min, max] = k === 'fc' ? [25, 220] : [20, 250];
     const el = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', inputmode: 'decimal', maxlength: 6, value: v ? String(v).replace('.', ',') : '', 'aria-label': nom }));
     const err = h('p.erreur', { role: 'alert' });

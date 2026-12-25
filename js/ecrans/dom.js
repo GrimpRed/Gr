@@ -165,15 +165,22 @@ export function afficher(racine, ...contenu) {
   if (titre instanceof HTMLElement) { titre.tabIndex = -1; titre.focus({ preventScroll: true }); }
 }
 
+/** Ce qui est posé par-dessus l'écran (panneaux, roues, messages), pour tout fermer d'un coup. @type {Set<() => void>} */
+const ouverts = new Set();
+/** Retient de quoi fermer ; renvoie la même fermeture, qui s'oublie toute seule. @param {() => void} f */
+export function retenir(f) { const fermer = () => { ouverts.delete(fermer); f(); }; ouverts.add(fermer); return fermer; }
+/** 1.5.1 (AU2) : au verrouillage, rien de privé ne reste affiché par-dessus l'écran du code. */
+export function fermerTout() { for (const f of [...ouverts]) f(); document.querySelectorAll('body > .voile, body > .panneau, body > .message').forEach(x => x.remove()); }
+
 /**
- * Petit message en bas de l'écran (3 s ; 5 s avec « Annuler » ; jamais après un passage en séance).
+ * Petit message en bas de l'écran (3 s ; 5 s avec « Annuler » ; 8 s s'il est important ; jamais après un passage en séance).
  * F2 (audit 0.7) : il se replace au-dessus de la barre du bas à chaque changement d'écran,
  * pour ne jamais couvrir un bouton.
  * @param {string} texte
- * @param {{annuler?: () => void|Promise<void>}} [o]
+ * @param {{annuler?: () => void|Promise<void>, long?: boolean}} [o]
  */
 export function message(texte, o = {}) {
-  document.querySelector('.message')?.remove();
+  fermerMessage();
   const m = h('div.message', { role: 'status' }, h('span', texte),
     o.annuler && h('button.annuler-message', { on: { click: async () => { fin(); await o.annuler?.(); } } }, 'Annuler'));
   const placer = () => {
@@ -182,12 +189,13 @@ export function message(texte, o = {}) {
     m.style.bottom = `${Math.max(16, window.innerHeight - haut + 10)}px`;
   };
   const suivi = new MutationObserver(() => requestAnimationFrame(placer));
-  const fin = () => { suivi.disconnect(); clearTimeout(minuteur); m.remove(); };
+  const fin = fermerMessage = retenir(() => { suivi.disconnect(); clearTimeout(minuteur); m.remove(); fermerMessage = () => {}; });
   document.body.appendChild(m);
   placer();
   suivi.observe(document.body, { childList: true, subtree: true });
-  const minuteur = setTimeout(fin, o.annuler ? 5000 : 3000);
+  const minuteur = setTimeout(fin, o.long ? 8000 : o.annuler ? 5000 : 3000);
 }
+let fermerMessage = () => {};
 
 /**
  * Panneau flottant par-dessus l'écran (avec voile). Renvoie de quoi le fermer.
@@ -196,7 +204,7 @@ export function message(texte, o = {}) {
  */
 export function panneau(titre, contenu) {
   const voile = h('div.voile', { on: { click: (/** @type {Event} */ e) => { if (e.target === voile) fermer(); } } });
-  const fermer = () => { voile.remove(); boite.remove(); document.removeEventListener('keydown', echap); };
+  const fermer = retenir(() => { voile.remove(); boite.remove(); document.removeEventListener('keydown', echap); });
   const echap = (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape') fermer(); };
   const boite = h('section.panneau', { role: 'dialog', 'aria-modal': 'true', 'aria-label': titre },
     h('div.tete-panneau', h('b', titre), h('button.btn.petit-btn', { style: 'border-width:1px;border-color:var(--trait)', on: { click: () => fermer() } }, 'Fermer')),

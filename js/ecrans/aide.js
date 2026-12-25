@@ -9,7 +9,7 @@ const A = T.aide;
 /** Une ligne « ⓘ Comment c'est calculé » qui ouvre l'explication d'un calcul. @param {keyof typeof T.aide.calculs} cle */
 export function infoCalcul(cle) {
   const c = A.calculs[cle];
-  return h('button.info-calcul', { on: { click: () => panneau(c.titre, () => c.texte.map(t => h('p', { style: 'margin:0;font-size:15px;line-height:1.45' }, t))) } }, h('span.rond-info', 'i'), A.commentCalcule);
+  return h('button.info-calcul', { on: { click: () => panneau(c.titre, () => c.texte.map(t => h('p', { style: 'margin:0;font-size:calc(15px*var(--t));line-height:1.45' }, t))) } }, h('span.rond-info', 'i'), A.commentCalcule);
 }
 
 /** Le lexique de la grimpe (Q161). @param {HTMLElement} racine @param {() => void} retour */
@@ -17,25 +17,42 @@ export function ecranLexique(racine, retour) {
   afficher(racine, h('section.ecran',
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', A.lexique)),
     h('div.contenu', h('section.carte', { style: 'gap:0' },
-      ...A.mots.map(([m, d], i) => h('div', { style: `padding:10px 0;${i ? 'border-top:1px solid var(--sep)' : ''}` }, h('b', m), h('p', { style: 'margin:2px 0 0;font-size:14px;line-height:1.45' }, d)))))));
+      ...A.mots.map(([m, d], i) => h('div', { style: `padding:10px 0;${i ? 'border-top:1px solid var(--sep)' : ''}` }, h('b', m), h('p', { style: 'margin:2px 0 0;font-size:calc(14px*var(--t));line-height:1.45' }, d)))))));
 }
 
-/** La page Aide (tuile d'Outils). @param {HTMLElement} racine @param {() => void} retour */
+/** Sans accents ni majuscules, pour chercher. @param {string} s */
+const simple = (s) => s.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’]/g, '\'');
+/** Le sujet ouvert et la recherche, gardés tant qu'on est dans l'aide. */
+const vue = { ouvert: '', cherche: '' };
+
+/**
+ * La page Aide (tuile d'Outils). 1.5.1 (Red, B34) : tout est replié au départ, un seul sujet ouvert à la fois, cinq
+ * groupes, une recherche dans les sujets et le lexique.
+ * @param {HTMLElement} racine @param {() => void} retour
+ */
 export function ecranAide(racine, retour) {
-  const ici = () => ecranAide(racine, retour);
-  afficher(racine, h('section.ecran',
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', A.titre)),
-    h('div.contenu',
-      ...A.sujets.map(([titre, lignes]) => h('section.repli', {},
-        // B19 (0.7.3) : la flèche et aria-expanded suivent l'état de la section
-        h('button.tete', { 'aria-expanded': 'false', on: { click: (/** @type {Event} */ e) => {
-          const b = /** @type {HTMLElement} */ (e.currentTarget), s = b.parentElement;
-          const ouvert = !s?.hasAttribute('open-repli');
-          s?.toggleAttribute('open-repli', ouvert); s?.querySelector('.corps-aide')?.toggleAttribute('hidden', !ouvert);
-          b.setAttribute('aria-expanded', String(ouvert));
-          const f = b.querySelector('.fleche'); if (f) f.textContent = ouvert ? '▾' : '▸';
-        } } }, h('b', { style: 'flex:1;text-align:left' }, titre), h('span.fleche', '▸')),
-        h('div.corps-aide', { hidden: true, style: 'padding:4px 14px 12px;display:flex;flex-direction:column;gap:8px' }, ...lignes.map(l => h('p', { style: 'margin:0;font-size:15px;line-height:1.45' }, l))))),
+  const ici = () => ecranAide(racine, retour), quitter = () => { vue.ouvert = ''; vue.cherche = ''; retour(); };
+  const textes = new Map(A.sujets), zone = h('div.sujets-aide');
+  /** @param {string} titre */
+  const sujet = (titre) => {
+    const ouvert = vue.ouvert === titre;
+    return h('section.sujet-aide', { class: ouvert ? 'ouvert' : '' },
+      h('button.tete-sujet', { 'aria-expanded': String(ouvert), on: { click: () => { const y = /** @type {HTMLElement|null} */ (document.activeElement)?.getBoundingClientRect().top ?? 0; vue.ouvert = ouvert ? '' : titre; dessiner(); const b = [...zone.querySelectorAll('.tete-sujet')].find(x => x.firstChild?.textContent === titre); if (b instanceof HTMLElement) { b.focus({ preventScroll: true }); window.scrollBy(0, b.getBoundingClientRect().top - y); } } } }, h('b', titre), h('span.fleche', { 'aria-hidden': 'true' }, ouvert ? '▾' : '▸')),
+      ouvert && h('div.corps-aide', ...(textes.get(titre) ?? []).map(l => h('p', l))));
+  };
+  const dessiner = () => {
+    const q = simple(vue.cherche.trim());
+    if (!q) { zone.replaceChildren(...A.groupes.flatMap(([nom, l]) => [h('span.etiquette', nom), h('div.lignes.liste-aide', ...l.map(sujet))])); return; }
+    const l = A.sujets.filter(([t, x]) => simple(`${t} ${x.join(' ')}`).includes(q)).sort(([a], [b]) => Number(simple(b).includes(q)) - Number(simple(a).includes(q))).map(([t]) => t), mots = A.mots.filter(([m, d]) => simple(`${m} ${d}`).includes(q));
+    zone.replaceChildren(...[!l.length && !mots.length && h('p.aide', { role: 'status' }, A.rienTrouve(vue.cherche.trim())), l.length > 0 && h('span.etiquette', A.nSujets(l.length)), l.length > 0 && h('div.lignes.liste-aide', ...l.map(sujet)),
+      mots.length > 0 && h('span.etiquette', A.lexique), mots.length > 0 && h('section.carte', { style: 'gap:8px' }, ...mots.slice(0, 12).map(([m, d]) => h('p', { style: 'margin:0;line-height:1.45' }, h('b', m), ` : ${d}`)))].filter(x => x instanceof Node));
+  };
+  const champ = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'search', maxlength: 60, placeholder: A.chercher, 'aria-label': A.chercher, autocomplete: 'off', on: { input: () => { vue.cherche = champ.value; vue.ouvert = ''; dessiner(); } } }));
+  champ.value = vue.cherche;
+  dessiner();
+  afficher(racine, h('section.ecran', { 'data-ecran': 'aide' },
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: quitter } }, '‹'), h('div.titres', h('h1', A.titre), h('span.sous-titre', A.sous))),
+    h('div.contenu', champ, zone,
       h('button.carte-lien', { on: { click: () => ecranLexique(racine, ici) } }, h('span.corps', h('b', A.lexique), h('span.petit', A.lexiqueAide)), h('span.fleche', '›')))));
 }
 
@@ -63,7 +80,7 @@ export function panneauErreur(apres) {
   const e = derniereErreur();
   panneau(A.derniereErreur, fermer => e ? [
     h('span.petit', new Date(e.t).toLocaleString('fr-BE')),
-    h('pre', { style: 'margin:0;white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;background:var(--creux);padding:10px;border-radius:10px' }, e.texte),
+    h('pre', { style: 'margin:0;white-space:pre-wrap;font-size:calc(12px*var(--t));max-height:240px;overflow:auto;background:var(--creux);padding:10px;border-radius:10px' }, e.texte),
     h('button.btn.principal', { on: { click: async () => { try { await navigator.clipboard.writeText(`Gᴿ · ${new Date(e.t).toISOString()}\n${e.texte}`); message(A.copiee); } catch { message(A.pasCopiee); } } } }, A.copier),
     h('button.btn.moyen', { on: { click: () => { effacerErreur(); fermer(); apres(); } } }, A.effacer)
   ] : [h('p.aide', A.aucuneErreur)]);

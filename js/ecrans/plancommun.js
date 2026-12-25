@@ -68,8 +68,9 @@ const signeAct = (cle) => PICTOS[/** @type {'bloc'} */ (cle)] ? picto(PICTOS[/**
  */
 export function choixActivite(choisie, choisir, aria) {
   const l = activitesProposees([choisie]);
-  return h('div.boites', { role: 'group', 'aria-label': aria, 'data-nom': 'activites', style: `grid-template-columns:repeat(${l.length <= 4 ? l.length : 3},1fr)` },
-    ...l.map(a => h('button.boite.activite', { class: classeAct(a.cle), 'aria-pressed': String(choisie === a.cle), style: 'min-height:64px;flex-direction:column', on: { click: () => choisir(a.cle) } }, signeAct(a.cle), h('span.nom-act', a.nom))));
+  return h('div.boites', { role: 'group', 'aria-label': aria, 'data-nom': 'activites', class: l.length > 6 ? 'compactes' : '', style: `grid-template-columns:repeat(${l.length <= 4 ? l.length : l.length > 6 ? 4 : 3},minmax(0,1fr))` },   // 1.5.1 (AU31)
+   
+    ...l.map(a => h('button.boite.activite', { class: classeAct(a.cle), 'aria-pressed': String(choisie === a.cle), on: { click: () => choisir(a.cle) } }, signeAct(a.cle), h('span.nom-act', a.nom))));
 }
 /** Nom d'une phase. @param {string} p */
 export const nomPhase = (p) => C.phases[/** @type {'base'} */ (p)] ?? '';

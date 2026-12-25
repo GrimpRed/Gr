@@ -92,7 +92,7 @@ export function ongletSalles(racine, revenir) {
         void i;
         return h('div.carte-salle', { style: `background:${couleurSalle(s)}` },
           h('button.corps-salle', { on: { click: () => ficheSalle(racine, s.id, revenir) } },
-            h('b', String(lire(s, 'nom', ''))), h('span', { style: 'font-size:12.5px;color:#3E4348' }, `${ds.map(d => d === 'bloc' ? 'Bloc' : 'Voie').join(' · ')} · ${S.nbBlocs(nb, ds.length === 1 && ds[0] === 'voie')} · ${ech}`)),
+            h('b', String(lire(s, 'nom', ''))), h('span', { style: 'font-size:calc(12.5px*var(--t));color:#3E4348' }, `${ds.map(d => d === 'bloc' ? 'Bloc' : 'Voie').join(' · ')} · ${S.nbBlocs(nb, ds.length === 1 && ds[0] === 'voie')} · ${ech}`)),
           crayon(S.modifierSalle(String(lire(s, 'nom', ''))), () => ecranModifierSalle(racine, s.id, revenir)));
       }),
       // F9 : recevoir une salle passe par Outils › Ouvrir un fichier (Q108)
@@ -395,7 +395,7 @@ function ecranEchelle(racine, id, d, retour) {
   };
   const dessiner = () => {
     liste.replaceChildren(...niveaux.map((x, i) => h('div.niveau-ligne',
-      h('input', { type: 'text', value: x.n, maxlength: 10, 'aria-label': S.niveauN(i + 1), style: 'width:70px;height:44px;border-radius:9px;border:1.5px solid var(--encre);background:transparent;padding:0 8px;font:800 17px var(--chiffres);color:var(--encre)',
+      h('input', { type: 'text', value: x.n, maxlength: 10, 'aria-label': S.niveauN(i + 1), style: 'width:70px;height:44px;border-radius:9px;border:1.5px solid var(--encre);background:transparent;padding:0 8px;font:800 calc(17px*var(--t)) var(--chiffres);color:var(--encre)',
         on: { input: (/** @type {Event} */ e) => { x.n = /** @type {HTMLInputElement} */ (e.target).value.trim(); } } }),
       h('span', { style: 'flex:1;color:var(--gris)' }, '≈'),
       h('select.choix-liste', { 'aria-label': S.equivalenceDe(x.n), on: { change: (/** @type {Event} */ e) => { x.eq = /** @type {HTMLSelectElement} */ (e.target).value; } } },
@@ -538,9 +538,9 @@ export function ficheBloc(racine, id, retour) {
     h('div.contenu',
       h('section.entete-prise', { style: `background:${c.fond};color:${c.encre}` }, grande,
         h('div', { style: 'flex:1;display:flex;flex-direction:column;gap:3px' },
-          h('b', { style: 'font-size:17px' }, String(lire(bloc, 'nom', '')) || nomDuBloc(bloc)),
-          h('span', { style: 'font-size:13px' }, [incl ? (INCLINAISONS[/** @type {keyof typeof INCLINAISONS} */ (incl)]?.nom ?? '') : '', sect ? String(lire(sect, 'nom', '')) : '', lire(bloc, 'couloir', '') ? `couloir ${lire(bloc, 'couloir', '')}` : ''].filter(Boolean).join(' · ')),
-          h('span', { style: 'font-size:13px;opacity:.9' }, [String(lire(salle, 'nom', '')), S.monteLe(monte)].join(' · ')))),
+          h('b', { style: 'font-size:calc(17px*var(--t))' }, String(lire(bloc, 'nom', '')) || nomDuBloc(bloc)),
+          h('span', { style: 'font-size:calc(13px*var(--t))' }, [incl ? (INCLINAISONS[/** @type {keyof typeof INCLINAISONS} */ (incl)]?.nom ?? '') : '', sect ? String(lire(sect, 'nom', '')) : '', lire(bloc, 'couloir', '') ? `couloir ${lire(bloc, 'couloir', '')}` : ''].filter(Boolean).join(' · ')),
+          h('span', { style: 'font-size:calc(13px*var(--t));opacity:.9' }, [String(lire(salle, 'nom', '')), S.monteLe(monte)].join(' · ')))),
       archive && h('p.aide', S.estDemonte),
       h('button.carte-lien', { role: 'switch', 'aria-checked': String(projetActif), on: { click: basculerProjet } },
         h('span.corps', { style: 'gap:2px' }, h('b', S.projet), h('span.petit', S.projetAide)),
@@ -556,7 +556,7 @@ export function ficheBloc(racine, id, retour) {
         h('div', ...essais.map(p => {
           const r = String(lire(p, 'resultat', ''));
           const note = r === 'echec' ? (T.bilan.causes[/** @type {keyof typeof T.bilan.causes} */ (lire(p, 'cause', ''))] ?? '') : (T.seance.ressentis[/** @type {keyof typeof T.seance.ressentis} */ (lire(p, 'ressenti', ''))] ?? '');
-          return h('div.niveau-ligne', { style: 'font-size:14px' },
+          return h('div.niveau-ligne', { style: 'font-size:calc(14px*var(--t))' },
             h('span', { style: 'flex:1' }, new Date(Number(lire(p, 'heure', 0))).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'short' })),
             h('span.petit', note),
             h('span.marque-ligne', { class: r === 'ok' ? 'ok' : r === 'echec' ? 'echec' : 'sec' }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗'));

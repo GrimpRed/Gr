@@ -45,7 +45,7 @@ function ecranMots(racine, mots, o) {
     h('div.contenu',
       h('p', { style: 'margin:0;line-height:1.45' }, ...(o.aide ? [o.aide] : [K.intro1, h('b', K.intro2), K.intro3])),
       grilleMots(mots),
-      h('div.rappel', { style: 'font-size:13.5px;line-height:1.45;display:block' }, K.garde1, h('b', K.garde2), K.garde3)),
+      h('div.rappel', { style: 'font-size:calc(13.5px*var(--t));line-height:1.45;display:block' }, K.garde1, h('b', K.garde2), K.garde3)),
     h('div.bas',
       h('button.btn.principal', { on: { click: o.suite } }, o.titre ? K.verifierFeuille : K.ecrits),
       h('button.btn.moyen', { on: { click: () => window.print() } }, K.imprimer),
@@ -64,7 +64,7 @@ function verifier(racine, mots, o) {
   while (pos.size < 3) pos.add(crypto.getRandomValues(new Uint32Array(1))[0] % 12);
   const positions = [...pos].sort((a, b) => a - b);
   const err = h('p.erreur', { role: 'alert' });
-  const suggestions = h('div.suggestions', { 'aria-live': 'polite' });
+  const suggestions = h('div.suggestions');
   /** @type {HTMLInputElement[]} */
   const champs = positions.map(p => /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', 'aria-label': K.motN(p + 1) })));
   const btn = /** @type {HTMLButtonElement} */ (h('button.btn.principal', { disabled: true }, K.encoreMots(3)));

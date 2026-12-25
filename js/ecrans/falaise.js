@@ -18,6 +18,7 @@ import { derniereNotee, ecranGrandeVoie, editeurLongueurs, notesLongueur, pannea
 import { affiche } from './plancommun.js';
 import { crayon, ICO, section } from './tuiles.js';
 import { nombres, roue } from './roue.js';
+import { panneauEnGros } from './engros.js';
 import { bande, carteAuProgramme, panneauDouleur, passagesDe, reposAuto, reposParDefaut } from './seance.js';
 import { garderEveille } from '../adaptateurs/eveil.js';
 import { preparerSon } from '../adaptateurs/son.js';
@@ -101,7 +102,7 @@ export function ecranSites(racine, retour) {
     h('div.contenu',
       !sites.length && h('div.vide', picto(ICO.falaise, { taille: 28 }), h('strong', F.aucunSite), h('span', F.aucunSiteAide)),
       ...sites.map(s => { const l = lignesDuSite(s.id); return h('div.carte-salle.carte-site', { class: lire(s, 'archive', false) ? 'archive' : '' },
-        h('button.corps-salle', { on: { click: () => ficheSite(racine, s.id, ici) } }, h('b', nomDe(s)), h('span', { style: 'font-size:12.5px' }, resumeTopo(s, l))),
+        h('button.corps-salle', { on: { click: () => ficheSite(racine, s.id, ici) } }, h('b', nomDe(s)), h('span', { style: 'font-size:calc(12.5px*var(--t))' }, resumeTopo(s, l))),
         crayon(T.salles.modifierSalle(nomDe(s)), () => modifierSite(racine, s.id, ici))); }),
       h('button.btn.ajout.moyen', { 'data-nom': 'plus-site', on: { click: () => nouveauSite(s => ficheSite(racine, s.id, ici)) } }, F.plusSite),
       h('p.petit', F.topoAide))));
@@ -441,8 +442,7 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
   /** @type {Sorte} */
   const act = String(lire(seance, 'activite', '')) === 'bloc' ? 'bloc' : 'voie';
   const idSite = site?.id ?? '';
-  const b = bande(racine, seance, act, () => ici(vue), () => ici({}));
-  const ps = passagesDe(id);
+  const ps = passagesDe(id), unParUn = ps.filter(p => !lire(p, 'enGros', false));
   const parLigne = passagesParLigne();
   const psDe = (/** @type {Element} */ l) => parLigne.get(l.id) ?? [];
   const lignes = lignesDuSite(idSite).filter(l => sorteDe(l) === act);
@@ -468,7 +468,7 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
     if (r === 'ok') ici(auPremierEssai(p, passagesLigne(l.id), act) ? { style: p.id } : { ressenti: p.id });
     else ici(r === 'echec' && act === 'voie' && !haut ? { jusquou: p.id } : {});
   };
-  const annulerDernier = async () => { const d = ps[ps.length - 1]; if (d) { const r = await supprimer([d]); ici({}); message(X.passageRetire, { annuler: async () => { await r(); ici({}); } }); } };
+  const annulerDernier = async () => { const d = unParUn[unParUn.length - 1]; if (d) { const r = await supprimer([d]); ici({}); message(X.passageRetire, { annuler: async () => { await r(); ici({}); } }); } };
   const grimper = (/** @type {Element} */ l) => { b.arreterTic(); ecranGrandeVoie(racine, id, l.id, () => ici({})); };
   const choisir = (/** @type {Element} */ l) => () => estGrandeVoie(l) ? grimper(l) : ici(vue.choisi === l.id ? {} : { choisi: l.id });
   const nouvelle = () => panneauLigne({ site: idSite, sorte: act, secteur, surPlace: true }, l => { sessionStorage.setItem(cle, String(lire(l, 'secteur', ''))); if (estGrandeVoie(l)) grimper(l); else ici({ choisi: l.id }); });
@@ -480,6 +480,8 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
     h('button.ligne', { on: { click: () => { fermer(); panneau(X.abandonner, f2 => [h('p', { style: 'margin:0;line-height:1.45' }, X.abandonnerAide),
       h('button.btn.danger', { on: { click: async () => { b.arreter(); for (const e of avecSeance(seance, ps, coffre.liste('douleur'))) await changer(e, { supprime: true }); f2(); nav.retour(); } } }, X.abandonnerOui)]); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, X.abandonner)))]);
 
+  const b = bande(racine, seance, act, { titre: `${X.activites[act]} · ${nomDe(site)}`, sous: [ps.length ? X.nbPassages(ps.length, ps.filter(p => lire(p, 'resultat') === 'ok').length) : '', F.horsReseau].filter(Boolean).join(' · '), quitter: () => nav.retour(), menu, classe: 'falaise', sousTemps: X.sortieLibre }, () => ici({}));
+
   /** Un panneau facultatif se ferme seul après 5 s ; la barre le montre. */
   const barre5s = () => { const el = h('div.barre', h('span')); setTimeout(() => { if (el.isConnected) ici({}); }, 5000); return el; };
   /** @returns {HTMLElement} */
@@ -487,7 +489,7 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
     const l = vue.choisi ? coffre.trouver(vue.choisi) : undefined;
     if (l) {
       const bl = bilanLigne(l, psDe(l)), pr = marque(l.id, 'actif');
-      return h('div.bas.panneau-noter', { role: 'region', 'aria-label': X.noter },
+      return h('div.bas.panneau-noter', { role: 'region', 'aria-label': X.noter }, b.repos,
         h('div.tete-panneau', pastilleCote(l), h('span', { style: 'flex:1;display:flex;flex-direction:column;line-height:1.2;min-width:0' }, h('b', nomLigne(l)), h('span.petit', [F.essaisAvant(bl.essais), phraseHaut(l, bl)].filter(Boolean).join(' · '))),
           h('button.btn.petit-btn', { 'aria-pressed': String(pr), class: pr ? 'projet-oui' : '', on: { click: async () => { await basculerMarque(l.id, 'actif'); ici(vue); } } }, F.projet),
           h('button.btn.petit-btn', { on: { click: () => ici({}) } }, T.fermer)),
@@ -499,31 +501,29 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
     const p = coffre.trouver(vue.style ?? vue.jusquou ?? vue.ressenti ?? '');
     if (p && vue.style) {   // Q353 : la question attend une réponse, « Plus tard » la laisse au bilan
       const f = (/** @type {string} */ k) => async () => { await changer(p, { style: k }); ici({ ressenti: p.id }); };
-      return h('div.bas.panneau-noter', { role: 'region', 'aria-label': F.vueOuFlash }, h('div.tete-panneau', h('b', { style: 'flex:1' }, F.vueOuFlash), h('button.btn.petit-btn', { on: { click: () => ici({ ressenti: p.id }) } }, F.plusTard)),
+      return h('div.bas.panneau-noter', { role: 'region', 'aria-label': F.vueOuFlash }, b.repos, h('div.tete-panneau', h('b', { style: 'flex:1' }, F.vueOuFlash), h('button.btn.petit-btn', { on: { click: () => ici({ ressenti: p.id }) } }, F.plusTard)),
         h('span.petit', F.vueOuFlashAide), h('div.rangee', { style: 'flex-wrap:nowrap' }, h('button.btn', { style: 'flex:1', on: { click: f('a-vue') } }, F.aVue), h('button.btn', { style: 'flex:1', on: { click: f('flash') } }, F.flash)));
     }
     if (p && vue.jusquou) {
       const li = coffre.trouver(String(lire(p, 'bloc', '')));
-      if (li) return h('div.bas.panneau-noter', { role: 'region', 'aria-label': F.jusquOu }, h('div.tete-panneau', h('b', F.jusquOu), h('span.petit', F.jusquOuAide)), rangeePoint(li, 0, async k => { await changer(p, { pointHaut: k }); ici({}); }), barre5s());
+      if (li) return h('div.bas.panneau-noter', { role: 'region', 'aria-label': F.jusquOu }, b.repos, h('div.tete-panneau', h('b', F.jusquOu), h('span.petit', F.jusquOuAide)), rangeePoint(li, 0, async k => { await changer(p, { pointHaut: k }); ici({}); }), barre5s());
     }
-    if (p && vue.ressenti) return h('div.bas.panneau-noter', { role: 'region', 'aria-label': X.ressenti }, h('div.tete-panneau', h('b', X.commentCetait), h('span.petit', X.facultatif)),
+    if (p && vue.ressenti) return h('div.bas.panneau-noter', { role: 'region', 'aria-label': X.ressenti }, b.repos, h('div.tete-panneau', h('b', X.commentCetait), h('span.petit', X.facultatif)),
       h('div.rangee', { style: 'flex-wrap:nowrap' }, ...Object.entries(X.ressentis).map(([k, lib]) => h('button.btn.moyen', { on: { click: async () => { await changer(p, { ressenti: k }); ici({}); } } }, lib))), barre5s());
-    return h('div.bas.rangee', h('button.btn.douleur', { on: { click: () => panneauDouleur(id) } }, picto(ICO.eclair, { taille: 18, plein: true, trait: 1.5 }), X.douleur),
+    return h('div.bas.rangee.bas-seance', b.repos, h('button.btn.douleur', { on: { click: () => panneauDouleur(id) } }, picto(ICO.eclair, { taille: 16, plein: true, trait: 1.5 }), X.douleur),
+      h('button.btn', { 'data-nom': 'en-gros', on: { click: () => panneauEnGros(coffre.trouver(id) ?? seance, () => ici({})) } }, T.enGros.titre),
       h('button.btn.principal', { on: { click: async () => { b.arreter(); await changer(coffre.trouver(id) ?? seance, { fin: Date.now() }); nav.bilan(id); } } }, X.fin));
   };
 
   const liste = (/** @type {Element[]} */ l) => l.map(x => boutonLigne(x, psDe(x), choisir(x), { choisie: vue.choisi === x.id, secteur: nomSecteur(x) }));
   afficher(racine, h('section.ecran.seance', { 'data-ecran': `en-cours:${id}` },
-    h('header.entete.falaise', h('button.icone', { 'aria-label': X.quitter, on: { click: () => { b.arreterTic(); nav.retour(); } } }, '‹'),
-      h('div.titres', h('h1', { style: 'font-size:17px' }, `${X.activites[act]} · ${nomDe(site)}`), h('span.sous-titre', F.horsReseau)),
-      h('button.icone', { 'aria-label': X.laSeance, on: { click: menu } }, '⋯')),
     b.el,
     h('div.contenu', { style: 'gap:10px' },
       carteAuProgramme(seance, false, () => ici(vue)),
-      h('div.fil', { 'aria-label': X.fil }, h('b.fil-nb', X.nbPassages(ps.length, ps.filter(p => lire(p, 'resultat') === 'ok').length)),
-        ...ps.slice(-6).reverse().map(p => { const l = coffre.trouver(String(lire(p, 'bloc', ''))), r = String(lire(p, 'resultat', '')); return h('span.mini.falaise', { title: l ? nomLigne(l) : '' }, String(l ? longueursDe(l)[numeroDe(p) - 1]?.cote ?? lire(l, 'niveau', '') : '') || '?', h('span.point', { class: r }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗')); }),
-        h('span', { style: 'flex:1' }), ps.length > 0 && h('button.btn.petit-btn', { 'aria-label': X.annulerDernier, style: 'border-width:1px;border-color:var(--trait)', on: { click: annulerDernier } }, '↶')),
-      h('div.filtres', { role: 'group', 'aria-label': F.secteurs }, ...secteurs.map(s => h('button.puce', { 'aria-pressed': String(secteur === s.id), on: { click: () => choisirSecteur(s.id) } }, nomDe(s))),
+      unParUn.length > 0 && h('div.fil', { 'aria-label': X.fil },
+        ...unParUn.slice(-7).reverse().map(p => { const l = coffre.trouver(String(lire(p, 'bloc', ''))), r = String(lire(p, 'resultat', '')); return h('span.mini.falaise', { title: l ? nomLigne(l) : '' }, String(l ? longueursDe(l)[numeroDe(p) - 1]?.cote ?? lire(l, 'niveau', '') : '') || '?', h('span.point', { class: r }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗')); }),
+        h('span', { style: 'flex:1' }), h('button.btn.petit-btn', { 'aria-label': X.annulerDernier, style: 'border-width:1px;border-color:var(--trait)', on: { click: annulerDernier } }, '↶')),
+      h('div.filtres.une-ligne', { role: 'group', 'aria-label': F.secteurs }, ...secteurs.map(s => h('button.puce', { 'aria-pressed': String(secteur === s.id), on: { click: () => choisirSecteur(s.id) } }, nomDe(s))),
         secteurs.length > 0 && sansSecteur && h('button.puce', { 'aria-pressed': String(secteur === ''), on: { click: () => choisirSecteur('') } }, F.sansSecteur),
         h('button.puce.plus-secteur', { on: { click: () => editeurSecteur(idSite, undefined, s => { if (s) sessionStorage.setItem(cle, s.id); ici({}); }) } }, F.plusSecteur)),
       projets.length > 0 && h('section.carte', { 'data-nom': 'projets', style: 'gap:4px' }, h('div.ligne-titre-carte', h('b', F.projetsIci), h('span.petit', String(projets.length))), h('div.lignes.lignes-plates', ...liste(projets))),

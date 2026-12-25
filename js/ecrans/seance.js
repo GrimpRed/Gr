@@ -1,10 +1,10 @@
 // ▶ La séance (Gᴿ 0.1, page 21 de la toile) : la saisie de l'ancienne GrimpRed est
-// reprise telle quelle (Q255), sauf le chrono, qui devient une bande (Q258) :
-// durée de la séance, repos automatique après chaque passage noté (un toucher
-// l'arrête), ⏸ pause, ⏲ durée du repos. Noter au pouce (panneau en bas, grille qui
-// ne bouge pas, 4 tuiles par ligne), fil de séance avec ↶, blocs rangés par secteur
-// et repliables (R22), « + bloc », « + cote sans bloc », ressenti 5 s après ✓,
-// douleur, fin de séance → bilan. Jamais de message après un passage.
+// reprise telle quelle (Q255), sauf le chrono (Q258), refait en 1.5.1 (page 30) :
+// la durée de la séance en haut, seule et grande ; le repos automatique en une ligne
+// en bas, seulement quand il court ; ⏸ pause, ⏲ minuteur. Noter au pouce (panneau en
+// bas, grille qui ne bouge pas, 5 tuiles par ligne), fil de séance avec ↶, blocs rangés
+// et repliables (R22), « + bloc », « + cote sans bloc », ressenti 5 s après ✓, douleur,
+// « En gros », fin de séance → bilan. Jamais de message après un passage.
 
 import { ICO } from './tuiles.js';
 import { h, afficher, picto, PICTOS, panneau, message } from './dom.js';
@@ -13,20 +13,23 @@ import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { avecSeance } from '../noyau/retirer.js';
-import { duree, chrono, niveauConsolide } from '../noyau/calculs.js';
+import { duree, chrono, hm, niveauConsolide } from '../noyau/calculs.js';
 import { regleDe } from '../noyau/stats.js';
 import { COMMUNE, teinte } from '../noyau/echelles.js';
 import { grouper as grouperBlocs } from '../noyau/rangement.js';
 import { tuile, nomDuBloc, court } from './tuile.js';
+import { rangee } from './lumieres.js';
+import { panneauEnGros } from './engros.js';
+import { roue, nombres } from './roue.js';
 import { disciplinesDe, echelleDe, blocsDe, secteursDe, panneauBloc, couleurSalle } from './salles.js';
 import { vibrer } from '../adaptateurs/vibrer.js';
 import { garderEveille } from '../adaptateurs/eveil.js';
 import { preparerSon, bip, sonVoulu } from '../adaptateurs/son.js';
 import { boutonsForme, cleDuJour, formeDu, noterJour, rondForme } from './monjour.js';
 import { statut, etapesDe, prevuesEntre, minuit, plusJours } from '../noyau/plan.js';
-import { activiteDe, activitesProposees, affiche, choixActivite, classeAct, mesReussites, nomAct } from './plancommun.js';
+import { activiteDe, activitesProposees, affiche, choixActivite, mesReussites, nomAct } from './plancommun.js';
 import { carteDoigts } from './doigts.js';
-import { ecranMinuteur, minuteurEnCours, ticMinuteur } from './minuteur.js';
+import { ecranMinuteur, ticMinuteur } from './minuteur.js';
 import { ecranTests, nouvelleJourneeTests } from './tests.js';
 import { commencerPrevue, ecranCompetition, panneauCompetition } from './competition.js';
 import { boutonFiche, choisirExercice } from './bibliotheque.js';
@@ -158,11 +161,12 @@ export function demarrerSeance(fini, prevueChoisie) {
 
 /** Choix de la durée du repos par défaut d'une activité. @param {string} act @param {() => void} apres */
 function choisirRepos(act, apres) {
-  panneau(X.reposParDefaut, fermer => [
-    h('div.boites', { style: 'grid-template-columns:repeat(4,1fr)' }, ...[1, 2, 3, 4, 5, 6, 8, 10].map(m => h('button.boite', { 'aria-pressed': String(reposParDefaut(act) === m), style: 'min-height:48px;font-size:15px',
-      on: { click: () => { fixerRepos(act, m); fermer(); apres(); } } }, X.minutes(m)))),
-    h('p.petit', { style: 'margin:0' }, X.reposAideActivite(nomAct(act)))
-  ]);
+  roueRepos(X.reposParDefaut, reposParDefaut(act), m => { fixerRepos(act, m); apres(); }, X.reposAideActivite(nomAct(act)));
+}
+/** Un repos en minutes et secondes, sans liste fermée (1.5.1). @param {string} titre @param {number} m minutes @param {(m: number) => void} ok @param {string} [aide] */
+export function roueRepos(titre, m, ok, aide) {
+  const s = Math.round(m * 60);
+  roue(titre, [{ valeurs: nombres(0, 30, 1, n => `${n} min`), choix: Math.floor(s / 60) }, { valeurs: nombres(0, 45, 15, n => `${String(n).padStart(2, '0')} s`), choix: Math.round(s % 60 / 15) * 15 % 60 }], ([a, b]) => ok(Math.max(15, Number(a) * 60 + Number(b)) / 60), { aide });
 }
 
 /**
@@ -219,66 +223,66 @@ export function grouper(blocs, par, salle, act, echelle) {
 }
 
 /**
- * La bande (Q258) : durée · repos · pause · minuteur, commune à la séance et à la journée tests (1.1).
+ * Le haut de la séance (Q258, refait en 1.5.1, toile page 30, N1 et N11) : le lieu, puis la durée de la séance, seule et
+ * grande ; pause et ⏲. Le repos est une ligne à part (`repos`), à poser en tête de la barre du bas : elle n'apparaît que
+ * quand il court, et dit « À toi » à la fin. Commun à la séance, à la falaise, à la journée tests et à la compétition.
  * @param {HTMLElement} racine @param {Element} seance @param {string} act
- * @param {() => void} garder redessine l'écran tel quel @param {() => void} neuf redessine l'écran au repos (pause, retour du minuteur)
+ * @param {{titre: string, sous?: string, quitter: () => void, menu: () => void, nomMenu?: string, classe?: string, sousTemps?: string}} haut
+ * @param {() => void} neuf redessine l'écran au repos (pause, retour du minuteur)
  */
-export function bande(racine, seance, act, garder, neuf) {
+export function bande(racine, seance, act, haut, neuf) {
   clearInterval(minuterie);
-  const id = seance.id;
+  const id = seance.id, comp = act === 'competition';
   /** @type {Array<{debut: number, fin?: number}>} */
   const pauses = lire(seance, 'pauses', []);
   const enPause = pauses.some(p => !p.fin);
-  const cleRepos = 'repos-' + id;
-  const cleTotal = 'repos-total-' + id;
-  const finRepos = Number(sessionStorage.getItem(cleRepos) || 0);
-  const lancer = (/** @type {number} */ ms) => { sessionStorage.setItem(cleRepos, String(Date.now() + ms)); sessionStorage.setItem(cleTotal, String(ms)); };
-  const arreter = () => { clearInterval(minuterie); sessionStorage.removeItem(cleRepos); };
-  const affChrono = h('b.bande-temps', { 'aria-live': 'off' }, chrono(duree(seance)));
-  const affRepos = h('b.bande-temps');
-  const anneau = h('span.anneau-repos', { 'aria-hidden': 'true' });
-  const btnRepos = h('button.bande-repos', { 'aria-label': finRepos > Date.now() ? X.reposArreter : X.reposLancer(reposParDefaut(act)), on: { click: () => {
-    preparerSon();
-    if (Number(sessionStorage.getItem(cleRepos) || 0) > Date.now()) sessionStorage.removeItem(cleRepos); else lancer(reposParDefaut(act) * 60_000);
-    garder();
-  } } }, anneau, h('span.bande-col', h('span.bande-lib', reposAuto() ? X.reposAutoLib : X.reposBtn), affRepos));
+  const cleRepos = 'repos-' + id, cleTotal = 'repos-total-' + id, cleSonne = 'repos-sonne-' + id;
+  const finRepos = () => Number(sessionStorage.getItem(cleRepos) || 0);
+  const lancer = (/** @type {number} */ ms) => { sessionStorage.setItem(cleRepos, String(Date.now() + ms)); sessionStorage.setItem(cleTotal, String(ms)); sessionStorage.removeItem(cleSonne); tic(); };
+  const oublier = () => { sessionStorage.removeItem(cleRepos); sessionStorage.removeItem(cleSonne); };
+  const arreter = () => { clearInterval(minuterie); oublier(); };
+  const prevue = coffre.trouver(String(lire(seance, 'prevue', ''))), prevu = !comp && prevue ? Number(lire(prevue, 'duree', 0)) : 0;
+  const grand = h('b.temps-seance', { 'data-nom': 'duree-seance', class: enPause ? 'arretee' : '' }), lum = prevu ? rangee(16, 'fines') : null;
+  const lib = comp ? T.competition.bandeLib : enPause ? X.enPauseLib : X.seanceLib;
+  const affRepos = h('b.temps-repos'), motRepos = h('span.mot-repos'), lumRepos = rangee(24);
+  const fermerRepos = h('button.rond-nuit.petit-rond', { on: { click: () => { oublier(); tic(); } } }, '✕');
+  const repos = h('div.ligne-repos', { 'data-nom': 'repos', role: 'group', 'aria-label': X.reposBtn, hidden: true }, motRepos, affRepos, lumRepos.el, fermerRepos);
   const affMinuteur = h('span.bande-minuteur');
+  const btnMinuteur = h('button.rond-nuit.btn-minuteur', { 'aria-label': X.minuteur, on: { click: () => { clearInterval(minuterie); preparerSon(); ecranMinuteur(racine, neuf, { activite: act, seance: id }); } } }, picto(PICTOS.minuteur, { taille: 20 }), affMinuteur);
   const tic = () => {
-    affChrono.textContent = chrono(duree(seance));
+    const d = duree(seance), [heures, min] = hm(d).split(':');
+    if (grand.dataset.t !== hm(d)) { grand.dataset.t = hm(d); grand.replaceChildren(heures, h('span.deux-points', ':'), min); grand.setAttribute('aria-label', X.dureeDite(Number(heures), Number(min))); }
+    lum?.fait(d / (prevu * 60_000));
     const m = ticMinuteur();   // le minuteur continue derrière la séance, avec son bip
-    affMinuteur.textContent = m ?? '';
-    btnMinuteur.classList.toggle('en-cours', m !== null);
-    const fin = Number(sessionStorage.getItem(cleRepos) || 0);
-    const reste = fin - Date.now();
-    const total = Number(sessionStorage.getItem(cleTotal)) || reposParDefaut(act) * 60_000;
-    if (fin && reste > 0) {
-      affRepos.textContent = chrono(reste);
-      btnRepos.classList.add('en-cours');
-      anneau.style.setProperty('--p', String(Math.max(0, Math.min(1, reste / total))));
-    } else {
-      if (fin && reste <= 0) { sessionStorage.removeItem(cleRepos); vibrer(); if (sonVoulu()) bip(); }
-      affRepos.textContent = X.minutes(reposParDefaut(act));
-      btnRepos.classList.remove('en-cours');
-      anneau.style.setProperty('--p', '0');
-    }
+    affMinuteur.textContent = m ?? ''; btnMinuteur.classList.toggle('en-cours', m !== null);
+    const fin = finRepos(), reste = fin - Date.now(), total = Number(sessionStorage.getItem(cleTotal)) || reposParDefaut(act) * 60_000;
+    // « À toi » attend le passage suivant ou ✕ ; dix minutes après, il n'a plus rien à dire
+    if (fin && reste < -600_000) oublier();
+    const montre = finRepos() > 0, fini = montre && reste <= 0;
+    repos.hidden = !montre;
+    if (!montre) return;
+    repos.classList.toggle('fini', fini);
+    motRepos.textContent = fini ? X.reposFini : X.reposMot;
+    affRepos.textContent = fini ? X.aToi : chrono(Math.ceil(reste / 1000) * 1000);
+    fermerRepos.setAttribute('aria-label', fini ? T.fermer : X.reposArreter);
+    if (fini) { lumRepos.verte(); if (!sessionStorage.getItem(cleSonne)) { sessionStorage.setItem(cleSonne, 'oui'); vibrer(); if (sonVoulu()) bip(); } } else lumRepos.reste(reste / total);
   };
-  const btnMinuteur = h('button.bande-btn.bande-btn-minuteur', { 'aria-label': X.minuteur, on: { click: () => { clearInterval(minuterie); preparerSon(); ecranMinuteur(racine, neuf, { activite: act, seance: id }); } } }, picto(PICTOS.minuteur, { taille: 20 }), affMinuteur);
   tic();
-  if (!enPause || minuteurEnCours()) minuterie = window.setInterval(tic, 1000);
+  minuterie = window.setInterval(() => { if (grand.isConnected) tic(); }, 1000);
   const pause = async () => {
     const p = pauses.map(x => ({ ...x }));
-    if (enPause) /** @type {any} */ (p[p.length - 1]).fin = Date.now(); else { p.push({ debut: Date.now() }); sessionStorage.removeItem(cleRepos); }
-    await changer(seance, { pauses: p });
+    if (enPause) /** @type {any} */ (p[p.length - 1]).fin = Date.now(); else { p.push({ debut: Date.now() }); oublier(); }
+    await changer(coffre.trouver(id) ?? seance, { pauses: p });
     neuf();
   };
-  const comp = act === 'competition';
-  const el = h('div.bande', { class: classeAct(act) },
-    h('span.bande-col.bande-seance', h('span.bande-lib', comp ? T.competition.bandeLib : enPause ? X.enPauseLib : X.seanceLib), affChrono),
-    btnRepos,
-    // 1.3 : pas de pause en compétition, le temps ne court que pendant un tour
-    comp ? '' : h('button.bande-btn', { 'aria-label': enPause ? X.reprendre : X.pause, 'aria-pressed': String(enPause), on: { click: pause } }, enPause ? picto(PICTOS.lancer, { taille: 18, plein: true, trait: 1.5 }) : picto(PICTOS.pause, { taille: 18, trait: 3 })),
-    btnMinuteur);
-  return { el, lancer, arreter, arreterTic: () => clearInterval(minuterie) };
+  const el = h('header.entete.tete-seance', { class: haut.classe ?? '' },
+    h('div.rang-titre', h('button.icone', { 'aria-label': X.quitter, on: { click: () => { clearInterval(minuterie); haut.quitter(); } } }, '‹'),
+      h('div.titres', h('h1', haut.titre), haut.sous && h('span.sous-titre', haut.sous)), h('button.icone', { 'aria-label': haut.nomMenu ?? X.laSeance, on: { click: haut.menu } }, '⋯')),
+    h('div.rang-temps', grand, h('span.a-cote-temps', h('b', lib), lum?.el, (prevu > 0 || haut.sousTemps) && h('span', prevu > 0 ? X.surDuree(T.dureeTexte(prevu)) : haut.sousTemps)),
+      // 1.3 : pas de pause en compétition, le temps ne court que pendant un tour
+      !comp && h('button.rond-nuit', { 'aria-label': enPause ? X.reprendre : X.pause, 'aria-pressed': String(enPause), on: { click: pause } }, enPause ? picto(PICTOS.lancer, { taille: 18, plein: true, trait: 1.5 }) : picto(PICTOS.pause, { taille: 18, trait: 3 })),
+      btnMinuteur));
+  return { el, repos, lancer, arreter, arreterTic: () => clearInterval(minuterie) };
 }
 
 /**
@@ -300,10 +304,11 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   const grimpe = act === 'bloc' || act === 'voie';
   const salle = grimpe ? coffre.trouver(String(lire(seance, 'salle', ''))) : undefined;
   const echelle = salle ? echelleDe(salle, /** @type {any} */ (act)) : [];
-  const ps = passagesDe(id);
+  const ps = passagesDe(id), unParUn = ps.filter(p => !lire(p, 'enGros', false));   // 1.5.1 : « En gros » se corrige dans son panneau
   const ici = (/** @type {typeof vue} */ v = {}) => ecranSeance(racine, id, nav, { filtre: vue.filtre, ...v });
 
-  const b = bande(racine, seance, act, () => ici({ choisi: vue.choisi, cote: vue.cote, ressenti: vue.ressenti }), () => ici({}));
+  const nbPassages = grimpe && ps.length ? X.nbPassages(ps.length, ps.filter(p => lire(p, 'resultat') === 'ok').length) : '';
+  const b = bande(racine, seance, act, { titre: salle ? String(lire(salle, 'nom', '')) : nomAct(act), sous: [salle ? nomAct(act).toLowerCase() : '', nbPassages].filter(Boolean).join(' · '), quitter: () => nav.retour(), menu: () => menuSeance() }, () => ici({}));
   const lancerRepos = () => b.lancer(reposParDefaut(act) * 60_000);
 
   // noter
@@ -318,7 +323,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
     ici(r === 'ok' ? { ressenti: p.id } : {});
   };
   const annulerDernier = async () => {
-    const d = ps[ps.length - 1];
+    const d = unParUn[unParUn.length - 1];
     if (d) { const r = await supprimer([d]); ici({}); message(X.passageRetire, { annuler: async () => { await r(); ici({}); } }); }
   };
   // Q71 : ✎ du panneau d'un bloc = le passage (repos après un sec, assurage de ce passage)
@@ -373,13 +378,15 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   const replies = new Set(JSON.parse(sessionStorage.getItem(cleReplies) || '[]'));
   const basculer = (/** @type {string} */ cle) => { if (replies.has(cle)) replies.delete(cle); else replies.add(cle); sessionStorage.setItem(cleReplies, JSON.stringify([...replies])); ici({ choisi: vue.choisi, cote: vue.cote }); };
 
+  /** N2 : le rangement n'est plus sur l'écran ; il se choisit dans un panneau et il est retenu. */
+  const ranger = () => panneau(X.ranger, fermer => [h('div.boites.choix-rangement', { role: 'group', 'aria-label': X.ranger }, ...(/** @type {Rangement[]} */ (['secteur', 'ligne', 'couleur', 'niveau'])).map(r => h('button.boite.boite-fin', { 'aria-pressed': String(rangement === r), on: { click: () => { localStorage.setItem('gr-rangement', r); fermer(); ici({}); } } }, h('b', X.rangements[r]), h('span.petit', X.rangementsAide[r])))), h('p.petit', { style: 'margin:0' }, X.rangerAide)]);
+
   const coteSansBloc = () => panneau(X.coteSansBloc, fermer => [h('div.boites', { style: `grid-template-columns:repeat(${Math.min(echelle.length, 5)},1fr)` },
-    ...echelle.map(x => h('button.boite', { style: 'min-height:48px;font-size:17px', on: { click: () => { fermer(); ici({ cote: x.n }); } } }, x.n)))]);
+    ...echelle.map(x => h('button.boite', { style: 'min-height:48px;font-size:calc(17px*var(--t))', on: { click: () => { fermer(); ici({ cote: x.n }); } } }, x.n)))]);
 
   // fil de séance
   const fil = h('div.fil', { 'aria-label': X.fil },
-    h('b.fil-nb', X.nbPassages(ps.length, ps.filter(p => lire(p, 'resultat') === 'ok').length)),
-    ...ps.slice(-7).reverse().map(p => {  // Q31 : le plus récent à gauche, à côté du compteur
+    ...unParUn.slice(-8).reverse().map(p => {  // Q31 : le plus récent à gauche, à côté du compteur
       const b = coffre.trouver(String(lire(p, 'bloc', '')));
       const c = teinte(String(b ? lire(b, 'couleur', 'blanc') : 'blanc'), String(b ? lire(b, 'nuance', '') : ''));
       const r = String(lire(p, 'resultat', ''));
@@ -387,7 +394,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
         court(String(b ? lire(b, 'niveau', '') : lire(p, 'cote', ''))), h('span.point', { class: r }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗'));
     }),
     h('span', { style: 'flex:1' }),
-    ps.length > 0 && h('button.btn.petit-btn', { 'aria-label': X.annulerDernier, style: 'border-width:1px;border-color:var(--trait)', on: { click: annulerDernier } }, '↶'));
+    unParUn.length > 0 && h('button.btn.petit-btn', { 'aria-label': X.annulerDernier, style: 'border-width:1px;border-color:var(--trait)', on: { click: annulerDernier } }, '↶'));
 
   // bas de l'écran : panneau du bloc choisi, ressenti, ou Douleur · Fin
   /** @type {HTMLElement} */
@@ -397,7 +404,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
     const tous = choisi ? passagesDuBloc(choisi.id) : [];
     const ech = tous.filter(p => lire(p, 'resultat') === 'echec').length;
     const c = teinte(String(choisi ? lire(choisi, 'couleur', 'blanc') : 'blanc'), String(choisi ? lire(choisi, 'nuance', '') : ''));
-    bas = h('div.bas.panneau-noter', { role: 'region', 'aria-label': X.noter },
+    bas = h('div.bas.panneau-noter', { role: 'region', 'aria-label': X.noter }, b.repos,
       h('div.tete-panneau',
         h('span.mini.grand', { style: `background:${c.fond};color:${c.encre}` }, court(choisi ? String(lire(choisi, 'niveau', '')) : String(vue.cote))),
         h('span', { style: 'flex:1;display:flex;flex-direction:column;line-height:1.2' }, h('b', choisi ? nomDuBloc(choisi) : X.sansBloc(String(vue.cote))), h('span.petit', choisi ? (ech ? X.dejaEchecs(ech) : X.jamaisTente(act)) : X.coteSeule)),
@@ -410,7 +417,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
         act === 'voie' && h('button.btn.resultat.a-contour.crayon-ocre', { style: 'flex:0 0 52px', 'aria-label': X.passageTitre, on: { click: plus } }, '✎')));
   } else if (vue.ressenti) {
     const p = coffre.trouver(vue.ressenti);
-    bas = h('div.bas.panneau-noter', { role: 'region', 'aria-label': X.ressenti },
+    bas = h('div.bas.panneau-noter', { role: 'region', 'aria-label': X.ressenti }, b.repos,
       h('div.tete-panneau', h('b', X.commentCetait), h('span.petit', X.facultatif)),
       // Q154 : une seule rangée ; « À vue » s'ajoute quand c'est un flash (premier essai sur ce bloc)
       h('div.rangee', { style: 'flex-wrap:nowrap' },
@@ -419,8 +426,9 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       h('div.barre', h('span')));
     setTimeout(() => { if (racine.querySelector('.barre')) ici({}); }, 5000);
   } else {
-    bas = h('div.bas.rangee',
-      h('button.btn.douleur', { on: { click: douleur } }, picto(ICO.eclair, { taille: 18, plein: true, trait: 1.5 }), X.douleur),
+    bas = h('div.bas.rangee.bas-seance', b.repos,
+      h('button.btn.douleur', { on: { click: douleur } }, picto(ICO.eclair, { taille: 16, plein: true, trait: 1.5 }), X.douleur),
+      grimpe && h('button.btn', { 'data-nom': 'en-gros', on: { click: () => panneauEnGros(coffre.trouver(id) ?? seance, () => ici({})) } }, T.enGros.titre),
       h('button.btn.principal', { on: { click: async () => {
         clearInterval(minuterie);
         b.arreter();
@@ -441,24 +449,16 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   };
 
   afficher(racine, h('section.ecran.seance', { 'data-ecran': `en-cours:${id}` },
-    h('header.entete',
-      h('button.icone', { 'aria-label': X.quitter, on: { click: () => { clearInterval(minuterie); nav.retour(); } } }, '‹'),
-      h('h1', { style: 'font-size:16px;text-align:center' }, [nomAct(act), salle ? String(lire(salle, 'nom', '')) : ''].filter(Boolean).join(' · ')),
-      h('button.icone', { 'aria-label': X.laSeance, on: { click: menuSeance } }, '⋯')),
-    // Q258 : la bande (durée · repos · pause · minuteur)
     b.el,
     h('div.contenu', { style: 'gap:10px' },
       carteAuProgramme(seance, !grimpe && (activiteDe(act)?.etapes !== false || etapesDe(seance).length > 0), () => ici({ choisi: vue.choisi, cote: vue.cote })),
       act === 'maison' && affiche('doigts') && carteDoigts(racine, seance, () => ici({})),
       act === 'voie' && h('span.petit', X.assurageDuJour(X.assurages[/** @type {keyof typeof X.assurages} */ (lire(seance, 'assurage', 'moulinette'))] ?? '')),
-      grimpe && fil,
-      grimpe && salle && h('div.rangee-rangement',
-        h('span.petit', X.rangesPar),
-        h('div.segments', { role: 'group', 'aria-label': X.rangesPar },
-          ...(/** @type {Rangement[]} */ (['secteur', 'ligne', 'couleur', 'niveau'])).map(r => h('button', { 'aria-pressed': String(rangement === r), on: { click: () => { localStorage.setItem('gr-rangement', r); ici({}); } } }, X.rangements[r])))),
-      grimpe && salle && h('div.filtres.filtres-seance', { role: 'group', 'aria-label': X.filtres },
-        ...(/** @type {[string, string][]} */ ([['', T.salles.tout], ...(iNiveau >= 0 ? [['macote', X.filtreMaCote(niveau ?? '')]] : []), ['projets', X.filtreProjets], ['jamais', X.filtreJamais], ['retenter', X.filtreRetenter]]))
+      grimpe && unParUn.length > 0 && fil,
+      grimpe && salle && h('div.ligne-filtres', h('div.filtres.une-ligne', { role: 'group', 'aria-label': X.filtres },
+        ...(/** @type {[string, string][]} */ ([['', T.salles.tout], ...(iNiveau >= 0 ? [['macote', X.filtreMaCote]] : []), ['projets', X.filtreProjets], ['jamais', X.filtreJamais], ['retenter', X.filtreRetenter]]))
           .map(([k, lib]) => h('button.puce', { 'aria-pressed': String((vue.filtre ?? '') === k), on: { click: () => ici({ filtre: k }) } }, lib))),
+        h('button.btn.petit-btn.ranger-blocs', { 'aria-label': `${X.ranger} : ${X.rangements[rangement]}`, 'data-nom': 'ranger-blocs', on: { click: ranger } }, picto('M4 6h16M4 12h11M4 18h6', { taille: 20, trait: 2.4 }))),
       grimpe && salle && filtre && blocs.length === 0 && h('p.aide', X.filtreVide),
       grimpe && salle && groupes.length > 1 && groupes.map(groupe),
       grimpe && salle && groupes.length <= 1 && h('div.grille.grande',

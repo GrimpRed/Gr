@@ -80,6 +80,9 @@ export async function afficherReglages(racine, o, partie = 'reglages') {
     reglages: () => [
       h('div.groupe', h('span.titre', `${R.apparence} · ${R.autoAide}`),
         h('div.segments', { role: 'group', 'aria-label': R.apparence }, seg('auto', R.auto), seg('clair', R.clair), seg('sombre', R.sombre))),
+      h('div.groupe', h('span.titre', R.texte),
+        h('div.choix-texte', { role: 'group', 'aria-label': R.texte }, ...theme.TAILLES.map(k => h('button', { 'aria-pressed': String(theme.taille() === k), 'data-taille': k, on: { click: () => { theme.choisirTaille(k); ici(); } } }, h('span.nom-taille', R.tailles[k]), h('b', R.texteExemple), h('span.sous-taille', R.texteExemple2)))),
+        h('p.petit', { style: 'margin:0' }, R.texteAide)),
       h('div.groupe', h('span.titre', R.seance),
         h('div.lignes',
           interr(R.reposAuto, reposAuto(), v => fixerReposAuto(v), R.reposAutoAide),
@@ -105,7 +108,7 @@ export async function afficherReglages(racine, o, partie = 'reglages') {
       h('button.btn.principal', { on: { click: () => sauvegarder(racine, ici) } }, R.sauverMaintenant),
       h('div.lignes',
         ligne(R.rappel, R.frequences[String(etatSauv.rappel)] ?? R.frequences['7'], () => panneau(R.rappel, fermer => Object.entries(R.frequences).sort((a, b) => (Number(a[0]) || 999) - (Number(b[0]) || 999)).map(([v, lib]) =>
-          h('button.boite', { 'aria-pressed': String(Number(v) === etatSauv.rappel), style: 'min-height:48px;font-size:15px', on: { click: async () => { fermer(); await fixerRappel(Number(v)); ici(); } } }, lib))), R.rappelAide),
+          h('button.boite', { 'aria-pressed': String(Number(v) === etatSauv.rappel), style: 'min-height:48px;font-size:calc(15px*var(--t))', on: { click: async () => { fermer(); await fixerRappel(Number(v)); ici(); } } }, lib))), R.rappelAide),
         ligne(R.cle, secours ? R.revoir : R.creer, () => secours ? revoirCle(racine, ici) : creerCle(racine, { retour: ici, fini: ici }),
           secours ? (secours.verifiee ? R.cleVerifiee(new Date(secours.verifiee).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' })) : '') : R.cleACreer))],
     donnees: () => [

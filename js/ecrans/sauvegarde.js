@@ -123,9 +123,9 @@ export async function panneauCsv() {
   await coffre.toutOuvrir();
   const x = exporterCsv(coffre.tous(), proprietaire());
   panneau(T.csv.titre, fermer => [
-    h('p', { style: 'margin:0;font-size:14px;line-height:1.45;color:var(--gris)' }, T.csv.aide1, h('b', { style: 'color:var(--encre)' }, x.nom), T.csv.aide2),
+    h('p', { style: 'margin:0;font-size:calc(14px*var(--t));line-height:1.45;color:var(--gris)' }, T.csv.aide1, h('b', { style: 'color:var(--encre)' }, x.nom), T.csv.aide2),
     h('div.lignes-csv', ...Object.entries(x.lignes).map(([nom, n]) => h('span', `✓ ${nom} `, h('span.petit', `· ${T.csv.lignes(n)}`)))),
-    h('div.rappel', { style: 'display:block;font-size:13px;line-height:1.45;padding:10px 12px' }, T.csv.attention1, h('b', T.csv.attention2), T.csv.attention3),
+    h('div.rappel', { style: 'display:block;font-size:calc(13px*var(--t));line-height:1.45;padding:10px 12px' }, T.csv.attention1, h('b', T.csv.attention2), T.csv.attention3),
     h('button.btn.principal', { on: { click: async () => { fermer(); const r = await envoyer(x.nom, x.zip, 'application/zip', T.csv.titre); if (r !== 'annule') message(T.csv.pret); } } }, T.csv.exporter)
   ]);
 }
@@ -152,7 +152,7 @@ export async function ouvrirSauvegarde(racine, o, deja) {
  */
 function saisirMots(racine, f, cree, o) {
   const err = h('p.erreur', { role: 'alert' });
-  const suggestions = h('div.suggestions', { 'aria-live': 'polite' });
+  const suggestions = h('div.suggestions');
   /** @type {HTMLInputElement[]} */
   const champs = [];
   /** @type {HTMLElement[]} */
@@ -238,7 +238,7 @@ export function ecranResume(racine, c, o) {
     h('header.entete', o.retour && h('button.icone', { 'aria-label': T.retour, on: { click: o.retour } }, '‹'), h('h1', o.titre)),
     h('div.contenu',
       h('section.carte', { style: 'gap:8px' }, h('h2', R.revenu),
-        ...R.resume(r).map(x => h('span', { style: 'font-size:15px' }, x)),
+        ...R.resume(r).map(x => h('span', { style: 'font-size:calc(15px*var(--t))' }, x)),
         r.derniere ? h('span.petit', R.derniere(new Date(r.derniere).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'short' }))) : null),
       o.texte && h('p', { style: 'margin:0;line-height:1.45' }, o.texte)),
     h('div.bas', h('button.btn.principal', { on: { click: o.suite } }, o.bouton))));

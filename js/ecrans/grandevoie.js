@@ -6,7 +6,7 @@ import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
-import { chrono, duree } from '../noyau/calculs.js';
+import { duree, hm } from '../noyau/calculs.js';
 import { COTES_TOPO } from '../noyau/echelles.js';
 import * as F from '../noyau/falaise.js';
 import { roue, nombres } from './roue.js';
@@ -64,13 +64,12 @@ export function ecranGrandeVoie(racine, idSeance, idLigne, retour, vue = {}) {
   };
   const plus = async () => { const v = [...longueurs, { cote: '', longueur: 0 }]; await changerLongueurs(v); ici({ n: vue.n ?? (c.suivante || v.length) }); };
   // la bande : le temps de la séance, les longueurs, la pause
-  const pauses = /** @type {Array<{debut: number, fin?: number}>} */ (lire(s, 'pauses', [])), enPause = pauses.some(p => !p.fin), temps = h('b.bande-temps', chrono(duree(s)));
-  if (!enPause) minuterie = window.setInterval(() => { if (!temps.isConnected) { clearInterval(minuterie); return; } temps.textContent = chrono(duree(s)); }, 1000);
+  const pauses = /** @type {Array<{debut: number, fin?: number}>} */ (lire(s, 'pauses', [])), enPause = pauses.some(p => !p.fin), temps = h('b.temps-seance', { class: enPause ? 'arretee' : '' }, hm(duree(s)));
+  if (!enPause) minuterie = window.setInterval(() => { if (!temps.isConnected) { clearInterval(minuterie); return; } temps.textContent = hm(duree(s)); }, 1000);
   const pause = async () => { await changer(coffre.trouver(idSeance) ?? s, { pauses: enPause ? pauses.map(p => p.fin ? p : { ...p, fin: Date.now() }) : [...pauses, { debut: Date.now() }] }); ici(vue); };
   afficher(racine, h('section.ecran.seance', { 'data-ecran': `grande-voie:${idLigne}` },
-    h('header.entete.falaise', h('button.icone', { 'aria-label': T.retour, on: { click: quitter } }, '‹'), h('div.titres', h('h1', { style: 'font-size:18px' }, nomLigne(l)), h('span.sous-titre', [site ? String(lire(site, 'nom', '')) : '', resumeLongueurs(l)].filter(Boolean).join(' · ')))),
-    h('div.bande.falaise.trois', h('span.bande-col', h('span.bande-lib', enPause ? T.seance.enPauseLib : G.seance), temps), h('span.bande-col', h('span.bande-lib', G.longueurs), h('b.bande-temps', `${c.notees} / ${longueurs.length}`)),
-      h('button.bande-btn', { 'aria-label': enPause ? T.seance.reprendre : T.seance.pause, 'aria-pressed': String(enPause), on: { click: pause } }, enPause ? picto(PICTOS.lancer, { taille: 18, plein: true, trait: 1.5 }) : picto(PICTOS.pause, { taille: 18, trait: 3 }))),
+    h('header.entete.tete-seance.falaise', h('div.rang-titre', h('button.icone', { 'aria-label': T.retour, on: { click: quitter } }, '‹'), h('div.titres', h('h1', nomLigne(l)), h('span.sous-titre', [site ? String(lire(site, 'nom', '')) : '', resumeLongueurs(l)].filter(Boolean).join(' · ')))),
+      h('div.rang-temps', temps, h('span.a-cote-temps', h('b', enPause ? T.seance.enPauseLib : T.seance.seanceLib), h('span', `${G.longueurs} ${c.notees} / ${longueurs.length}`)), h('button.rond-nuit', { 'aria-label': enPause ? T.seance.reprendre : T.seance.pause, 'aria-pressed': String(enPause), on: { click: pause } }, enPause ? picto(PICTOS.lancer, { taille: 18, plein: true, trait: 1.5 }) : picto(PICTOS.pause, { taille: 18, trait: 3 })))),
     h('div.contenu',
       h('section.carte', { 'data-nom': 'longueurs', style: 'gap:2px' }, h('div.ligne-titre-carte', h('b', G.longueurs), avec.length > 0 && h('span.petit', G.avec(avec.join(', ')))),
         ...longueurs.map((y, i) => { const p = c.notes[i], cette = n === i + 1; return h('button.ligne-longueur.toucher', { 'aria-pressed': String(cette), on: { click: () => ici(cette && vue.n ? {} : { n: i + 1 }) } }, h('b', G.L(i + 1)), h('span.cote-ligne', y.cote || G.sansCote),
@@ -82,7 +81,7 @@ export function ecranGrandeVoie(racine, idSeance, idLigne, retour, vue = {}) {
         h('span', { style: 'flex:1;display:flex;flex-direction:column;line-height:1.25' }, h('b', G.longueurN(n)), h('span.petit', G.touche)),
         note && h('button.btn.petit-btn', { 'aria-label': G.effacer, on: { click: async () => { const r = await supprimer([note]); ici(); message(G.effacee, { annuler: async () => { await r(); ici(); } }); } } }, '✕')),
       h('div.segments', { role: 'group', 'aria-label': X.assurage }, ...(/** @type {const} */ ([['tete', G.tete], ['second', G.second]])).map(([k, t]) => h('button', { 'aria-pressed': String(assurage === k), on: { click: () => ici({ n, assurage: k }) } }, t))),
-      h('div.rangee', { style: 'flex-wrap:nowrap' }, h('button.btn.resultat.ok', { style: 'font-size:16px', on: { click: () => noter('ok') } }, `✓ ${G.reussie}`), h('button.btn.resultat.echec', { style: 'font-size:16px', on: { click: () => noter('echec') } }, `✗ ${G.pasReussie}`)),
+      h('div.rangee', { style: 'flex-wrap:nowrap' }, h('button.btn.resultat.ok', { style: 'font-size:calc(16px*var(--t))', on: { click: () => noter('ok') } }, `✓ ${G.reussie}`), h('button.btn.resultat.echec', { style: 'font-size:calc(16px*var(--t))', on: { click: () => noter('echec') } }, `✗ ${G.pasReussie}`)),
       h('span.petit', G.compte))));
 }
 

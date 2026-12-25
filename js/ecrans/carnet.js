@@ -50,6 +50,7 @@ export function ongletCarnet(racine, nav) {
     const ligneAjout = (/** @type {Node} */ ico, /** @type {string} */ lib, /** @type {string} */ sous, /** @type {() => void} */ f, /** @type {string} */ nom) => h('button.ligne', { 'data-nom': nom, on: { click: () => { fermer(); f(); } } }, ico, h('span.lib', lib, h('span.petit', sous)), h('span.val', '›'));
     return [h('div.lignes',
       ligneAjout(h('span.lettre-act.bloc', picto(PICTOS.lancer, { taille: 15, plein: true, trait: 1.5 })), C.seancePassee, C.seancePasseeAide, () => nouvelleSeancePassee(racine, nav.revenir), 'ajout-seance'),
+      ligneAjout(h('span.lettre-act.jour', picto(PICTOS.lune, { taille: 15, trait: 2.2 })), C.unJour, C.unJourAide, () => choisirJour(nav.revenir), 'ajout-jour'),
       affiche('competition') && ligneAjout(h('span.lettre-act.competition', '◆'), T.competition.titre, T.competition.apresCoupAide, () => panneauCompetition('apres', {}, s => ecranTours(racine, s.id, () => seancePassee(racine, s.id, nav.revenir))), 'ajout-competition'),
       ...(affiche('journal') ? SORTES_ENTREE : []).map(s => ligneAjout(lettreEntree(s), X.sortes[s], X.sortesAide[s], () => editeurEntree(racine, s, nav.revenir), `ajout-${s}`)),
       ligneAjout(h('span.lettre-act.douleur', '+'), T.sante.ouvrirEpisode, C.episodeAide, () => editeurEpisode(racine, nav.revenir), 'ajout-episode')),
@@ -136,8 +137,10 @@ export function ongletCarnet(racine, nav) {
     const fs = ['tout', 'etoile'].includes(vue.filtre) ? moments.filter(m => memeJour(m.t, d0)) : [];
     const j = jourDe(cle);
     const aJour = !!j && (Number(lire(j, 'nuit', 0)) > 0 || Number(lire(j, 'forme', 0)) > 0);
+    // 1.5.1 (Red) : un jour sans séance ni entrée n'apparaît pas ; sa nuit, sa forme et ses douleurs se lisent avec « Corps »
     const vide = !ss.length && !ds.length && !ms.length && !es.length && !vs.length && !fs.length;
-    if (vide && vue.filtre !== 'tout' && !(vue.filtre === 'corps' && (aJour || dsJour.length))) return null;
+    if (vue.filtre === 'tout' && !ss.length && !ms.length && !es.length && !vs.length && !fs.length) return null;
+    if (vide && !(vue.filtre === 'corps' && (aJour || dsJour.length))) return null;
     const aujourdhui = cleDuJour(maintenant) === cle;
     return h('section.jour-fil', { 'data-jour': cle },
       h('button.tete-jour', { 'aria-label': C.monJourDe(date(d0, { weekday: 'long', day: 'numeric' })), on: { click: () => panneauJour(cle, nav.revenir) } },
@@ -158,13 +161,20 @@ export function ongletCarnet(racine, nav) {
         h('button.btn.petit-btn.fleche-nav', { 'aria-label': C.semainePrecedente, on: { click: () => { vue.decalage--; nav.revenir(); } } }, '‹'),
         h('span.resume-semaine', h('b', vue.decalage === 0 ? C.cetteSemaine : C.semaineDu(date(debut, { day: 'numeric', month: 'short' }))), h('span.petit', C.resume(nbSeances, hm(temps)))),
         vue.decalage < 0 ? h('button.btn.petit-btn.fleche-nav', { 'aria-label': C.semaineSuivante, on: { click: () => { vue.decalage++; nav.revenir(); } } }, '›') : h('span', { style: 'width:44px' })),
-      h('div.filtres.serres', { role: 'group', 'aria-label': C.filtrer },
+      h('div.filtres.une-ligne', { role: 'group', 'aria-label': C.filtrer },
         ...filtres.map(([k, lib]) => h('button.puce', { 'aria-pressed': String(vue.filtre === k), 'aria-label': k === 'etoile' ? C.momentsForts : undefined, on: { click: () => { vue.filtre = k; nav.revenir(); } } }, lib))),
       ...(blocs.length ? blocs : [h('div.vide', picto(PICTOS.carnet, { taille: 28 }), h('strong', C.videTitre), h('span', vue.filtre === 'etoile' ? C.videEtoiles : C.vide))]),
       vue.filtre === 'etoile' && mem && mem.otes.length > 0 && h('button.btn.petit-btn.discret', { 'data-nom': 'retires', on: { click: () => panneauRetires(nav.revenir) } }, X.retires(mem.otes.length)),
       vue.decalage < 0 && h('button.btn.moyen', { on: { click: () => { vue.decalage = 0; nav.revenir(); } } }, C.revenirCetteSemaine),
       versBilan(racine, nav.revenir, { periode: mesCycles().length ? 'cycle' : 'saison' }))
   ];
+}
+
+/** 1.5.1 : un jour vide n'a plus de ligne ; on choisit la date pour noter sa nuit ou sa forme. @param {() => void} apres */
+function choisirJour(apres) {
+  const hier = new Date(); hier.setDate(hier.getDate() - 1);
+  panneau(C.unJour, fermer => { const d = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: cleDuJour(hier.getTime()), max: cleDuJour() }));
+    return [h('label.champ', C.quelJour, d), h('button.btn.principal', { on: { click: () => { if (!d.value) return; fermer(); panneauJour(d.value, apres); } } }, C.ouvrirJour)]; });
 }
 
 /** Mon jour d'un jour passé : nuit et forme se notent aussi après coup. @param {string} cle @param {() => void} apres */

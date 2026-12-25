@@ -18,6 +18,7 @@ import { bilanLigne, numeroDe } from '../noyau/falaise.js';
 import { changeable, estGrimpe } from '../noyau/activites.js';
 import { activiteDe, activitesProposees, classeAct, lettreAct, mesSeances, nomAct } from './plancommun.js';
 import { disciplinesDe } from './salles.js';
+import { carteEnGros, compteur } from './engros.js';
 import { carteResultats } from './tests.js';
 import { carteResultatsComp, ligneClassement, nomCompetition } from './competition.js';
 
@@ -38,8 +39,9 @@ const heure = (t) => new Date(t).toLocaleTimeString('fr-BE', { hour: '2-digit', 
  * @param {HTMLElement} racine
  * @param {string} id
  * @param {() => void} retour
+ * @param {{unParUn?: () => void}} [o] une séance passée peut aussi se noter bloc par bloc
  */
-export function ecranBilan(racine, id, retour) {
+export function ecranBilan(racine, id, retour, o = {}) {
   const seance = coffre.trouver(id);
   if (!seance) { retour(); return; }
   const act = String(lire(seance, 'activite', 'bloc'));
@@ -58,6 +60,8 @@ export function ecranBilan(racine, id, retour) {
   const journee = journeeDe(seance);
   /** @type {Record<string, string>} */
   const styles = {};
+  // 1.5.1 (N7) : compter par cote, ce qui n'a pas été noté bloc par bloc
+  const grimpe = act === 'bloc' || act === 'voie', gros = grimpe ? compteur(seance) : null;
   const mesProjets = coffre.liste('projet').filter(p => p.carnet === monCarnet());
 
   // effort : jauge A'
@@ -73,7 +77,7 @@ export function ecranBilan(racine, id, retour) {
   // forme : celle de Mon jour, le jour de la séance ; un toucher la change
   const jour = jourDe(cleDuJour(Number(lire(seance, 'debut', Date.now()))));
   const forme = jour ? Number(lire(jour, 'forme', 0)) : 0;
-  const ligneForme = h('button.ligne', { on: { click: () => panneauForme(cleDuJour(Number(lire(seance, 'debut', Date.now()))), () => ecranBilan(racine, id, retour)) } },
+  const ligneForme = h('button.ligne', { on: { click: () => panneauForme(cleDuJour(Number(lire(seance, 'debut', Date.now()))), garderEtRevenir) } },
     forme ? h('span.pastille-forme', { style: `background:${FORME[forme - 1].fond}` }, batterie(FORME[forme - 1].w)) : null,
     h('span.lib', B.forme, h('span.petit', forme ? T.jour.formes[/** @type {'1'} */ (String(forme))] : T.jour.pasNotee)), h('span.val', '›'));
 
@@ -102,10 +106,10 @@ export function ecranBilan(racine, id, retour) {
     const choix = ok ? T.seance.ressentis : B.causes;
     const cible = ok ? etat.ressentis : etat.causes;
     const groupe = h('div.rangee', { role: 'group', 'aria-label': ok ? B.aisance : B.cause, style: 'gap:6px' });
-    groupe.append(...Object.entries(choix).map(([k, lib]) => h('button.boite', { 'aria-pressed': 'false', style: 'flex:none;padding:0 12px;min-height:40px;font-size:13px',
+    groupe.append(...Object.entries(choix).map(([k, lib]) => h('button.boite', { 'aria-pressed': 'false', style: 'flex:none;padding:0 12px;min-height:40px;font-size:calc(13px*var(--t))',
       on: { click: (/** @type {Event} */ e) => { cible[p.id] = cible[p.id] === k ? '' : k; groupe.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === e.currentTarget && cible[p.id] === k))); } } }, lib)));
     return h('div', { style: 'padding:10px 14px;border-top:1px solid var(--sep);display:flex;flex-direction:column;gap:8px' },
-      h('div', { style: 'display:flex;align-items:center;gap:10px;font-size:14px' },
+      h('div', { style: 'display:flex;align-items:center;gap:10px;font-size:calc(14px*var(--t))' },
         // V9 (0.6.5) : le résultat en petit rond devant, comme dans le fil
         h('span.marque-ligne', { class: ok ? 'ok' : 'echec', 'aria-hidden': 'true' }, ok ? '✓' : '✗'),
         h('span.mini', { style: `background:${c.fond};color:${c.encre}` }, court(String(b ? lire(b, 'niveau', '') : lire(p, 'cote', '')))),
@@ -141,7 +145,8 @@ export function ecranBilan(racine, id, retour) {
       h('button.btn.principal', { on: { click: async () => {
         const d = regler(Number(lire(seance, 'debut', 0)), deb.value); let f = regler(Number(lire(seance, 'debut', 0)), fin.value);
         if (f <= d) f += 86_400_000;
-        await changer(seance, { debut: d, fin: f }); fermer(); ecranBilan(racine, id, retour);
+        await ecrire(Boolean(lire(seance, 'bilanFait', false)));
+        await changer(/** @type {Element} */ (coffre.trouver(id)), { debut: d, fin: f }); fermer(); ecranBilan(racine, id, retour, o);
       } } }, T.enregistrer)];
   });
 
@@ -155,9 +160,11 @@ export function ecranBilan(racine, id, retour) {
     const lieu = !estGrimpe(a.cle) ? undefined : convient(salle) ? salle : dernier ? coffre.trouver(String(lire(dernier, 'salle', ''))) : coffre.liste('salle').find(convient);
     const dehors = lieu?.type === 'site';
     await changer(/** @type {Element} */ (coffre.trouver(id)), { activite: a.cle, salle: lieu?.id ?? '', falaise: dehors, assurage: a.cle === 'voie' ? assurageDe(lieu?.id ?? '', dehors, id) : '' });
-    message(T.activites.changee(a.nom)); ecranBilan(racine, id, retour);
+    message(T.activites.changee(a.nom)); ecranBilan(racine, id, retour, o);
   } } }, lettreAct(a.cle), h('span.lib', a.nom), h('span.val', a.cle === act ? '✓' : ''))))]);
 
+  /** 1.5.1 (AU3) : après un panneau (forme, douleur), l'écran se redessine ; ce qui est déjà choisi ou écrit est gardé. */
+  const garderEtRevenir = async () => { await ecrire(Boolean(lire(seance, 'bilanFait', false))); ecranBilan(racine, id, retour, o); };
   /** @param {boolean} fait */
   const enregistrer = async (fait) => { await ecrire(fait); retour(); };
   /** @param {boolean} fait */
@@ -169,6 +176,7 @@ export function ecranBilan(racine, id, retour) {
     for (const k of /** @type {const} */ (['appris', 'prochaineFois', 'distance', 'denivele', 'nombre'])) if (etat[k] !== String(lire(s, k, ''))) v[k] = etat[k].trim();
     if (falaise) Object.assign(v, journee);
     await changer(s, v);
+    await gros?.enregistrer();
     for (const [idp, st] of Object.entries(styles)) { const p = coffre.trouver(idp); if (p && st) await changer(p, { style: st }); }
     for (const e of ps) {
       const p = coffre.trouver(e.id) ?? e;
@@ -217,17 +225,19 @@ export function ecranBilan(racine, id, retour) {
       h('section.carte', h('h2', B.effort, h('span.petit', B.facultatif)),
         jauge, h('div', { style: 'display:flex;justify-content:space-between', class: 'petit' }, h('span', B.tresFacile), h('span', B.maximal)),
         h('div.lignes.lignes-plates', ligneForme)),
+      gros && carteEnGros(gros, !ps.length || ps.every(p => lire(p, 'enGros', false))),
+      grimpe && !ps.length && o.unParUn && h('div.lignes', h('button.ligne', { 'data-nom': 'un-par-un', on: { click: async () => { await ecrire(false); o.unParUn?.(); } } }, h('span.lib', T.enGros.unParUn, h('span.petit', T.enGros.unParUnAide)), h('span.val', '›'))),
       falaise && carteStyles(ps, styles),
       falaise && carteJournee(journee, act === 'bloc' ? 'bloc' : 'voie'),
       // Q79 : douleurs
       h('section.carte', { style: 'flex-direction:row;align-items:center;gap:10px' },
         h('b', { style: 'flex:1' }, douleurs.length ? `${T.seance.douleur} : ${douleurs.map(d => `${T.seance.zones[/** @type {keyof typeof T.seance.zones} */ (lire(d, 'zone', 'autre'))].toLowerCase()} ${lire(d, 'intensite', 0)}/10`).join(', ')}` : B.aucuneDouleur),
-        h('button.btn.ajout.petit-btn', { 'aria-label': T.seance.noterDouleur, on: { click: () => panneauDouleur(id, () => ecranBilan(racine, id, retour), finT || debut) } }, '+')),
+        h('button.btn.ajout.petit-btn', { 'aria-label': T.seance.noterDouleur, on: { click: () => panneauDouleur(id, garderEtRevenir, finT || debut) } }, '+')),
       notes.length > 0 && h('section.carte', { 'data-nom': 'ce-que-jai-fait' }, h('h2', T.activites.ceQueJaiFait), h('div.rangee', { style: 'align-items:flex-end' }, ...notes)),
       aPreciser.length > 0 && h('section.repli', { 'open-repli': '' }, h('div.tete', { style: 'min-height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--tete);font-weight:700' }, h('span', { style: 'flex:1' }, B.completer), h('span.resume', B.aPreciser(aPreciser.length))), ...aPreciser.map(lignePassage)),
       // Q154 : les premières réussites de la séance, avec flash, à vue ou après travail
       premieres.length > 0 && h('section.carte', { style: 'gap:6px' }, h('h2', B.premieres),
-        ...premieres.map(p => { const b = coffre.trouver(String(lire(p, 'bloc', ''))); return h('div', { style: 'display:flex;align-items:center;gap:10px;font-size:14px;min-height:32px' },
+        ...premieres.map(p => { const b = coffre.trouver(String(lire(p, 'bloc', ''))); return h('div', { style: 'display:flex;align-items:center;gap:10px;font-size:calc(14px*var(--t));min-height:32px' },
           h('span', { style: 'flex:1;font-weight:600' }, b ? nomDuBloc(b) : ''), h('span.pilule-style', styleDe(p))); })),
       echoues.length > 0 && h('section.carte', h('h2', B.projets), h('p.petit', { style: 'margin:0' }, B.projetsAide), projetsZone),
       // Q80 : « Pour la prochaine fois » avant « Ce que j'ai appris »

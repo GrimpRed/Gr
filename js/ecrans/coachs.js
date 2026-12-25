@@ -198,7 +198,7 @@ export function ficheCoach(racine, id, retour, vue = {}) {
           cycles.length > montres.length && h('button.ligne', { on: { click: () => ficheCoach(racine, id, retour, { tous: true }) } }, h('span.lib', C.plusAnciens(cycles.length - montres.length)), h('span.val', '▾'))) : h('p.phrase-stat', C.aucunProgramme)),
       h('section.carte', { 'data-nom': 'ressenti' }, h('div.tete-stat', h('b', C.ressenti), r.n > 0 && h('span.mot', C.surCinq(un(r.tout))), info(C.ressenti, C.ressentiAide)),
         ...(r.n ? K.RESSENTIS.map(k => h('div.ligne-barre.large.mauve', h('span.lib', C.points[k][0]), h('span.barre-obj', h('span', { style: `width:${r.par[k] / 5 * 100}%` })), h('b', r.par[k] ? un(r.par[k]) : '—'))) : []), h('p.phrase-stat', r.n ? C.ressentiMoyenne(r.n) : C.ressentiVide)),
-      h('section.carte', { 'data-nom': 'note' }, h('div.ligne-titre-carte', h('b.titre-stat', C.note), h('button.btn.petit-btn.crayon-fiche', { 'aria-label': C.note, on: { click: ecrireNote } }, picto(ICO.crayon, { taille: 16 }))), h('p', { style: 'margin:0;white-space:pre-line;line-height:1.45;font-size:15px' }, note || C.noteVide), h('span.petit', C.prive)),
+      h('section.carte', { 'data-nom': 'note' }, h('div.ligne-titre-carte', h('b.titre-stat', C.note), h('button.btn.petit-btn.crayon-fiche', { 'aria-label': C.note, on: { click: ecrireNote } }, picto(ICO.crayon, { taille: 16 }))), h('p', { style: 'margin:0;white-space:pre-line;line-height:1.45;font-size:calc(15px*var(--t))' }, note || C.noteVide), h('span.petit', C.prive)),
       h('button.btn.principal', { 'data-nom': 'comparer', on: { click: retour } }, C.comparer))));
 }
 

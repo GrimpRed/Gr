@@ -12,6 +12,7 @@ import { COMMUNE, INCLINAISONS } from '../noyau/echelles.js';
 import { finCycle, genreCycle, minuit, plusJours } from '../noyau/plan.js';
 import { saisonDe, saisonNommee } from '../noyau/cap.js';
 import { chargeur } from '../noyau/surveiller.js';
+import { colonneTaux, nombres, roueEnLigne } from './roue.js';
 import * as N from '../noyau/stats.js';
 import { moisSaison } from './cap.js';
 import { affiche, classeAct, date, horsCharge, mesActivites, mesCycles, mesPrevues, mesReussites, mesSeances, nomAct, nomCycle, pastilleMot, touteLaCarriere } from './plancommun.js';
@@ -135,11 +136,11 @@ function carteNiveau(x, de, a, ici) {
         h('span.mot-niveau', { class: e.mot }, e.mot === 'ancien' ? S.auLe(jm(e.derniere)) : S.mots[e.mot]),
         e.courbe.length > 1 ? escalier(e.courbe.map(p => ({ t: p.t, v: p.r })), { classe: `${k.classe}${gris ? ' ancien' : ''}`, de, a, aria: S.courbe(k.lib) }) : null),
       h('span.bas-niveau', e.manque ? S.pasEncore(e.manque.n, e.manque.sur, k.d === 'voie') : e.mot === 'ancien' ? S.ancien : S.depuis(jm2(e.depuis, a)),
-        !gris && e.vers && h('span.vers-niveau', S.vers(e.vers.cote, e.vers.n, e.vers.sur), h('span.barre-obj.nuit', h('span', { style: `width:${Math.round(e.vers.n / e.vers.sur * 100)}%` })))));
+        !gris && e.vers && h('span.vers-niveau', `${S.vers(e.vers.cote, e.vers.n, e.vers.sur)}${e.vers.taux && e.vers.pct !== null ? S.versTaux(e.vers.pct, e.vers.taux) : ''}`, h('span.barre-obj.nuit', h('span', { style: `width:${Math.round(e.vers.n / e.vers.sur * 100)}%` })))));
   };
   const rb = maRegle('bloc'), rv = maRegle('voie');
   return h('section.carte-nuit-niveau', { 'data-nom': 'niveau' },
-    h('div.tete-stat', h('b', S.monNiveau), h('button.info.nuit', { 'aria-label': `${T.aide.commentCalcule} : ${S.monNiveau}`, on: { click: () => panneau(S.monNiveau, () => S.niveauAide(`${S.bloc.toLowerCase()}, ${S.regleTexte(rb.n, rb.semaines, false)}`, `${S.voie.toLowerCase()}, ${S.regleTexte(rv.n, rv.semaines, true)}`, N.plateauDe(monProfil())).map(t => h('p', { style: 'margin:0;line-height:1.5' }, t))) } }, 'ⓘ'),
+    h('div.tete-stat', h('b', S.monNiveau), h('button.info.nuit', { 'aria-label': `${T.aide.commentCalcule} : ${S.monNiveau}`, on: { click: () => panneau(S.monNiveau, () => S.niveauAide(`${S.bloc.toLowerCase()}, ${S.regleTexte(rb.n, rb.semaines, false)}${T.auTaux(rb.taux)}`, `${S.voie.toLowerCase()}, ${S.regleTexte(rv.n, rv.semaines, true)}${T.auTaux(rv.taux)}`, N.plateauDe(monProfil())).map(t => h('p', { style: 'margin:0;line-height:1.5' }, t))) } }, 'ⓘ'),
       h('button.btn.petit-btn.contour-nuit', { 'data-nom': 'ma-regle', on: { click: () => panneauRegle(x, a, ici) } }, `${S.maRegle} ›`)),
     ...(l.length ? l.map(ligne) : [h('span.bas-niveau', S.pasEncore(0, rb.n, false))]));
 }
@@ -155,18 +156,20 @@ function panneauRegle(x, a, ici) {
   const phrase = (/** @type {typeof avant} */ g) => `${cote('bloc', g.bloc)}, ${cote('voie', g.voie)}`;
   const texteAvant = phrase(avant);
   panneau(S.regleTitre, fermer => {
-    const zone = h('div.zone-regle');
+    const zone = h('div.zone-regle'), boiteApercu = h('div.apercu-regle', { role: 'status', 'data-nom': 'apercu-regle' });
+    const apercu = () => boiteApercu.replaceChildren(h('b', S.avecRegle(phrase(r))), h('span.petit', S.avantRegle(texteAvant)));
     const dessiner = () => {
-      /** @param {'bloc'|'voie'} d @param {'n'|'semaines'} k @param {readonly number[]} vals @param {(v: number) => string} f @param {string} lib */
-      const seg = (d, k, vals, f, lib) => h('div.segments', { role: 'group', 'aria-label': `${S[d]} : ${lib}` }, ...vals.map(v => h('button', { 'aria-pressed': String(r[d][k] === v), on: { click: () => { r[d][k] = v; dessiner(); } } }, f(v))));
-      zone.replaceChildren(...(/** @type {const} */ (['bloc', 'voie'])).flatMap(d => [h('span.pilule-act', { class: d }, S[d]), h('span.etiquette', S.differents), seg(d, 'n', N.REGLE_N, String, S.differents), h('span.etiquette', S.surLes), seg(d, 'semaines', N.REGLE_SEMAINES, S.semaines, S.surLes)]),
+      // 1.5.1 : des roues, plus de liste fermée ; seul l'aperçu se redessine quand on tourne
+      zone.replaceChildren(...(/** @type {const} */ (['bloc', 'voie'])).flatMap(d => [h('span.pilule-act', { class: d }, S[d]),
+        roueEnLigne(S[d], [{ valeurs: nombres(...N.REGLE_N), choix: r[d].n }, { valeurs: nombres(...N.REGLE_SEMAINES, 1, S.semCourt), choix: r[d].semaines }, colonneTaux(r[d].taux)], ([a, b, t]) => { r[d] = { n: Number(a), semaines: Number(b), taux: Number(t) }; apercu(); }, { entetes: [S.differents, S.surLes, S.auMoins], nom: `regle-${d}` })]), h('span.petit', S.tauxAide),
         // Q416 (Red) : au bout de combien de temps dire « plateau »
-        h('span.etiquette', S.plateauApres), h('div.segments', { role: 'group', 'aria-label': S.plateauApres }, ...N.PLATEAUX.map(v => h('button', { 'aria-pressed': String(plateau === v), on: { click: () => { plateau = v; dessiner(); } } }, S.semCourt(v)))), h('span.petit', S.plateauAide),
-        h('div.apercu-regle', { role: 'status', 'data-nom': 'apercu-regle' }, h('b', S.avecRegle(phrase(r))), h('span.petit', S.avantRegle(texteAvant))));
+        h('span.etiquette', S.plateauApres), roueEnLigne(S.plateauApres, [{ valeurs: nombres(...N.PLATEAU_BORNES, 1, S.semaines), choix: plateau }], ([v]) => { plateau = Number(v); }, { nom: 'plateau' }), h('span.petit', S.plateauAide),
+        boiteApercu);
+      apercu();
     };
     dessiner();
     const garder = async () => {
-      const p = monProfil(), v = { regleNiveau: r, plateauSemaines: plateau };
+      const p = monProfil(), v = { regleNiveau: structuredClone(r), plateauSemaines: plateau };
       if (p) await changer(p, v); else await ajouter('profil', v);
       fermer(); ici(); message(S.regleGardee);
     };

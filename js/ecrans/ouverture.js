@@ -87,7 +87,7 @@ export async function demarrer(racine, fini, o = {}) {
       h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: comment } }, '‹'), h('h1', T.sans.titre)),
       h('div.contenu',
         h('div.rappel',
-          h('b', { style: 'font-size:17px;display:flex;align-items:center;gap:8px' }, picto(PICTOS.alerte, { taille: 20 }), T.sans.quoi),
+          h('b', { style: 'font-size:calc(17px*var(--t));display:flex;align-items:center;gap:8px' }, picto(PICTOS.alerte, { taille: 20 }), T.sans.quoi),
           h('p', { style: 'margin:0' }, T.sans.texte1, h('b', T.sans.texte2), T.sans.texte3))),
       h('div.bas',
         h('button.btn.principal', { on: { click: () => { choix.mode = 'code'; saisirCode(); } } }, T.sans.mettreCode),

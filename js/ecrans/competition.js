@@ -258,7 +258,8 @@ export function ecranCompetition(racine, id, nav) {
   // une écriture qui finit après avoir quitté l'écran ne doit pas y ramener
   const ici = () => { if (document.querySelector(`[data-ecran="en-cours:${id}"]`)) ecranCompetition(racine, id, nav); };
   const vu = tourVu(s), tours = K.toursDe(s), enCours = K.tourEnCours(s);
-  const b = bande(racine, s, 'competition', ici, () => ecranCompetition(racine, id, nav));
+  const f = K.formatDe(s);
+  const b = bande(racine, s, 'competition', { titre: nomCompetition(s), sous: [X.titre.toLowerCase(), X.formats[f].toLowerCase(), String(lire(s, 'categorie', ''))].filter(Boolean).join(' · '), quitter: () => nav.retour(), menu: () => menu(), nomMenu: X.laCompetition }, () => ecranCompetition(racine, id, nav));
   const suivant = K.TOURS.find(c => { const t = tours.find(x => x.cle === c); return !t || !t.debut; });
   const commencer = (/** @type {CleTour} */ c) => enFile(async () => { sessionStorage.setItem(cleVue(id), c); await garder(id, c, t => ({ ...t, debut: t.debut || 0, fin: 0 }), true); ici(); });
   const finTour = () => enFile(async () => { const x = coffre.trouver(id); if (!x) return; const t = Date.now(); b.arreter(); await changer(x, { dernier: t, tours: K.toursDe(x).map(u => u.debut && !u.fin ? { ...u, fin: t } : u) }); ici(); });
@@ -271,17 +272,13 @@ export function ecranCompetition(racine, id, nav) {
     enCours && h('button.ligne', { on: { click: () => { fermer(); void finir(); } } }, h('span.lib', X.fin), h('span.val', '›')),
     h('button.ligne', { on: { click: () => { fermer(); panneau(X.abandonner, f2 => [h('p', { style: 'margin:0;line-height:1.45' }, X.abandonnerAide),
       h('button.btn.danger', { on: { click: async () => { b.arreter(); await supprimer(avecSeance(coffre.trouver(id) ?? s, [], coffre.liste('douleur'))); f2(); nav.retour(); } } }, S.abandonnerOui)]); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, X.abandonner)))]);
-  const f = K.formatDe(s);
   afficher(racine, h('section.ecran.seance', { 'data-ecran': `en-cours:${id}` },
-    h('header.entete', h('button.icone', { 'aria-label': S.quitter, on: { click: () => { b.arreterTic(); nav.retour(); } } }, '‹'),
-      h('div.titres', h('h1', nomCompetition(s)), h('span.sous-titre', [X.titre.toLowerCase(), X.formats[f].toLowerCase(), String(lire(s, 'categorie', ''))].filter(Boolean).join(' · '))),
-      h('button.icone', { 'aria-label': X.laCompetition, on: { click: menu } }, '⋯')),
     b.el,
     h('div.contenu', { style: 'gap:10px' }, segTours(s, vu, ici),
       !enCours && h('p.petit', { style: 'margin:0' }, X.entreTours),
       ...corpsTour(s, vu, { direct: true, ici, essai: () => { if (reposAuto()) { preparerSon(); b.lancer(reposParDefaut('competition') * 60_000); } } }),
       ligneClassement(id)),
-    h('div.bas.rangee',
+    h('div.bas.rangee', b.repos,
       enCours ? h('button.btn.douleur', { on: { click: () => panneauDouleur(id) } }, picto(ICO.eclair, { taille: 18, plein: true, trait: 1.5 }), S.douleur) : h('button.btn', { class: suivant ? '' : 'principal', on: { click: finir } }, X.fin),
       enCours ? h('button.btn.principal', { on: { click: finTour } }, X.finTour) : suivant && h('button.btn.principal', { on: { click: () => commencer(suivant) } }, X.debutTour(X.toursCourt[suivant])))));
 }
@@ -322,7 +319,7 @@ export function ficheCompetition(racine, id, retour) {
   /** @param {Tour} t */
   const carteTour = (t) => h('button.carte.carte-sujet', { 'data-nom': `tour-${t.cle}`, on: { click: () => modifierTours(t.cle) } },
     h('span.ligne-titre-carte', h('b', X.tours[t.cle]), h('span.petit', t.debut && t.fin ? X.tourDe(heure(t.debut), heure(t.fin)) : ''), h('span.fleche', '›')),
-    phraseTour(t, f) && h('span', { style: 'white-space:pre-line;font-size:14.5px;line-height:1.45' }, phraseTour(t, f)),
+    phraseTour(t, f) && h('span', { style: 'white-space:pre-line;font-size:calc(14.5px*var(--t));line-height:1.45' }, phraseTour(t, f)),
     f === 'bloc' && h('span.pastilles-comp', ...t.lignes.map((l, i) => { const c = K.compteLigne(l); return h('span.etat-comp', { class: c.top ? 'top' : c.zone ? 'zone' : '', 'aria-label': X.ligneBloc(i + 1, c.essais, c.zone, c.top) }, `${i + 1}${c.essais ? ` · ${c.top || c.essais}` : ''}`); })));
   const debut = Number(lire(s, 'debut', 0)), duree = K.dureeTours(s);
   afficher(racine, h('section.ecran', { 'data-ecran': `competition:${id}` },
@@ -338,9 +335,9 @@ export function ficheCompetition(racine, id, retour) {
       h('button.btn.tonal', { 'data-nom': 'modifier-tours', on: { click: () => ecranTours(racine, id, ici) } }, tours.length ? X.modifierTours : X.creer),
       objs.length > 0 && h('div.lignes', ...objs.map(o => h('button.ligne', { on: { click: () => ficheObjectif(racine, o.id, ici) } }, h('span.losange', '◎'), h('span.lib', String(lire(o, 'titre', '')), h('span.petit', X.sert.toLowerCase())), h('span.val', '›')))),
       h('section.carte', { style: 'gap:4px' }, h('div.ligne-titre-carte', h('b', douleurs.length ? S.douleur : T.journal.aucuneDouleur), h('button.btn.ajout.petit-btn', { 'aria-label': T.journal.plusDouleur, on: { click: () => panneauDouleur(id, ici, Number(lire(s, 'fin', 0)) || debut) } }, '+')),
-        ...douleurs.map(d => h('span', { style: 'font-size:14px' }, `${zoneCote(d)} : ${lire(d, 'intensite', 0)}/10`))),
+        ...douleurs.map(d => h('span', { style: 'font-size:calc(14px*var(--t))' }, `${zoneCote(d)} : ${lire(d, 'intensite', 0)}/10`))),
       h('button.carte-lien', { 'data-nom': 'vers-bilan', on: { click: () => ecranBilan(racine, id, ici) } }, h('span.corps', { style: 'gap:4px' }, h('b', X.bilan),
-        lire(s, 'appris', '') && h('span', { style: 'font-size:14px' }, h('span.petit', `${X.ressenti} : `), String(lire(s, 'appris', ''))), lire(s, 'prochaineFois', '') && h('span', { style: 'font-size:14px' }, h('span.petit', T.journal.prochaine), String(lire(s, 'prochaineFois', ''))),
+        lire(s, 'appris', '') && h('span', { style: 'font-size:calc(14px*var(--t))' }, h('span.petit', `${X.ressenti} : `), String(lire(s, 'appris', ''))), lire(s, 'prochaineFois', '') && h('span', { style: 'font-size:calc(14px*var(--t))' }, h('span.petit', T.journal.prochaine), String(lire(s, 'prochaineFois', ''))),
         !lire(s, 'bilanFait', false) && h('span.petit', { style: 'font-weight:700;color:var(--action-texte)' }, T.journal.aCompleter)), h('span.fleche', '›')))));
 }
 
@@ -348,5 +345,5 @@ export function ficheCompetition(racine, id, retour) {
 export function carteResultatsComp(id) {
   const s = coffre.trouver(id);
   const l = s ? K.toursDe(s).filter(K.tourRempli).map(t => [X.tours[t.cle], phraseTour(t, K.formatDe(s))]).filter(x => x[1]) : [];
-  return h('section.carte', { 'data-nom': 'resultats-comp', style: 'gap:6px' }, h('b', X.resultats), ...(l.length ? l.map(([a, b]) => h('div', { style: 'font-size:14.5px;line-height:1.4' }, h('b', `${a} : `), b)) : [h('span.petit', X.aucunResultat)]));
+  return h('section.carte', { 'data-nom': 'resultats-comp', style: 'gap:6px' }, h('b', X.resultats), ...(l.length ? l.map(([a, b]) => h('div', { style: 'font-size:calc(14.5px*var(--t));line-height:1.4' }, h('b', `${a} : `), b)) : [h('span.petit', X.aucunResultat)]));
 }

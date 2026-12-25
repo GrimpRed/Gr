@@ -79,7 +79,7 @@ export function ecranTests(racine, id, nav) {
   const courant = garde && noms.includes(garde) ? garde : noms.find(n => !fait(n)) ?? noms[0] ?? '';
   const i = noms.indexOf(courant);
   const choisir = (/** @type {string} */ n) => { sessionStorage.removeItem(cleChrono); sessionStorage.setItem(cleIci, n); ici(); };
-  const b = bande(racine, seance, 'tests', ici, ici);
+  const b = bande(racine, seance, 'tests', { titre: X.titre, sous: X.nTests(noms.length), quitter: () => nav.retour(), menu: () => menu() }, ici);
   const t = batterie.find(x => memeNom(x.nom, courant));
 
   /** @param {Test} t */
@@ -146,10 +146,6 @@ export function ecranTests(racine, id, nav) {
 
   const nbFaits = noms.filter(fait).length;
   afficher(racine, h('section.ecran.seance', { 'data-ecran': `en-cours:${id}` },
-    h('header.entete',
-      h('button.icone', { 'aria-label': S.quitter, on: { click: () => { b.arreterTic(); nav.retour(); } } }, '‹'),
-      h('div.titres', h('h1', X.titre), h('span.sous-titre', X.nTests(noms.length))),
-      h('button.icone', { 'aria-label': S.laSeance, on: { click: menu } }, '⋯')),
     b.el,
     h('div.contenu', { style: 'gap:10px' },
       !nbFaits && h('div.rappel', { style: 'padding:10px 12px' }, h('span', X.echauffement)),
@@ -164,7 +160,7 @@ export function ecranTests(racine, id, nav) {
             n === courant ? h('span.mot.nuit', X.enCours) : fait(n) ? h('span.mot.hausse', X.fait) : null);
         }))),
       h('p.petit', { style: 'margin:0' }, X.aide)),
-    h('div.bas.rangee',
+    h('div.bas.rangee', b.repos,
       h('button.btn.douleur', { on: { click: () => panneauDouleur(id) } }, picto(ICO.eclair, { taille: 18, plein: true, trait: 1.5 }), S.douleur),
       h('button.btn.principal', { 'data-nom': 'fin-tests', on: { click: async () => { b.arreter(); sessionStorage.removeItem(cleChrono); await changer(coffre.trouver(id) ?? seance, { fin: Date.now() }); nav.bilan(id); } } }, X.fin))));
 }

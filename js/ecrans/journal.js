@@ -18,6 +18,9 @@ import { carteDoigts } from './doigts.js';
 import { detailsSeance } from '../noyau/activites.js';
 import { ficheCompetition } from './competition.js';
 import { resultatsPour } from './passage.js';
+import { panneauEnGros } from './engros.js';
+import { lignesDe } from '../noyau/engros.js';
+import { COMMUNE } from '../noyau/echelles.js';
 import { nomDuBloc, tuile, court, couleurDe } from './tuile.js';
 import { choisirLigne, ligneEssai, mesSites, panneauEssai, phrasesJournee } from './falaise.js';
 import { disciplinesDe, echelleDe, blocsDe } from './salles.js';
@@ -49,6 +52,7 @@ export function seancePassee(racine, id, retour, o = {}) {
   const ps = passagesDe(id);
   const douleurs = coffre.liste('douleur').filter(d => lire(d, 'seance') === id);
   const r = resume(s, ps, coffre.trouver);
+  const gros = lignesDe(ps, [...COMMUNE[act === 'voie' ? 'voie' : 'bloc']]);
   const heure = (/** @type {number} */ t) => new Date(t).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' });
 
   /** @param {Element} p */
@@ -101,10 +105,10 @@ export function seancePassee(racine, id, retour, o = {}) {
         h('div.chiffres-bref',
           chiffre(`${r.ok}/${r.passages}`, T.bilan.reussisEssayes),
           chiffre(r.meilleure?.eq ?? '—', falaise && act === 'voie' ? T.falaise.meilleure : J.coteMax))),
-      falaise && phrasesJournee(s).length > 0 && h('section.carte', { style: 'gap:4px' }, h('b', T.falaise.journee), ...phrasesJournee(s).map(x => h('span', { style: 'font-size:14px' }, x))),
+      falaise && phrasesJournee(s).length > 0 && h('section.carte', { style: 'gap:4px' }, h('b', T.falaise.journee), ...phrasesJournee(s).map(x => h('span', { style: 'font-size:calc(14px*var(--t))' }, x))),
       // Q62 : « + » à droite du titre
       grimpe && h('section.carte', { style: 'gap:0' },
-        h('div.ligne-titre-carte', h('b', J.passages), salle && h('button.btn.ajout.petit-btn', { 'aria-label': J.plusPassage, on: { click: passageOublie } }, '+')),
+        h('div.ligne-titre-carte', h('b', J.passages), h('button.btn.ajout.petit-btn', { 'data-nom': 'en-gros', on: { click: () => panneauEnGros(s, ici) } }, T.enGros.titre), salle && h('button.btn.ajout.petit-btn', { 'aria-label': J.plusPassage, on: { click: passageOublie } }, '+')),
         ...(ps.some(p => !lire(p, 'enGros', false)) ? [...ps].filter(p => !lire(p, 'enGros', false)).reverse().map(p => {  // Q31 : le plus récent en haut
           const b = coffre.trouver(String(lire(p, 'bloc', '')));
           if (b?.type === 'ligne') return ligneEssai(p, b, nomDuBloc(b), () => panneauEssai(b, { passage: p }, ici));
@@ -115,14 +119,15 @@ export function seancePassee(racine, id, retour, o = {}) {
             h('span', { style: 'flex:1;font-weight:600' }, b ? nomDuBloc(b) : T.seance.sansBloc(String(lire(p, 'cote', '')))),
             h('span.petit', heure(Number(lire(p, 'heure', 0)))),
             h('span.marque-ligne', { class: res === 'ok' ? 'ok' : res === 'echec' ? 'echec' : 'sec' }, res === 'ok' ? '✓' : res === 'sec' ? 's' : '✗'));
-        }) : [h('span.petit', J.aucunPassage)])),
+        }) : gros.length ? [] : [h('span.petit', J.aucunPassage)]),
+        gros.length > 0 && h('button.ligne', { style: 'padding:8px 0', 'data-nom': 'resume-gros', on: { click: () => panneauEnGros(s, ici) } }, h('span.lib', T.enGros.titre, h('span.petit', gros.map(l => `${l.cote} : ${l.ok}/${l.essais}`).join(' · '))), h('span.val', '›'))),
       h('section.carte', { style: 'gap:4px' },
         h('div.ligne-titre-carte', h('b', douleurs.length ? T.seance.douleur : J.aucuneDouleur), h('button.btn.ajout.petit-btn', { 'aria-label': J.plusDouleur, on: { click: () => panneauDouleur(id, ici, Number(lire(s, 'fin', 0)) || Number(lire(s, 'debut', 0))) } }, '+')),
-        ...douleurs.map(d => h('span', { style: 'font-size:14px' }, `${zoneCote(d)} : ${lire(d, 'intensite', 0)}/10`))),
+        ...douleurs.map(d => h('span', { style: 'font-size:calc(14px*var(--t))' }, `${zoneCote(d)} : ${lire(d, 'intensite', 0)}/10`))),
       h('button.carte-lien', { on: { click: () => ecranBilan(racine, id, ici) } },
         h('span.corps', { style: 'gap:4px' }, h('b', J.bilan),
-          lire(s, 'prochaineFois', '') && h('span', { style: 'font-size:14px' }, h('span.petit', J.prochaine), String(lire(s, 'prochaineFois', ''))),
-          lire(s, 'appris', '') && h('span', { style: 'font-size:14px' }, h('span.petit', J.appris), String(lire(s, 'appris', ''))),
+          lire(s, 'prochaineFois', '') && h('span', { style: 'font-size:calc(14px*var(--t))' }, h('span.petit', J.prochaine), String(lire(s, 'prochaineFois', ''))),
+          lire(s, 'appris', '') && h('span', { style: 'font-size:calc(14px*var(--t))' }, h('span.petit', J.appris), String(lire(s, 'appris', ''))),
           !lire(s, 'bilanFait', false) && h('span.petit', { style: 'font-weight:700;color:var(--action-texte)' }, J.aCompleter)),
         h('span.fleche', '›')))));
   if (o.ajout) passageOublie();
@@ -162,7 +167,9 @@ export function nouvelleSeancePassee(racine, retour) {
     const min = Math.max(0, Number(champDuree.value) || 0);
     const grimpe = etat2.activite === 'bloc' || etat2.activite === 'voie';
     const s = await ajouter('seance', { activite: etat2.activite, salle: grimpe ? etat2.salle : '', ...(grimpe && coffre.trouver(etat2.salle)?.type === 'site' ? { falaise: true } : {}), debut, fin: debut + min * 60_000, pauses: [], bilanFait: false, ajoutee: true });
-    seancePassee(racine, s.id, retour, { ajout: grimpe && !!etat2.salle });
+    // 1.5.1 (N7) : une séance de grimpe s'ouvre sur son bilan, « En gros » prêt ; bloc par bloc reste à un toucher
+    if (grimpe) ecranBilan(racine, s.id, () => seancePassee(racine, s.id, retour), etat2.salle ? { unParUn: () => seancePassee(racine, s.id, retour, { ajout: true }) } : {});
+    else seancePassee(racine, s.id, retour);
   };
   afficher(racine, h('section.ecran',
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', J.seancePassee)),

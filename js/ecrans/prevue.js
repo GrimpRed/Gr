@@ -65,12 +65,12 @@ export function fichePrevue(racine, id, retour, ouvrirSeance) {
         (duree || dh || lire(p, 'effort', 0)) && h('span.petit', [duree ? P.environ(duree) : dh ? V.dureeHabituelle(hm(dh)) : '', lire(p, 'effort', 0) ? V.effortVise(Number(lire(p, 'effort', 0))) : ''].filter(Boolean).join(' · ')),
         st === 'sautee' && h('span.petit', V.sauteeCar(String(lire(p, 'raisonSaut', '')))),
         st === 'passee' && h('span.petit', V.pasFaite),
-        st === 'aujourdhui' && h('b', { style: 'font-size:13px' }, V.aujourdhui)),
-      lire(p, 'consigne', '') && h('section.carte', h('h2', V.consigne), h('span', { style: 'font-size:14px;line-height:1.45;white-space:pre-line' }, String(lire(p, 'consigne', '')))),
+        st === 'aujourdhui' && h('b', { style: 'font-size:calc(13px*var(--t))' }, V.aujourdhui)),
+      lire(p, 'consigne', '') && h('section.carte', h('h2', V.consigne), h('span', { style: 'font-size:calc(14px*var(--t));line-height:1.45;white-space:pre-line' }, String(lire(p, 'consigne', '')))),
       objs.length > 0 && h('div.lignes', ...objs.map(o => h('button.ligne', { on: { click: () => ficheObjectif(racine, o.id, ici) } }, h('span.losange', '◎'), h('span.lib', String(lire(o, 'titre', '')), h('span.petit', T.competition.sert.toLowerCase())), h('span.val', '›')))),
       !comp && h('section.carte', { style: 'gap:2px' }, h('h2', V.etapes),
         ...(etapes.length ? etapes.map(e => h('div.etape-coche', h('span.coche', { 'aria-hidden': 'true' }), h('span.lib', e), boutonFiche(e, ici))) : [h('span.petit', V.sansEtape)])),
-      lire(p, 'planB', '') && h('section.carte', h('h2', V.planB), h('span', { style: 'font-size:14px;line-height:1.45' }, String(lire(p, 'planB', ''))))),
+      lire(p, 'planB', '') && h('section.carte', h('h2', V.planB), h('span', { style: 'font-size:calc(14px*var(--t));line-height:1.45' }, String(lire(p, 'planB', ''))))),
     h('div.bas',
       faite
         ? h('button.btn', { on: { click: () => lire(faite, 'fin', 0) ? seancePassee(racine, faite.id, ici) : ouvrirSeance(faite.id) } }, V.voirSeance)

@@ -22,7 +22,7 @@ import { iso, depuisIso, fichePrevue } from './prevue.js';
 import { ecranSeance } from './seance.js';
 import { ecranBilan } from './bilan.js';
 import { coteDepart, segLieu } from './falaise.js';
-import { roue, nombres } from './roue.js';
+import { colonneTaux, roue, roueEnLigne, nombres } from './roue.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {import('../noyau/cap.js').Critere} Critere */
@@ -64,7 +64,7 @@ export async function majObjectifs() {
 
 /** Le texte d'un critère. @param {Critere} c */
 export function phraseCritere(c) {
-  if (c.type === 'cote') return CR.phraseCote(c.n, c.cote, c.discipline, c.inclinaison ? INCLINAISONS[/** @type {'dalle'} */ (c.inclinaison)]?.nom.toLowerCase() ?? '' : '', K.semainesCote(c), c.lieu === 'falaise');
+  if (c.type === 'cote') return CR.phraseCote(c.n, c.cote, c.discipline, c.inclinaison ? INCLINAISONS[/** @type {'dalle'} */ (c.inclinaison)]?.nom.toLowerCase() ?? '' : '', K.semainesCote(c), c.lieu === 'falaise') + T.auTaux(c.taux ?? 0);
   if (c.type === 'coche') return c.texte;
   if (c.type === 'test') return CR.phraseTest(c.test, String(c.cible).replace('.', ','), c.unite ?? '', c.sens === 'bas');
   if (c.type === 'regularite') return CR.phraseRegularite(c.n, c.activite ? nomAct(c.activite).toLowerCase() : '', c.semaines ?? K.SEMAINES_REGULARITE);
@@ -555,20 +555,21 @@ function editeurCritere(type, fini, debut) {
     const zone = h('div', { style: 'display:flex;flex-direction:column;gap:10px' });
     const ok = (/** @type {Critere} */ c) => { fermer(); fini(c); };
     if (type === 'cote') {
-      const c = { discipline: /** @type {'bloc'|'voie'} */ ('bloc'), cote: '6A', n: 3, inclinaison: '', semaines: K.SEMAINES_RESULTAT, lieu: /** @type {'salle'|'falaise'} */ ('salle') };
+      const c = { discipline: /** @type {'bloc'|'voie'} */ ('bloc'), cote: '6A', n: 3, inclinaison: '', semaines: K.SEMAINES_RESULTAT, lieu: /** @type {'salle'|'falaise'} */ ('salle'), taux: 0 };
       const d = () => zone.replaceChildren(
         h('div.segments', { role: 'group', 'aria-label': CR.discipline }, ...(/** @type {const} */ (['bloc', 'voie'])).map(x => h('button', { 'aria-pressed': String(c.discipline === x), on: { click: () => { c.discipline = x; c.cote = coteDepart(x, c.cote); d(); } } }, CR[x]))),
         segLieu(c.lieu, l => { c.lieu = l; d(); }),
         h('div.lignes',
           h('button.ligne', { on: { click: () => roue(CR.cote, [{ valeurs: COMMUNE[c.discipline].map(k => ({ v: k, t: k })), choix: c.cote }], ([k]) => { c.cote = String(k); d(); }) } }, h('span.lib', CR.cote), h('span.val', c.cote), h('span.val', '›')),
-          h('button.ligne', { on: { click: () => roue(CR.combien, [{ valeurs: nombres(1, 20), choix: c.n }], ([k]) => { c.n = Number(k); d(); }) } }, h('span.lib', CR.combien), h('span.val', String(c.n)), h('span.val', '›')),
+          h('button.ligne', { on: { click: () => roue(CR.combien, [{ valeurs: nombres(1, 50), choix: c.n }], ([k]) => { c.n = Number(k); d(); }) } }, h('span.lib', CR.combien), h('span.val', String(c.n)), h('span.val', '›')),
+          h('button.ligne', { 'data-nom': 'taux', on: { click: () => roue(T.stats.tauxTitre, [colonneTaux(c.taux)], ([v]) => { c.taux = Number(v); d(); }, { aide: T.stats.tauxAide }) } }, h('span.lib', T.stats.tauxTitre), h('span.val', c.taux ? `${c.taux} %` : T.stats.tauxSans), h('span.val', '›')),
           h('button.ligne', { 'data-nom': 'fenetre', on: { click: () => choisirFenetre(c.semaines, n => { c.semaines = n; d(); }) } }, h('span.lib', CR.fenetre, h('span.petit', CR.fenetreAide)), h('span.val', CR.fenetreVal(c.semaines)), h('span.val', '›'))),
         h('span.petit', CR.inclinaison),
         h('div.boites', { style: 'grid-template-columns:repeat(5,1fr)', role: 'group', 'aria-label': CR.inclinaison },
           h('button.boite', { 'aria-pressed': String(!c.inclinaison), on: { click: () => { c.inclinaison = ''; d(); } } }, CR.toute),
           ...Object.entries(INCLINAISONS).map(([k, i]) => h('button.boite', { 'aria-pressed': String(c.inclinaison === k), on: { click: () => { c.inclinaison = k; d(); } } }, i.nom))),
         h('p.petit', { style: 'margin:0' }, phraseCritere({ type: 'cote', ...c })),
-        h('button.btn.principal', { 'data-nom': 'ok-critere', on: { click: () => ok({ type: 'cote', discipline: c.discipline, cote: c.cote, n: c.n, ...(c.lieu === 'falaise' ? { lieu: c.lieu } : {}), ...(c.inclinaison ? { inclinaison: c.inclinaison } : {}), semaines: c.semaines }) } }, T.enregistrer));
+        h('button.btn.principal', { 'data-nom': 'ok-critere', on: { click: () => ok({ type: 'cote', discipline: c.discipline, cote: c.cote, n: c.n, ...(c.lieu === 'falaise' ? { lieu: c.lieu } : {}), ...(c.inclinaison ? { inclinaison: c.inclinaison } : {}), ...(c.taux ? { taux: c.taux } : {}), semaines: c.semaines }) } }, T.enregistrer));
       d();
     } else if (type === 'classement') {
       // 1.4.1 (Ac5) : celles qui viennent, et celles faites depuis le début de l'objectif
@@ -577,13 +578,13 @@ function editeurCritere(type, fini, debut) {
       const comps = [...mesPrevues().filter(p => String(lire(p, 'activite', '')) === 'competition' && ['aujourdhui', 'avenir'].includes(PL.statut(p, seances))).map(p => ({ id: p.id, t: Number(lire(p, 'jour', 0)), nom: nomCompetition(p), sous: CR.prevueDansPlan })),
         ...seances.filter(s => String(lire(s, 'activite', '')) === 'competition' && lire(s, 'fin', 0) && Number(lire(s, 'debut', 0)) >= debut).map(s => ({ id: s.id, t: Number(lire(s, 'debut', 0)), nom: nomCompetition(s), sous: CR.dejaFaite }))].sort((p, q) => p.t - q.t);
       const choix = (/** @type {string} */ id, /** @type {string} */ nom, /** @type {string} */ sous) => h('button.choix-periode', { 'aria-pressed': String(c.competition === id), on: { click: () => { c.competition = id; d(); } } }, h('span', h('b', nom), h('span.petit', sous)), c.competition === id && h('span', { 'aria-hidden': 'true' }, '✓'));
-      const pas = (/** @type {string} */ aria, /** @type {string} */ signe, /** @type {number} */ k) => h('button.btn.pas-critere', { 'aria-label': aria, disabled: c.n + k < 1 || c.n + k > 100, on: { click: () => { c.n += k; d(); } } }, signe);
+      const phrase = h('b'), dire = () => { phrase.textContent = phraseCritere({ type: 'classement', ...c }); };
       const d = () => zone.replaceChildren(
-        h('div.ligne-pas', h('b', CR.dansLes), pas(CR.unDeMoins, '−', -1), h('b.nb-pas', { 'aria-live': 'polite' }, String(c.n)), pas(CR.unDePlus, '+', 1)),
+        h('div.ligne-roue', h('b', CR.dansLes), roueEnLigne(CR.dansLes, [{ valeurs: nombres(1, 300), choix: c.n }], ([n]) => { c.n = Number(n); dire(); }, { nom: 'rang-vise' })),
         h('span.etiquette', CR.quelleCompetition), choix('', CR.nimporte, CR.nimporteAide), ...comps.map(x => choix(x.id, x.nom, `${quand(x.t)} · ${x.sous}`)),
-        h('div.apercu-regle', h('b', phraseCritere({ type: 'classement', ...c })), h('span.petit', CR.classementAide)),
+        h('div.apercu-regle', phrase, h('span.petit', CR.classementAide)),
         h('button.btn.principal', { 'data-nom': 'ok-critere', on: { click: () => ok({ type: 'classement', n: c.n, ...(c.competition ? { competition: c.competition } : {}) }) } }, T.enregistrer));
-      d();
+      dire(); d();
     } else if (type === 'coche') {
       const t = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 160, placeholder: CR.texteAide, 'aria-label': CR.texte }));
       zone.append(h('label.champ', CR.texte, t), h('button.btn.principal', { 'data-nom': 'ok-critere', on: { click: () => { if (t.value.trim()) ok({ type: 'coche', texte: t.value.trim(), fait: false }); } } }, T.enregistrer));

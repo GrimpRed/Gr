@@ -6,9 +6,10 @@ import { h, afficher, panneau, picto, PICTOS, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import * as fichiers from '../adaptateurs/fichiers.js';
+import { choisirPhoto } from '../adaptateurs/photo.js';
 import { monCarnet, proprietaire, changer } from '../session.js';
 import { lire } from '../noyau/modele.js';
-import { duree, hm, JOUR, niveauConsolide } from '../noyau/calculs.js';
+import { duree, JOUR, niveauConsolide } from '../noyau/calculs.js';
 import { ecrire, motCapacites, profil as profilDe, valeurs } from '../noyau/capacites.js';
 import { motDe, suitesEnCours } from '../noyau/surveiller.js';
 import { affiche, date, mesActivites, mesDouleurs, mesEpisodes, mesExercices, mesMesures, mesReussites, mesSeances, mesTests, pastilleMot, signaux, touteLaCarriere } from './plancommun.js';
@@ -66,6 +67,9 @@ export function ongletMoi(racine, nav) {
   const debut = /^\d{4}-\d{2}$/.test(String(profil ? lire(profil, 'debutGrimpe', '') : '')) ? String(lire(/** @type {any} */ (profil), 'debutGrimpe', '')).split('-').map(Number) : null;
   const d = new Date();
   const mois = debut ? (d.getFullYear() - debut[0]) * 12 + d.getMonth() + 1 - debut[1] : -1;
+  const photo = profil ? String(lire(profil, 'photo', '')) : '';
+  const garderPhoto = async (/** @type {string} */ v) => { const p = coffre.liste('profil').find(x => x.carnet === proprietaire()); if (p) await changer(p, { photo: v }); else await ajouter('profil', { photo: v }); nav.revenir(); };
+  const mettrePhoto = async () => { const v = await choisirPhoto(); if (v === null) return; if (!v) { message(M.photoRefusee); return; } await garderPhoto(v); };
   const outils = () => ecranOutils(racine, nav);
   const infos = () => afficherReglages(racine, { retour: nav.revenir, effacer: nav.effacer }, 'profil');
   const l = signaux();
@@ -90,19 +94,17 @@ export function ongletMoi(racine, nav) {
   const phraseSante = [cours.length ? `${M.douleursEnCours(cours.length)} (${cours.map(s => zoneCote(s.notes[0]).toLowerCase()).join(', ')})` : M.santeVide.replace('.', ''), epCours.length ? M.episodesEnCours(epCours.length) : ''].filter(Boolean).join(' · ') + '.';
   const fiches = mesExercices(), stats = affiche('stats') ? resumeStats() : null, doigts = affiche('doigts') ? resumeDoigts() : null;
   return [
-    h('header.entete', h('div.titres', h('h1.grand', M.titre), mois >= 0 && h('span.sous-titre', M.grimpeDepuis(mois))), h('button.icone', { 'aria-label': M.outils, 'data-nom': 'outils', on: { click: outils } }, '⋯')),
+    h('header.entete.titre-au-centre', h('div.titres', h('h1.grand', M.titre), mois >= 0 && h('span.sous-titre', M.grimpeDepuis(mois))), h('button.icone', { 'aria-label': M.outils, 'data-nom': 'outils', on: { click: outils } }, '⋯')),
     h('div.contenu',
-      h('section.carte-nuit-moi',
-        h('span.initiale-moi', (prenom || M.titre).slice(0, 1).toUpperCase()),
+      // 1.5.1 (N5) : la carte ouvre les infos ; le rond met ou change une photo, qui reste dans le coffre
+      h('section.carte-nuit-moi', h('button.fond-moi', { 'aria-label': M.infos, 'data-nom': 'infos', on: { click: infos } }),
+        h('button.initiale-moi', { 'aria-label': photo ? M.photoChanger : M.photoMettre, 'data-nom': 'photo', on: { click: () => photo ? panneau(M.photo, fermer => [h('p.petit', { style: 'margin:0' }, M.photoAide), h('button.btn', { 'data-nom': 'photo-changer', on: { click: () => { fermer(); void mettrePhoto(); } } }, M.photoChanger), h('button.btn.danger', { 'data-nom': 'photo-retirer', on: { click: async () => { fermer(); await garderPhoto(''); } } }, M.photoRetirer)]) : void mettrePhoto() } }, photo ? h('img', { src: photo, alt: '' }) : (prenom || M.titre).slice(0, 1).toUpperCase()),
         h('b.nom-moi', prenom || M.sansPrenom),
-        h('span.sous-moi', M.cetteAnnee(annee)),
+        h('span.sous-moi', M.resumeAnnee(annee, seances.length, T.dureeTexte(Math.round(temps / 60_000)))),
         (nb || nv || fb || fv) && h('div.niveaux-moi', { 'data-nom': 'niveaux' }, nb && h('span.pilule-act.bloc', dehors ? M.niveauBlocSalle(nb) : M.niveauBloc(nb)), nv && h('span.pilule-act.voie', dehors ? M.niveauVoieSalle(nv) : M.niveauVoie(nv)),
           fb && h('span.pilule-act.falaise', M.niveauBlocFalaise(fb)), fv && h('span.pilule-act.falaise', M.niveauVoieFalaise(fv)),
           h('button.info.nuit', { 'aria-label': T.aide.commentCalcule, on: { click: () => panneau(T.aide.calculs.niveau.titre, () => T.aide.calculs.niveau.texte.map(x => h('p', { style: 'margin:0;line-height:1.5' }, x))) } }, 'ⓘ')),
-        h('div.chiffres-moi',
-          h('span', h('b', String(seances.length)), M.seances(seances.length)),
-          h('span', h('b', hm(temps)), M.heures)),
-        h('button.btn.contour-nuit.infos-moi', { 'data-nom': 'infos', on: { click: infos } }, `${M.infos} ›`)),
+        h('span.fleche.fleche-moi', { 'aria-hidden': 'true' }, '›')),
       ...carteSurveiller(racine, nav.revenir, s => s.sujet === 'douleur' ? sante() : etat()),
       carte('carte-etat', M.etat, motDe(l, ['etat']), etat, assez ? h('span.deux-courbes', mini(M.forme4, forme, 'forme'), mini(M.nuit4, nuit, 'nuit')) : h('span.petit', M.etatVide)),
       carte('carte-capacites', M.capacites, avecV.length ? motCapacites(tests, mesures) : '', capacites,
@@ -242,7 +244,7 @@ export function ecranRepriseGrimpe(racine, g, retour) {
         h('b.titre-jour', R.contenu),
         z.premiere > 0 && h('span.sous-jour', R.periode(jm(z.premiere), jm(z.derniere))),
         exporte > 0 && h('span.sous-jour', R.exporteLe(jm(exporte)))),
-      h('section.carte', { style: 'gap:4px' }, ...R.lignes(z).map(l => h('span', { style: 'font-size:15px' }, l))),
+      h('section.carte', { style: 'gap:4px' }, ...R.lignes(z).map(l => h('span', { style: 'font-size:calc(15px*var(--t))' }, l))),
       h('section.carte', { style: 'gap:4px' }, h('h2', R.pasRepris), ...pasRepris.map(l => h('span.petit', `· ${l}`))),
       h('p.petit', { style: 'margin:0' }, R.sansDoublon),
       h('section.rappel', h('span', R.attention))),
