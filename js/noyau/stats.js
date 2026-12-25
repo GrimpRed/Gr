@@ -1,0 +1,336 @@
+// Stats (Gᴿ 1.4, Q401 à Q405, D13, seuils de MESURES.md M1 à M6). Aucun DOM ; l'écran écrit les phrases.
+// Tout se calcule à partir de ce qui est déjà noté. Des conventions de l'app, à revoir avec l'usage.
+
+import { lire, estSupprime } from './modele.js';
+import { compte, coteCommune, duree, JOUR, lundi, BLOCS_CONSOLIDE, SEMAINES_CONSOLIDE } from './calculs.js';
+import { COMMUNE, rang } from './echelles.js';
+import { bilanLigne, cleVoie } from './falaise.js';
+import { mediane } from './capacites.js';
+import { ALLEGE, minuit, plusJours } from './plan.js';
+
+/** @typedef {import('./modele.js').Element} Element */
+/** @typedef {import('./echelles.js').Discipline} Discipline */
+/** @typedef {import('./calculs.js').Lieu} Lieu */
+/** @typedef {{n: number, semaines: number}} Regle */
+/**
+ * Un essai, prêt à compter. `r` : rang dans l'échelle commune (-1 : cote inconnue) ; `compte` : faux pour une
+ * moulinette en falaise (Q354) ; `comp` : une réussite de compétition, qui compte pour le niveau seulement.
+ * @typedef {{t: number, d: Discipline, falaise: boolean, r: number, bloc: string, ok: boolean, compte: boolean, comp: boolean,
+ *  cause: string, incl: string, seance: string, premier: boolean}} Note
+ */
+
+const SEMAINE = 7 * JOUR;
+const vivants = (/** @type {Element[]} */ l) => l.filter(e => !estSupprime(e));
+const num = (/** @type {Element} */ e, /** @type {string} */ k) => Number(lire(e, k, 0)) || 0;
+
+// ---- Ma règle (Q402) ----
+
+export const REGLE = /** @type {Regle} */ ({ n: BLOCS_CONSOLIDE, semaines: SEMAINES_CONSOLIDE });
+export const REGLE_N = /** @type {const} */ ([2, 3, 4, 5, 6]);
+export const REGLE_SEMAINES = /** @type {const} */ ([4, 8, 12]);
+
+/** « Plateau » (Q416) : le même niveau pendant ce nombre de semaines ; 8 au départ, réglable dans « Ma règle ». */
+export const PLATEAU = 8;
+export const PLATEAUX = /** @type {const} */ ([6, 8, 12, 16]);
+/** @param {Element|undefined} profil */
+export const plateauDe = (profil) => { const n = profil ? lire(profil, 'plateauSemaines', PLATEAU) : PLATEAU; return PLATEAUX.includes(/** @type {any} */ (n)) ? Number(n) : PLATEAU; };
+
+/** La règle de l'athlète pour une discipline ; une valeur inconnue revient à 3 en 4 semaines. @param {Element|undefined} profil @param {Discipline} d @returns {Regle} */
+export function regleDe(profil, d) {
+  const x = profil ? lire(profil, 'regleNiveau', /** @type {any} */ (null))?.[d] : null;
+  return { n: REGLE_N.includes(x?.n) ? x.n : REGLE.n, semaines: REGLE_SEMAINES.includes(x?.semaines) ? x.semaines : REGLE.semaines };
+}
+
+// ---- Les essais ----
+
+/** Les passages en notes, du plus ancien au plus récent. @param {Element[]} passages @param {(id: string) => Element|undefined} trouver @returns {Note[]} */
+export function noter(passages, trouver) {
+  /** @type {Set<string>} */
+  const vus = new Set();
+  return vivants(passages).filter(p => num(p, 'heure')).sort((a, b) => num(a, 'heure') - num(b, 'heure') || a.id.localeCompare(b.id)).map(p => {
+    const id = String(lire(p, 'bloc', '')), b = id ? trouver(id) : undefined;
+    const c = coteCommune(p, trouver);
+    const d = /** @type {Discipline} */ (c?.discipline ?? (String(b ? lire(b, 'discipline', 'bloc') : lire(p, 'discipline', 'bloc')) === 'voie' ? 'voie' : 'bloc'));
+    const falaise = b ? b.type === 'ligne' : Boolean(lire(p, 'falaise', false));
+    const cle = cleVoie(p), premier = !!cle && !vus.has(cle);
+    if (cle) vus.add(cle);
+    return { t: num(p, 'heure'), d, falaise, r: c ? rang(c.discipline, c.eq) : -1, bloc: cle, ok: lire(p, 'resultat') === 'ok', compte: compte(p, { discipline: d, falaise }), comp: Boolean(lire(p, 'competition', false)),
+      cause: String(lire(p, 'cause', '')), incl: b ? String(lire(b, 'inclinaison', '')) : '', seance: String(lire(p, 'seance', '')), premier };
+  });
+}
+
+/** Les essais d'une discipline et d'un lieu, sans les compétitions. @param {Note[]} notes @param {Discipline} d @param {Lieu} lieu */
+export const essaisDe = (notes, d, lieu) => notes.filter(x => !x.comp && x.d === d && x.falaise === (lieu === 'falaise'));
+/** @template {{t: number}} T @param {T[]} l @param {number} de @param {number} a @returns {T[]} fin exclue */
+export const entre = (l, de, a) => l.filter(x => x.t >= de && x.t < a);
+
+// ---- Le niveau dans le temps (M5) ----
+
+/** Premier rang dont l'heure est ≥ t. @param {Note[]} l @param {number} t */
+function borne(l, t) { let a = 0, b = l.length; while (a < b) { const m = (a + b) >> 1; if (l[m].t < t) a = m + 1; else b = m; } return a; }
+
+/** Les blocs différents réussis dans la fenêtre qui finit en t, chacun à son meilleur rang. @param {Note[]} l @param {Regle} g @param {number} t */
+function fenetre(l, g, t) {
+  /** @type {Map<string, number>} */
+  const m = new Map();
+  for (let i = borne(l, t - g.semaines * SEMAINE); i < l.length && l[i].t <= t; i++) if ((m.get(l[i].bloc) ?? -1) < l[i].r) m.set(l[i].bloc, l[i].r);
+  return [...m.values()].sort((a, b) => b - a);
+}
+/** Le niveau (rang) à un instant, -1 si la règle n'est pas remplie. @param {Note[]} l @param {Regle} g @param {number} t */
+const rangA = (l, g, t) => fenetre(l, g, t)[g.n - 1] ?? -1;
+
+/**
+ * Le niveau d'une discipline et d'un lieu, dans le temps : les réussites qui comptent et chaque changement.
+ * @param {Note[]} notes @param {Discipline} d @param {Lieu} lieu @param {Regle} regle
+ */
+export function chronologie(notes, d, lieu, regle) {
+  const l = notes.filter(x => x.ok && x.compte && x.bloc && x.r >= 0 && x.d === d && x.falaise === (lieu === 'falaise'));
+  // le niveau ne change que quand une réussite entre ou sort de la fenêtre ; une fois par jour suffit
+  /** @type {Map<number, number>} */
+  const jours = new Map();
+  for (const x of l) for (const t of [x.t, x.t + regle.semaines * SEMAINE + 1]) { const j = Math.floor(t / JOUR); jours.set(j, Math.max(jours.get(j) ?? 0, t)); }
+  /** @type {Array<{t: number, r: number}>} */
+  const pas = [];
+  for (const t of [...jours.values()].sort((a, b) => a - b)) { const r = rangA(l, regle, t); if (r !== (pas.at(-1)?.r ?? -1)) pas.push({ t, r }); }
+  return { d, lieu, regle, reussites: l, pas };
+}
+/** @typedef {ReturnType<typeof chronologie>} Chrono */
+
+/** Le dernier niveau connu à un instant, -1 si aucun. @param {Chrono} c @param {number} t */
+export function connuA(c, t) { const r = rangA(c.reussites, c.regle, t); if (r >= 0) return r; for (let i = c.pas.length - 1; i >= 0; i--) if (c.pas[i].t <= t && c.pas[i].r >= 0) return c.pas[i].r; return -1; }
+
+/**
+ * Crans gagnés entre deux instants : du dernier niveau connu au début (sinon le premier connu) à celui de la fin.
+ * null si le niveau n'est jamais connu. @param {Chrono} c @param {number} de @param {number} a
+ */
+export function crans(c, de, a) {
+  const avant = connuA(c, de), fin = connuA(c, a);
+  const premier = avant >= 0 ? avant : c.pas.find(p => p.t > de && p.t <= a && p.r >= 0)?.r ?? -1;
+  return fin < 0 || premier < 0 ? null : fin - premier;
+}
+
+/** Combien de temps le niveau était plus bas (ou inconnu) juste avant `depuis`. @param {Chrono} c @param {number} r @param {number} depuis */
+function creux(c, r, depuis) { let debut = depuis; for (let i = c.pas.length - 1; i >= 0; i--) { if (c.pas[i].t >= depuis) continue; if (c.pas[i].r >= r) break; debut = c.pas[i].t; } return depuis - debut; }
+
+/** @typedef {'hausse'|'baisse'|'retrouve'|'plateau'|'stable'|'ancien'|'gris'} MotNiveau */
+/**
+ * Le niveau à la fin d'une période, ce qu'il a fait pendant, et le cran suivant.
+ * @param {Chrono} c @param {number} de @param {number} fin @param {number} [plateau] semaines
+ */
+export function etatNiveau(c, de, fin, plateau = PLATEAU) {
+  const cotes = COMMUNE[c.d], r = rangA(c.reussites, c.regle, fin), connu = connuA(c, fin);
+  const dernieres = c.reussites.filter(x => x.t <= fin);
+  const rs = fenetre(c.reussites, c.regle, fin);
+  const vise = connu >= 0 ? connu + 1 : -1;
+  const vers = vise >= 0 && vise < cotes.length ? { cote: cotes[vise], n: Math.min(rs.filter(x => x >= vise).length, c.regle.n), sur: c.regle.n } : null;
+  // depuis quand le niveau tient (à cette cote ou plus haut), sans interruption
+  let depuis = 0;
+  if (r >= 0) for (let i = c.pas.length - 1; i >= 0; i--) { if (c.pas[i].t > fin) continue; if (c.pas[i].r < r) break; depuis = c.pas[i].t; }
+  const gain = crans(c, de, fin) ?? 0;
+  const dedans = c.pas.filter(p => p.t > de && p.t <= fin);
+  /** @type {MotNiveau} */
+  let mot = 'stable';
+  if (connu < 0) mot = 'gris';
+  else if (r < 0) mot = 'ancien';
+  else if (gain > 0) mot = 'hausse';
+  else if (gain < 0) mot = 'baisse';
+  else if (depuis > de && creux(c, r, depuis) >= 14 * JOUR && c.pas.some(p => p.t < depuis && p.r >= r)) mot = 'retrouve';
+  else if (fin - depuis >= plateau * SEMAINE && (!vers || vers.n === 0)) mot = 'plateau';
+  // la courbe garde le dernier niveau connu pendant une pause (K5)
+  /** @type {Array<{t: number, r: number}>} */
+  const courbe = [];
+  const debut = connuA(c, de);
+  if (debut >= 0) courbe.push({ t: de, r: debut });
+  for (const p of dedans) if (p.r >= 0 && p.r !== courbe.at(-1)?.r) courbe.push(p);
+  if (courbe.length) courbe.push({ t: fin, r: connu });
+  return { cote: connu >= 0 ? cotes[connu] : '', rang: connu, mot, depuis, gain, vers, courbe, derniere: dernieres.at(-1)?.t ?? 0, manque: connu < 0 ? { n: rs.length, sur: c.regle.n } : null };
+}
+
+// ---- Périodes ----
+
+/** @typedef {'4s'|'3m'|'1a'|'tout'} Raccourci */
+/** Une période toute faite : des semaines entières, celle en cours comprise. @param {Raccourci} k @param {number} premier première séance @param {number} [maintenant] */
+export function periodeDe(k, premier, maintenant = Date.now()) {
+  const l = lundi(maintenant);
+  return { de: k === 'tout' ? lundi(premier || maintenant) : plusJours(l, -7 * ({ '4s': 3, '3m': 12, '1a': 51 })[k]), a: maintenant };
+}
+
+/** Une séance finie, prête à compter. @typedef {{t: number, act: string, temps: number, charge: number, estimee: boolean, hors?: boolean, effort: number, prevue: string, etapes: number, faites: number, id: string}} Fait */
+/** @param {Element[]} seances @param {(s: Element) => {v: number, estimee: boolean, hors?: boolean}} charge @returns {Fait[]} de la plus ancienne à la plus récente */
+export function faits(seances, charge) {
+  return vivants(seances).filter(s => num(s, 'fin') && num(s, 'debut')).map(s => { const c = charge(s);
+    return { t: num(s, 'debut'), act: String(lire(s, 'activite', '')), temps: duree(s), charge: c.v, estimee: c.estimee, hors: Boolean(c.hors), effort: num(s, 'effort'), prevue: String(lire(s, 'prevue', '')), id: s.id,
+      etapes: (/** @type {string[]} */ (lire(s, 'etapes', []))).length, faites: (/** @type {number[]} */ (lire(s, 'etapesFaites', []))).length }; }).sort((a, b) => a.t - b.t);
+}
+
+/** Nombre de semaines entre deux instants, une au moins. @param {number} de @param {number} a */
+const semaines = (de, a) => Math.max(1, (a - de) / SEMAINE);
+
+/**
+ * Séances, temps et charge par semaine, et réussite. Le temps d'avant la première séance notée ne compte pas.
+ * @param {Fait[]} l toutes les séances @param {Note[]} essais ceux de la discipline regardée @param {number} de @param {number} a
+ */
+export function chiffres(l, essais, de, a) {
+  const debut = l.length ? Math.max(de, minuit(l[0].t)) : de;
+  const x = entre(l, de, a), n = semaines(debut, a), e = entre(essais, de, a).filter(y => y.compte), comptees = x.filter(y => !y.hors);
+  return { seances: x.length, parSemaine: x.length / n, temps: x.reduce((s, y) => s + y.temps, 0) / n, charge: x.reduce((s, y) => s + y.charge, 0) / n,
+    estimees: comptees.length ? comptees.filter(y => y.estimee).length / comptees.length : 0, essais: e.length, reussite: e.length ? e.filter(y => y.ok).length / e.length : 0 };
+}
+
+/**
+ * La période de même durée juste avant, si le carnet la couvre presque (il peut lui manquer un dixième, ou une
+ * semaine) ; sinon null : rien à comparer.
+ * @param {Fait[]} l @param {number} de @param {number} a
+ */
+export function avant(l, de, a) {
+  const x = { de: de - (a - de), a: de };
+  return l.length && l[0].t < x.de + Math.max(SEMAINE, (a - de) / 10) && a > de ? x : null;
+}
+
+/** Le mot d'un écart relatif : 30 % ou plus se dit (M1). @param {number} v @param {number} ref @returns {'hausse'|'baisse'|'stable'} */
+export const ecart = (v, ref) => ref && v / ref >= 1.3 ? 'hausse' : ref && v / ref <= .7 ? 'baisse' : 'stable';
+
+/**
+ * Les barres de « Mes semaines » : par semaine jusqu'à 53, puis par mois, puis par année.
+ * @param {Fait[]} l @param {number} de @param {number} a
+ * @returns {{pas: 'semaine'|'mois'|'annee', barres: Array<{de: number, a: number, n: number, temps: Record<string, number>, charge: Record<string, number>}>}}
+ */
+export function barres(l, de, a) {
+  const d0 = l.length ? Math.max(de, lundi(l[0].t)) : de;
+  const n = (a - lundi(d0)) / SEMAINE;
+  const pas = n <= 53 ? 'semaine' : n <= 60 * 4.35 ? 'mois' : 'annee';
+  const premier = (/** @type {number} */ t) => { const d = new Date(t); return pas === 'semaine' ? lundi(t) : pas === 'mois' ? new Date(d.getFullYear(), d.getMonth(), 1).getTime() : new Date(d.getFullYear(), 0, 1).getTime(); };
+  const suivant = (/** @type {number} */ t) => { const d = new Date(t); return pas === 'semaine' ? plusJours(t, 7) : pas === 'mois' ? new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime() : new Date(d.getFullYear() + 1, 0, 1).getTime(); };
+  const out = [];
+  const x = entre(l, de, a);
+  let i = 0;
+  for (let t = premier(d0); t < a; t = suivant(t)) {
+    const b = { de: t, a: suivant(t), n: 0, temps: /** @type {Record<string, number>} */ ({}), charge: /** @type {Record<string, number>} */ ({}) };
+    for (; i < x.length && x[i].t < b.a; i++) { b.n++; b.temps[x[i].act] = (b.temps[x[i].act] ?? 0) + x[i].temps; b.charge[x[i].act] = (b.charge[x[i].act] ?? 0) + x[i].charge; }
+    out.push(b);
+  }
+  return { pas, barres: out };
+}
+
+const GRIMPE = ['bloc', 'voie', 'competition'];
+/**
+ * La régularité (M3) : semaines avec une séance, plus longue pause (jours sans rien entre deux séances, ou jusqu'à la
+ * fin), séances dures (effort 7 ou plus) deux jours de suite, semaines de 5 jours de grimpe ou plus.
+ * @param {Fait[]} l @param {number} de @param {number} a
+ */
+export function regularite(l, de, a) {
+  const debut = l.length ? Math.max(de, minuit(l[0].t)) : de, x = entre(l, debut, a);
+  let total = 0, avec = 0, chargees = 0, derniereAlerte = 0;
+  for (let t = lundi(debut); t < a; t = plusJours(t, 7)) {
+    const s = x.filter(y => y.t >= t && y.t < plusJours(t, 7));
+    total++; if (s.length) avec++;
+    if (new Set(s.filter(y => GRIMPE.includes(y.act)).map(y => minuit(y.t))).size >= 5) { chargees++; derniereAlerte = Math.max(derniereAlerte, s[s.length - 1].t); }
+  }
+  const jours = [...new Set(x.map(y => minuit(y.t)))];
+  const bornes = [...jours, minuit(a)];
+  let pause = { jours: 0, debut: 0 };
+  for (let i = 1; i < bornes.length; i++) { const n = Math.round((bornes[i] - bornes[i - 1]) / JOUR) - 1; if (n > pause.jours) pause = { jours: n, debut: plusJours(bornes[i - 1], 1) }; }
+  const dures = [...new Set(x.filter(y => y.effort >= 7).map(y => minuit(y.t)))];
+  let collees = 0;
+  for (let i = 1; i < dures.length; i++) if (plusJours(dures[i - 1], 1) === dures[i]) { collees++; derniereAlerte = Math.max(derniereAlerte, dures[i]); }
+  return { total, avec, pause, collees, chargees, recente: derniereAlerte > a - 14 * JOUR };
+}
+
+/**
+ * Le plan suivi (M4) : séances prévues faites, sautées (avec leur raison), pas faites, et celles en plus. Une séance
+ * d'aujourd'hui pas encore faite n'est pas due.
+ * @param {Element[]} prevues @param {Fait[]} l @param {number} de @param {number} a @param {number} [maintenant]
+ */
+export function respect(prevues, l, de, a, maintenant = Date.now()) {
+  const faites = new Set(l.map(x => x.prevue).filter(Boolean));
+  const ps = vivants(prevues).filter(p => !(lire(p, 'sautee', false) && String(lire(p, 'raisonSaut', '')) === ALLEGE)).map(p => ({ id: p.id, jour: num(p, 'jour'), faite: faites.has(p.id), sautee: Boolean(lire(p, 'sautee', false)), raison: String(lire(p, 'raisonSaut', '')) }))
+    .filter(p => p.jour >= minuit(de) && p.jour < a && (p.faite || p.sautee || p.jour < minuit(maintenant)));
+  const ok = ps.filter(p => p.faite), sautees = ps.filter(p => !p.faite && p.sautee);
+  /** @type {Record<string, number>} */
+  const raisons = {};
+  for (const s of sautees) raisons[s.raison] = (raisons[s.raison] ?? 0) + 1;
+  const deux = ps.filter(p => p.jour >= a - 14 * JOUR);
+  const x = entre(l, de, a), avecEtapes = x.filter(y => y.etapes);
+  /** @type {'gris'|'surveiller'|'suivi'|'partiel'} */
+  const mot = ps.length < 3 ? 'gris' : deux.length >= 3 && deux.filter(p => p.faite).length / deux.length < 2 / 3 ? 'surveiller' : ok.length / ps.length >= 2 / 3 ? 'suivi' : 'partiel';
+  return { total: ps.length, faites: ok.length, sautees: sautees.length, raisons: Object.entries(raisons).sort((p, q) => q[1] - p[1]), pasFaites: ps.length - ok.length - sautees.length, enPlus: x.filter(y => !y.prevue).length, mot,
+    etapes: avecEtapes.length ? avecEtapes.reduce((n, y) => n + Math.min(y.faites, y.etapes), 0) / avecEtapes.reduce((n, y) => n + y.etapes, 0) : null };
+}
+
+// ---- La grimpe : pyramide, intensité, inclinaisons, causes ----
+
+/** Blocs ou voies différents, essayés et réussis, par cote, de la plus dure à la plus facile. @param {Note[]} l @param {Discipline} d */
+export function pyramide(l, d) {
+  /** @type {Map<number, {essayes: Set<string>, reussis: Set<string>}>} */
+  const m = new Map();
+  for (const x of l) { if (!x.bloc || x.r < 0) continue; const c = m.get(x.r) ?? { essayes: new Set(), reussis: new Set() }; m.set(x.r, c); c.essayes.add(x.bloc); if (x.ok && x.compte) c.reussis.add(x.bloc); }
+  return { lignes: [...m].sort((a, b) => b[0] - a[0]).map(([r, c]) => ({ cote: COMMUNE[d][r], essayes: c.essayes.size, reussis: c.reussis.size })), sansBloc: l.filter(x => !x.bloc || x.r < 0).length };
+}
+
+/** Deux essais à plus de 20 min, ou notés à la chaîne en moins de 20 s, ne disent rien du repos. */
+const TROU = [20_000, 20 * 60_000];
+/**
+ * L'intensité (M2) : essais par séance, part à son niveau ou plus dur, temps médian entre deux essais (sans les pauses).
+ * @param {Note[]} l @param {number} niveau rang, -1 si inconnu @param {(id: string) => Array<{debut: number, fin?: number}>} pauses
+ */
+export function intensite(l, niveau, pauses = () => []) {
+  /** @type {Map<string, Note[]>} */
+  const par = new Map();
+  for (const x of l) { const k = x.seance || `j${minuit(x.t)}`; const s = par.get(k); if (s) s.push(x); else par.set(k, [x]); }
+  /** @type {number[]} */
+  const trous = [];
+  for (const [k, s] of par) { const p = pauses(k); for (let i = 1; i < s.length; i++) { const a = s[i - 1].t, b = s[i].t; const e = b - a - p.reduce((n, q) => n + Math.max(0, Math.min(b, q.fin ?? b) - Math.max(a, q.debut)), 0); if (e >= TROU[0] && e <= TROU[1]) trous.push(e); } }
+  const cotes = l.filter(x => x.r >= 0);
+  return { seances: par.size, essais: l.length, parSeance: par.size ? l.length / par.size : 0, dure: niveau >= 0 && cotes.length ? cotes.filter(x => x.r >= niveau).length / cotes.length : null,
+    entre: trous.length >= 10 ? mediane(trous) : null, assez: par.size >= 3 && l.length >= 20 };
+}
+
+/** Le mot de l'intensité : la part dure d'abord, puis le nombre d'essais ; « nettement » = 25 % (P7). @param {ReturnType<typeof intensite>} x @param {ReturnType<typeof intensite>|null} ref */
+export function motIntensite(x, ref) {
+  if (!x.assez || !ref || !ref.assez) return 'gris';
+  const q = (/** @type {number} */ a, /** @type {number} */ b) => b ? a / b : a ? 9 : 1;
+  if (x.dure !== null && ref.dure !== null) { const k = q(x.dure, ref.dure); if (k >= 1.25) return 'intense'; if (k <= .75) return 'calme'; }
+  const k = q(x.parSeance, ref.parSeance);
+  return k >= 1.25 ? 'plusEssais' : k <= .75 ? 'moinsEssais' : 'habitude';
+}
+
+export const ESSAIS_INCL = 10, BLOCS_INCL = 3, ECART_FAIBLE = .2;
+/**
+ * Réussite par inclinaison, aux cotes autour de son niveau (-1 à +1). On ne conclut qu'avec 10 essais sur 3 blocs
+ * différents ; point faible = 20 points de moins que la meilleure (M6).
+ * @param {Note[]} l @param {number} niveau
+ */
+export function inclinaisons(l, niveau) {
+  const x = niveau < 0 ? [] : l.filter(y => y.r >= niveau - 1 && y.r <= niveau + 1);
+  const lignes = ['dalle', 'vertical', 'devers', 'toit'].map(k => { const y = x.filter(z => z.incl === k); const assez = y.length >= ESSAIS_INCL && new Set(y.map(z => z.bloc)).size >= BLOCS_INCL;
+    return { k, essais: y.length, part: assez ? y.filter(z => z.ok && z.compte).length / y.length : null }; }).filter(y => y.essais);
+  const sures = lignes.filter(y => y.part !== null).sort((a, b) => Number(b.part) - Number(a.part));
+  const bas = sures.at(-1);
+  const faible = sures.length >= 2 && bas && Number(sures[0].part) - Number(bas.part) >= ECART_FAIBLE - 1e-9 ? bas.k : '';
+  // « à vue » un cran sous son niveau : un indice de lecture
+  const v = niveau < 1 ? [] : l.filter(y => y.premier && y.r === niveau - 1);
+  return { lignes, faible, assez: sures.length >= 2, premier: v.length >= 5 ? { ok: v.filter(y => y.ok).length, sur: v.length } : null };
+}
+
+/** Causes d'échec notées, de la plus fréquente à la moins fréquente. @param {Note[]} l */
+export function causes(l) {
+  const e = l.filter(x => !x.ok);
+  /** @type {Record<string, number>} */
+  const m = {};
+  for (const x of e) if (x.cause) m[x.cause] = (m[x.cause] ?? 0) + 1;
+  const n = Object.values(m).reduce((a, b) => a + b, 0);
+  return { lignes: Object.entries(m).sort((a, b) => b[1] - a[1]), notees: n, echecs: e.length, assez: n >= 5 };
+}
+
+/**
+ * En falaise : comment les voies (ou blocs) réussies pendant la période l'ont été.
+ * @param {Element[]} passages @param {(id: string) => Element|undefined} trouver @param {Discipline} d @param {number} de @param {number} a
+ */
+export function commentReussi(passages, trouver, d, de, a) {
+  /** @type {Map<string, Element[]>} */
+  const par = new Map();
+  for (const p of vivants(passages)) { const id = String(lire(p, 'bloc', '')); if (trouver(id)?.type !== 'ligne') continue; const l = par.get(id); if (l) l.push(p); else par.set(id, [p]); }
+  const out = { 'a-vue': 0, flash: 0, premier: 0, travail: 0, moulinette: 0 };
+  for (const [id, ps] of par) { const l = /** @type {Element} */ (trouver(id)); if (String(lire(l, 'discipline', 'voie')) !== d) continue; const b = bilanLigne(l, ps); if (b.style && b.quand >= de && b.quand < a) out[b.style]++; }
+  return out;
+}

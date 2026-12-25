@@ -20,11 +20,9 @@ export const ICO = {
   drapeau: 'M5 21V4h11l-2 4 2 4H5',
   photo: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
   salle: 'M4 20V9l8-5 8 5v11M9 20v-6h6v6',
+  falaise: 'M3 20L8 9l3 4 4-9 6 16zM11 13l2 3',
   eclair: 'M13 3L5 14h6l-1 7 8-11h-6z'
 };
-
-/** Couleurs des activités (0.6.1), pour les points des 7 jours. */
-export const COULEUR_ACT = /** @type {Record<string, string>} */ ({ bloc: 'var(--bloc)', voie: 'var(--voie)', maison: 'var(--maison)', course: 'var(--course)' });
 
 /**
  * Grande tuile : pictogramme rond, titre, une info (chiffre clé ou phrase), ouvre une page.
@@ -41,11 +39,11 @@ export function grandeTuile(o) {
 /** Petits ronds de couleur en bas d'une tuile (G5) : une lettre sur sa couleur. @param {Array<{lettre: string, fond: string, encre?: string}>} l */
 export const pastilles = (l) => l.slice(0, 7).map(x => h('span.pastille', { style: `background:${x.fond};color:${x.encre ?? 'var(--sur-gp)'}` }, x.lettre));
 
-/** Les 7 jours (H7) : lettre, puis un point de la couleur de l'activité ; jour sans activité en gris. @param {string[]} acts lundi d'abord */
-export function septJours(acts) {
+/** Les 7 jours (H7) : lettre, puis un point de la couleur de l'activité ; jour sans activité en gris. @param {string[]} couleurs lundi d'abord, '' = rien */
+export function septJours(couleurs) {
   return h('span.sept-jours', { 'aria-hidden': 'true' },
-    ...'LMMJVSD'.split('').map((l, i) => h('span', { class: acts[i] ? '' : 'sans' }, l)),
-    ...acts.map(a => h('span.point-jour', { style: a ? `background:${COULEUR_ACT[a] ?? 'var(--gris)'}` : '' })));
+    ...'LMMJVSD'.split('').map((l, i) => h('span', { class: couleurs[i] ? '' : 'sans' }, l)),
+    ...couleurs.map(c => h('span.point-jour', { style: c ? `background:${c}` : '' })));
 }
 
 /** ✎ posé sur une surface colorée (H3) : bouton nuit, crayon ocre. @param {string} aria @param {() => void} f */

@@ -99,8 +99,21 @@ export const PICTOS = {
  */
 const pile = [];
 
-/** La barre du bas repart à zéro : l'onglet touché s'ouvre en haut. */
-export function oublierPositions() { pile.length = 0; }
+/** Q333 (1.2, Red) : où l'on était dans chaque onglet, par vue, tant que l'app tourne. @type {Map<string, number>} */
+const laisses = new Map();
+
+/**
+ * On change d'onglet : sa place est retenue, et l'onglet qui s'ouvre retrouve la sienne.
+ * `enHaut` : l'écran suivant s'ouvre en haut (onglet déjà affiché qu'on touche encore, lien vers un autre onglet).
+ * @param {boolean} [enHaut]
+ */
+export function changerOnglet(enHaut = false) {
+  const haut = pile[pile.length - 1];
+  if (haut) laisses.set(haut.cle, window.scrollY);
+  pile.length = 0;
+  versLeHaut = enHaut;
+}
+let versLeHaut = false;
 
 /**
  * Ce qui reconnaît un écran : `data-ecran` (posé quand le titre ne suffit pas), sinon l'onglet
@@ -127,8 +140,11 @@ function position(cle, avant) {
   if (i >= 0) { pile.length = i + 1; return pile[i].y; }
   // une autre vue ou étape du même écran s'ouvre en haut
   if (haut && haut.cle.split('|')[0] === cle.split('|')[0]) pile.pop();
-  pile.push({ cle, y: 0 });
-  return 0;
+  const y = !haut && !versLeHaut ? laisses.get(cle) ?? 0 : 0;
+  versLeHaut = false;
+  laisses.delete(cle);
+  pile.push({ cle, y });
+  return y;
 }
 
 /**

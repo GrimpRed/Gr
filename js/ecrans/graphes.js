@@ -44,3 +44,19 @@ export function courbe(pts, o) {
   if (pts.length <= 30) for (const p of pts) s.appendChild(el('line', { x1: x(p.t), x2: x(p.t) + .01, y1: y(p.v), y2: y(p.v), class: 'courbe-point', 'vector-effect': 'non-scaling-stroke' }));
   return s;
 }
+
+/**
+ * Une courbe en escalier (1.4) : le niveau dans le temps, avec un point à la fin. « ancien » dans la classe :
+ * dernier niveau connu. @param {Array<{t: number, v: number}>} pts @param {{de: number, a: number, classe?: string, aria?: string}} o
+ */
+export function escalier(pts, o) {
+  const W = 92, H = 34, m = 5;
+  const s = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: `escalier ${o.classe ?? ''}`, role: 'img', 'aria-label': o.aria ?? '' });
+  const min = Math.min(...pts.map(p => p.v)), max = Math.max(...pts.map(p => p.v));
+  const x = (/** @type {number} */ t) => m + Math.max(0, Math.min(1, (t - o.de) / Math.max(1, o.a - o.de))) * (W - 2 * m);
+  const y = (/** @type {number} */ v) => max === min ? H / 2 : H - m - (v - min) / (max - min) * (H - 2 * m);
+  const d = pts.map((p, i) => i ? `H${x(p.t).toFixed(1)}V${y(p.v).toFixed(1)}` : `M${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join('');
+  const f = pts[pts.length - 1];
+  s.append(el('path', { d }), el('circle', { cx: x(f.t), cy: y(f.v), r: 4 }));
+  return s;
+}

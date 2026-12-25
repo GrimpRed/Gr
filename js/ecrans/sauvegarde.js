@@ -82,7 +82,7 @@ export async function sauvegarder(racine, apres) {
  * @param {string} titre
  * @returns {Promise<'partage'|'telecharge'|'annule'>}
  */
-async function envoyer(nom, contenu, type, titre) {
+export async function envoyer(nom, contenu, type, titre) {
   const r = await fichiers.partager(nom, contenu, type);
   if (r !== 'refuse') return r;
   return new Promise(ok => {

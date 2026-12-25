@@ -13,25 +13,29 @@ import { lire } from '../noyau/modele.js';
 import { lundi, JOUR } from '../noyau/calculs.js';
 import { COMMUNE } from '../noyau/echelles.js';
 import * as PL from '../noyau/plan.js';
+import { RESSENTIS, ressentiDe } from '../noyau/coachs.js';
 import { gabaritParDefaut, REPERES, MODELES_APP } from '../noyau/modeles.js';
-import { sousObjectif, C, P, date, jourMois, nomAct, nomPhase, mesSeances, mesPrevues, mesCycles, mesCoachs, mesModeles, prevuesDu, sourceDe, rondSource, bandePhases, nomCycle } from './plancommun.js';
+import { rapprocher, traduire } from '../noyau/activites.js';
+import { activitesProposees, classeAct, couleurAct, initialeAct, lettreAct, mesActivites, sousObjectif, C, P, date, jourMois, nomAct, nomPhase, mesSeances, mesReussites, mesPrevues, mesCycles, mesCoachs, mesModeles, prevuesDu, sourceDe, rondSource, bandePhases, nomCycle } from './plancommun.js';
 import { iso, depuisIso } from './prevue.js';
+import { coteDepart, segLieu } from './falaise.js';
 import { roue, nombres } from './roue.js';
 import { septJours, ICO } from './tuiles.js';
 import { partager } from '../adaptateurs/fichiers.js';
+import { ecranFinCycle } from './fincycle.js';
+import { decisionsDe } from '../noyau/recos.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {import('../noyau/plan.js').Brouillon} Brouillon */
 /** @typedef {import('../noyau/plan.js').Gabarit} Gabarit */
 /** @typedef {import('../noyau/plan.js').Feu} Feu */
 
-const ACTS = /** @type {const} */ (['bloc', 'voie', 'maison', 'course']);
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const JOURS3 = ['Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.', 'Dim.'];
 
 /**
  * Choisir un coach (ou « Moi ») ; « + Nouveau coach » le crée. Les coachs sont une donnée de
- * l'athlète (Q231) ; leur page (dates, ressenti) viendra avec Moi › Coachs (1.4).
+ * l'athlète (Q231) ; leurs périodes et leur fiche sont dans Moi › Coachs (1.4).
  * @param {string} choisi id du coach, ou 'moi' @param {(id: string) => void} fini @param {boolean} [avecMoi]
  */
 export function choisirCoach(choisi, fini, avecMoi = false) {
@@ -77,7 +81,8 @@ function valeursModele(id) {
  * L'assistant. Sans `cycle`, il crée un cycle ; avec, il le modifie (Q51 : les séances à venir
  * suivent, celles déjà faites ne bougent pas).
  * @param {HTMLElement} racine @param {() => void} retour
- * @param {{cycle?: Element, etape?: number, depart?: Brouillon['depart'], modele?: string}} [o]
+ * @param {{cycle?: Element, etape?: number, depart?: Brouillon['depart'], modele?: string, regler?: (b: Brouillon) => void, apres?: () => Promise<void>}} [o]
+ *   1.5 : `regler` préremplit (une recommandation), `apres` n'est appelé que si on enregistre
  */
 export function assistant(racine, retour, o = {}) {
   const existant = o.cycle;
@@ -88,11 +93,12 @@ export function assistant(racine, retour, o = {}) {
   const avant = remplir && existant ? Number(lire(existant, 'debut', 0)) : Infinity;
   const precedent = mesCycles().filter(c => c.id !== existant?.id && !lire(c, 'aConstruire', false) && Number(lire(c, 'debut', 0)) < avant).at(-1);
   /** @type {Brouillon} */
-  let b = existant ? PL.brouillonDe(existant) : PL.brouillonDe({}, { depart: o.depart ?? 'zero', source: o.depart === 'coach' ? 'coach' : 'moi', jours: PL.joursHabituels(seances) });
+  let b = existant ? PL.brouillonDe(existant) : PL.brouillonDe({}, { depart: o.depart ?? 'zero', source: o.depart === 'coach' ? 'coach' : 'moi', jours: PL.joursHabituels(seances, Date.now(), a => activitesProposees().some(x => x.cle === a)) });
   if (existant) b.feux = /** @type {Feu[]} */ (structuredClone(lire(existant, 'feux', [])));
   if (!existant && o.modele) appliquerModele(o.modele);
   if (!existant && o.depart === 'coach' && !b.coach) b.coach = mesCoachs().at(-1)?.id ?? '';
-  const etat = { etape: o.etape ?? 0, vues: new Set(existant ? [0, 1, 2, 3, 4, 5] : []), pinceau: /** @type {string} */ ('construction'), semaine: 0, aussiModele: false, change: false };
+  o.regler?.(b);
+  const etat = { etape: o.etape ?? 0, vues: new Set(existant ? [0, 1, 2, 3, 4, 5] : []), pinceau: /** @type {string} */ ('construction'), semaine: 0, aussiModele: false, change: Boolean(o.regler) };
 
   /** Ce que garde un cycle à construire, quel que soit le départ (Q311) : dates, phases, objectifs, nom, feux. */
   const gardeRemplir = () => remplir && existant ? { debut: b.debut, semaines: b.semaines, phases: [...b.phases], objectifs: [...b.objectifs], nom: b.nom,
@@ -182,8 +188,8 @@ export function assistant(racine, retour, o = {}) {
       ...JOURS.map((nom, j) => {
         const liste = b.jours[String(j)] ?? [];
         return h('div.ligne-jour-cycle', h('b', nom),
-          h('div.puces-act', { role: 'group', 'aria-label': nom }, ...ACTS.map(a => h('button.puce-act', { class: a, 'aria-pressed': String(liste.includes(a)), 'aria-label': `${nom} : ${nomAct(a)}`,
-            on: { click: () => { const l = b.jours[String(j)] ?? []; b.jours[String(j)] = l.includes(a) ? l.filter(x => x !== a) : [...l, a].slice(0, 4); marquer(); ici(); } } }, nomAct(a).slice(0, 1)))));
+          h('div.puces-act', { role: 'group', 'aria-label': nom }, ...activitesProposees(Object.values(b.jours).flat()).map(x => x.cle).map(a => h('button.puce-act', { class: classeAct(a), 'aria-pressed': String(liste.includes(a)), 'aria-label': `${nom} : ${nomAct(a)}`,
+            on: { click: () => { const l = b.jours[String(j)] ?? []; b.jours[String(j)] = l.includes(a) ? l.filter(x => x !== a) : [...l, a].slice(0, 4); marquer(); ici(); } } }, initialeAct(a)))));
       })),
     h('b', C.parSemaine(PL.seancesParSemaine(b.jours))),
     pourquoi(C.pourquoiJours)
@@ -208,7 +214,7 @@ export function assistant(racine, retour, o = {}) {
       ph && h('div.rappel', { style: 'padding:10px 12px' }, h('span', C.conseil(nomPhase(ph), REPERES[ph] ?? ''))),
       duJour.length
         ? h('div.lignes', ...duJour.map(x => h('button.ligne', { on: { click: () => editerGabarit(w, x.j, x.a) } },
-            h('span.lettre-act', { class: x.a }, nomAct(x.a).slice(0, 1)),
+            lettreAct(x.a),
             h('span.lib', `${JOURS3[x.j]} · ${nomAct(x.a)} · ${x.g.titre || nomAct(x.a)}`, h('span.petit', [C.nEtapes(PL.etapesDe(x.g).length), x.g.duree ? P.environ(x.g.duree) : '', x.g.planB ? C.planBCourt : '', b.exceptions[PL.cleException(w, x.j, x.a)] ? C.pourCetteSemaine(w + 1).toLowerCase() : ''].filter(Boolean).join(' · '))),
             h('span.val', '›'))))
         : h('p.aide', C.sansJour),
@@ -248,15 +254,16 @@ export function assistant(racine, retour, o = {}) {
 
   const etapeFeux = () => {
     const ajouterCote = () => {
-      const f = { discipline: /** @type {'bloc'|'voie'} */ ('bloc'), cote: '6A', blocs: 3 };
+      const f = { discipline: /** @type {'bloc'|'voie'} */ ('bloc'), cote: '6A', blocs: 3, lieu: /** @type {'salle'|'falaise'} */ ('salle') };
       panneau(C.feuCote, fermer => {
         const zone = h('div', { style: 'display:flex;flex-direction:column;gap:10px' });
         const d = () => zone.replaceChildren(
-          h('div.segments', { role: 'group', 'aria-label': C.discipline }, ...(/** @type {const} */ (['bloc', 'voie'])).map(x => h('button', { 'aria-pressed': String(f.discipline === x), on: { click: () => { f.discipline = x; f.cote = COMMUNE[x].includes(f.cote) ? f.cote : COMMUNE[x][Math.floor(COMMUNE[x].length / 2)]; d(); } } }, nomAct(x)))),
+          h('div.segments', { role: 'group', 'aria-label': C.discipline }, ...(/** @type {const} */ (['bloc', 'voie'])).map(x => h('button', { 'aria-pressed': String(f.discipline === x), on: { click: () => { f.discipline = x; f.cote = coteDepart(x, f.cote); d(); } } }, nomAct(x)))),
+          segLieu(f.lieu, l => { f.lieu = l; d(); }),
           h('div.lignes',
             h('button.ligne', { on: { click: () => roue(C.cote, [{ valeurs: COMMUNE[f.discipline].map(c => ({ v: c, t: c })), choix: f.cote }], ([c]) => { f.cote = String(c); d(); }) } }, h('span.lib', C.cote), h('span.val', f.cote), h('span.val', '›')),
             h('button.ligne', { on: { click: () => roue(C.combien, [{ valeurs: nombres(1, 10), choix: f.blocs }], ([n]) => { f.blocs = Number(n); d(); }) } }, h('span.lib', C.combien), h('span.val', String(f.blocs)), h('span.val', '›'))),
-          h('p.petit', { style: 'margin:0' }, C.feuCoteTexte(f.blocs, f.cote, f.discipline)),
+          h('p.petit', { style: 'margin:0' }, C.feuCoteTexte(f.blocs, f.cote, f.discipline, f.lieu)),
           h('button.btn.principal', { on: { click: () => { b.feux.push({ type: 'cote', ...f }); marquer(); fermer(); ici(); } } }, T.enregistrer));
         d();
         return [zone];
@@ -324,6 +331,7 @@ export function assistant(racine, retour, o = {}) {
     for (const x of r.changer) await changer(coffre.trouver(x.el.id) ?? x.el, x.valeurs);
     if (r.retirer.length) await supprimer(r.retirer);
     if (etat.aussiModele) await ajouter('modele', PL.modeleDe(b));
+    await o.apres?.();
     message(existant ? C.modifie : C.cree);
     retour();
   };
@@ -350,7 +358,7 @@ export function assistant(racine, retour, o = {}) {
 
 /** Le texte d'un feu vert (cote, critère écrit ou objectif de Cap). @param {Feu} f */
 export function texteFeu(f) {
-  if (f.type === 'cote') return C.feuCoteTexte(f.blocs, f.cote, f.discipline);
+  if (f.type === 'cote') return C.feuCoteTexte(f.blocs, f.cote, f.discipline, f.lieu);
   if (f.type === 'objectif') { const o = coffre.trouver(f.objectif); return C.feuObjectifTexte(o ? String(lire(o, 'titre', '')) : ''); }
   return f.texte;
 }
@@ -380,7 +388,7 @@ export function ficheCycle(racine, id, retour) {
   const e = PL.etatCycle(c, ps, seances);
   const genre = PL.genreCycle(c);
   const src = sourceDe(c);
-  const mesPassages = coffre.liste('passage').filter(p => p.carnet === c.carnet);
+  const mesPassages = mesReussites();
   const verts = b.feux.filter(f => PL.etatFeu(f, mesPassages, coffre.trouver).atteint).length;
   const fin = PL.finCycle(c);
   const modifier = (/** @type {number} */ n) => assistant(racine, ici, { cycle: c, etape: n });
@@ -391,14 +399,6 @@ export function ficheCycle(racine, id, retour) {
   const jours = JOURS3.map((n, j) => (b.jours[String(j)] ?? []).length ? `${n} ${(b.jours[String(j)] ?? []).map(a => nomAct(a).toLowerCase()).join(', ')}` : '').filter(Boolean).join(' · ');
   const acts = Array.from({ length: 7 }, (_, j) => (b.jours[String(j)] ?? [])[0] ?? '');
   const texte = h('p', { style: 'margin:0;font-size:14px;line-height:1.45;white-space:pre-line', hidden: true }, b.texteCoach);
-  const terminer = () => panneau(C.terminer, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, C.terminerAide),
-    h('div.rangee', h('button.btn', { on: { click: fermer } }, C.annuler), h('button.btn.principal', { on: { click: async () => {
-      const auj = PL.minuit(Date.now());
-      await changer(coffre.trouver(c.id) ?? c, { termine: Date.now() });
-      const aRetirer = prevuesDu(c).filter(p => Number(lire(p, 'jour', 0)) >= auj && !['faite', 'en-cours'].includes(PL.statut(p, mesSeances())));
-      if (aRetirer.length) await supprimer(aRetirer);
-      fermer(); message(C.termine); ecrireBilanCycle(/** @type {Element} */ (coffre.trouver(c.id)), ici);
-    } } }, C.terminerOui))]);
   const supprimerCycle = () => panneau(C.supprimer, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, C.supprimerAide),
     h('div.rangee', h('button.btn', { on: { click: fermer } }, C.annuler), h('button.btn.danger', { on: { click: async () => {
       const aRetirer = prevuesDu(c).filter(p => !['faite', 'en-cours'].includes(PL.statut(p, mesSeances())));
@@ -416,33 +416,61 @@ export function ficheCycle(racine, id, retour) {
         h('button.btn.principal', { 'data-nom': 'remplir', on: { click: () => modifier(0) } }, C.remplir)),
       section(1, ...b.objectifs.map(i => coffre.trouver(i)).filter(x => x && !lire(x, 'supprime', false)).map(x => h('span.ligne-sert', h('span.losange', '◎'), String(lire(/** @type {Element} */ (x), 'titre', '')))),
         h('span', { style: 'font-size:14px' }, b.objectif || (b.objectifs.length ? '' : C.aucunObjectif)), h('span.petit', b.filRouge ? `${C.filRouge} : ${b.filRouge}` : C.aucunFil)),
-      section(2, septJours(acts), h('span.petit', C.joursLigne(jours))),
+      section(2, septJours(acts.map(couleurAct)), h('span.petit', C.joursLigne(jours))),
       section(3, bandePhases(b.phases, genre === 'encours' ? e.semaine : -1), h('span.petit', compte)),
       section(4, h('span', { style: 'font-size:14px' }, C.seancesLigne(PL.seancesParSemaine(b.jours), e.total, e.faites))),
       section(5, h('span', { style: 'font-size:14px' }, C.feuxLigne(b.feux.length, verts))),
-      (genre === 'passe' || lire(c, 'bilan', '')) && h('section.carte.section-fiche', { 'data-nom': 'bilan-cycle' },
+      (genre === 'passe' || lire(c, 'bilan', '') || decisionsDe(c).length > 0) && h('section.carte.section-fiche', { 'data-nom': 'bilan-cycle' },
         h('div.ligne-titre-carte', h('b', C.bilanCycle), h('button.btn.petit-btn.crayon-fiche', { 'aria-label': C.ecrireBilan, on: { click: () => ecrireBilanCycle(c, ici) } }, picto(ICO.crayon, { taille: 16 }))),
         h('span', { style: 'font-size:14px;white-space:pre-line' }, String(lire(c, 'bilan', '')) || C.bilanVide),
-        h('span.petit', C.bilanResume(e.faites, e.total, verts, b.feux.length))),
+        ...decisionsDe(c).map(d => h('span.petit', { 'data-nom': 'decision' }, `${T.recos.fin.decision} (${jourMois(d.date)}) : ${T.recos.fin.enSemaines(T.recos.fin.choix[d.choix][0].toLowerCase(), d.semaines)}${d.raison ? ` · ${d.raison}` : ''}`)),
+        h('span.petit', C.bilanResume(e.faites, e.total, verts, b.feux.length)),
+        src.coach && ressentiDe(c) && h('span.petit', { 'data-nom': 'ressenti-cycle' }, `${T.coachs.ressenti} : ${RESSENTIS.map(k => `${T.coachs.points[k][0].toLowerCase()} ${ressentiDe(c)?.[k] || '—'}`).join(' · ')}`)),
       h('div.lignes',
         h('button.ligne', { on: { click: () => enregistrerModele(b, ici) } }, picto(ICO.livres, { taille: 20 }), h('span.lib', C.commeModele), h('span.val', '›')),
         h('button.ligne', { on: { click: () => partagerProgramme(b) } }, picto(ICO.sauve, { taille: 20 }), h('span.lib', C.partager, h('span.petit', C.partagerAide)), h('span.val', '›')),
-        genre !== 'passe' && h('button.ligne', { on: { click: terminer } }, picto('M6 6h12v12H6z', { taille: 20 }), h('span.lib', C.terminer, h('span.petit', C.terminerAide)), h('span.val', '›')),
+        genre !== 'passe' && h('button.ligne', { 'data-nom': 'fin-cycle', on: { click: () => ecranFinCycle(racine, id, ici) } }, picto('M6 6h12v12H6z', { taille: 20 }), h('span.lib', C.terminer, h('span.petit', C.terminerAide)), h('span.val', '›')),
         h('button.ligne', { on: { click: supprimerCycle } }, h('span.lib', { style: 'color:var(--echec-texte)' }, C.supprimer))))));
 }
 
 /**
- * Bilan de fin de cycle (Q304, 0.3) : un texte, ce qui a marché et ce qui change pour la suite.
- * @param {Element} c @param {() => void} apres
+ * Bilan de fin de cycle (Q304, 0.3) : un texte, ce qui a marché et ce qui change pour la suite. 1.4 (Q407) : si le
+ * cycle vient d'un coach, on peut aussi noter trois points de 1 à 5 ; toucher la note choisie l'efface.
+ * @param {Element} c @param {() => void} apres @param {'bilan'|'ressenti'} [partie] 1.5 : une seule des deux parties
  */
-export function ecrireBilanCycle(c, apres) {
-  panneau(C.bilanCycle, fermer => {
+export function ecrireBilanCycle(c, apres, partie) {
+  panneau(partie === 'ressenti' ? T.coachs.ressenti : C.bilanCycle, fermer => {
     const t = /** @type {HTMLTextAreaElement} */ (h('textarea.texte', { rows: 6, maxlength: 3000, placeholder: C.bilanAide, 'aria-label': C.bilanCycle }));
     t.value = String(lire(c, 'bilan', ''));
-    return [h('p.petit', { style: 'margin:0' }, C.bilanQuestions), t,
+    const src = sourceDe(c), K = T.coachs, r = ressentiDe(c) ?? { clarte: 0, ecoute: 0, confiance: 0 };
+    const zone = h('div.carte-ressenti', { 'data-nom': 'ressenti' });
+    const noter = () => zone.replaceChildren(h('b', K.ressentiCycle(src.nom)), ...RESSENTIS.flatMap(k => [h('span.point-ressenti', h('b', K.points[k][0]), ` ${K.points[k][1]}`),
+      h('div.notes-ressenti', { role: 'group', 'aria-label': K.points[k][0] }, ...[1, 2, 3, 4, 5].map(n => h('button', { 'aria-pressed': String(r[k] === n), class: n <= r[k] ? 'plein' : '', on: { click: () => { r[k] = r[k] === n ? 0 : n; noter(); } } }, String(n))))]), h('span.petit', K.resteIci));
+    if (src.coach) noter();
+    const ps = prevuesDu(c), e = PL.etatCycle(c, ps, mesSeances());
+    return [e.total > 0 && h('span.petit', [nomCycle(c), src.long, T.coachs.seancesSur(e.faites, e.total)].join(' · ')), partie !== 'ressenti' && h('p.petit', { style: 'margin:0' }, C.bilanQuestions), partie !== 'ressenti' && t, src.coach && partie !== 'bilan' && zone,
       h('div.rangee', h('button.btn', { on: { click: () => { fermer(); apres(); } } }, C.plusTard),
-        h('button.btn.principal', { on: { click: async () => { await changer(coffre.trouver(c.id) ?? c, { bilan: t.value.trim() }); fermer(); apres(); } } }, T.enregistrer))];
+        h('button.btn.principal', { on: { click: async () => { await changer(coffre.trouver(c.id) ?? c, { bilan: t.value.trim(), ...(src.coach ? { ressenti: { ...r } } : {}) }); fermer(); apres(); } } }, T.enregistrer))];
   });
+}
+
+/**
+ * Un programme reçu devient un modèle. 1.4.1 (Q413.5) : une activité du fichier rejoint celle qui porte le même nom, sinon
+ * elle s'ajoute à Mes activités (durée et effort). @param {Record<string, any>} m @returns {Promise<number>} activités ajoutées, -1 si on a annulé
+ */
+export async function recevoirProgramme(m) {
+  const { activitesRecues = {}, ...modele } = m;
+  const { connues, nouvelles } = rapprocher(activitesRecues, mesActivites());
+  // 1.5 (Q437) : « compte dans la charge ? » se demande pour chaque nouvelle activité ; annuler n'ajoute rien
+  const charge = new Map(nouvelles.map(a => [a.repere, true])), A = T.activites;
+  if (nouvelles.length && !await new Promise(ok => panneau(A.recevoir, fermer => {
+    const zone = h('div.lignes'), d = () => zone.replaceChildren(...nouvelles.map(a => h('button.ligne', { role: 'switch', 'aria-checked': String(charge.get(a.repere)), 'data-activite': a.nom, on: { click: () => { charge.set(a.repere, !charge.get(a.repere)); d(); } } }, h('span.lib', a.nom, h('span.petit', A.recevoirCharge)), h('span.interrupteur', { 'aria-hidden': 'true' }))));
+    d();
+    return [h('p.petit', { style: 'margin:0' }, A.recevoirAide), zone, h('span.petit', A.chargePasse), h('div.rangee.deux', h('button.btn', { on: { click: () => { fermer(); ok(false); } } }, A.recevoirAnnuler), h('button.btn.principal', { 'data-nom': 'recevoir-ok', on: { click: () => { fermer(); ok(true); } } }, A.recevoirOk))];
+  }))) return -1;
+  for (const a of nouvelles) connues[a.repere] = (await ajouter('activite', { base: '', nom: a.nom, couleur: a.couleur, distance: false, denivele: false, etapes: false, nombre: '', unite: '', charge: charge.get(a.repere), masquee: false })).id;
+  await ajouter('modele', traduire(/** @type {any} */ (modele), c => connues[c] ?? c));
+  return nouvelles.length;
 }
 
 /** Enregistrer un cycle comme modèle (nom demandé). @param {Brouillon} b @param {() => void} apres */
@@ -457,7 +485,7 @@ function enregistrerModele(b, apres) {
 /** Partager un cycle ou un modèle en fichier de programme (en clair, sans dates ni santé). @param {Brouillon} b */
 async function partagerProgramme(b) {
   const nom = (b.nom || 'programme').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'programme';
-  await partager(`${nom}.gr-programme.json`, PL.exporterProgramme(b));
+  await partager(`${nom}.gr-programme.json`, PL.exporterProgramme(b, '', coffre.trouver));
 }
 
 /**

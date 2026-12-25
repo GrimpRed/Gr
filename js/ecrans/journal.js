@@ -2,20 +2,24 @@
 // limite ; « + Séance passée » (seule la date compte) ; passage oublié.
 // Le fil du Carnet (carnet.js) ouvre ces écrans.
 
-import { h, afficher, picto, PICTOS, panneau, message } from './dom.js';
+import { h, afficher, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { avecSeance } from '../noyau/retirer.js';
 import { hm, resume, JOUR } from '../noyau/calculs.js';
-import { teinte } from '../noyau/echelles.js';
 import { passagesDe, panneauDouleur } from './seance.js';
 import { ecranBilan } from './bilan.js';
 import { carteResultats } from './tests.js';
 import { zoneCote } from './monjour.js';
+import { activiteDe, activitesProposees, affiche, choixActivite, classeAct, nomAct } from './plancommun.js';
+import { carteDoigts } from './doigts.js';
+import { detailsSeance } from '../noyau/activites.js';
+import { ficheCompetition } from './competition.js';
 import { resultatsPour } from './passage.js';
-import { nomDuBloc, tuile, court } from './tuile.js';
+import { nomDuBloc, tuile, court, couleurDe } from './tuile.js';
+import { choisirLigne, ligneEssai, mesSites, panneauEssai, phrasesJournee } from './falaise.js';
 import { disciplinesDe, echelleDe, blocsDe } from './salles.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
@@ -35,7 +39,11 @@ const date = (t, o) => new Date(t).toLocaleDateString('fr-BE', o);
 export function seancePassee(racine, id, retour, o = {}) {
   const s = coffre.trouver(id);
   if (!s) { retour(); return; }
+  if (String(lire(s, 'activite', '')) === 'competition') { ficheCompetition(racine, id, retour); return; }   // 1.3
   const ici = () => seancePassee(racine, id, retour);
+  const falaise = Boolean(lire(s, 'falaise', false));
+  // 1.2 : « à vue » et « premier essai » regardent toutes les années
+  if (falaise && !coffre.estToutOuvert()) coffre.toutOuvrir().then(() => { if (document.querySelector(`[data-ecran="seance:${id}"]`)) ici(); });
   const act = String(lire(s, 'activite', 'bloc'));
   const salle = coffre.trouver(String(lire(s, 'salle', '')));
   const ps = passagesDe(id);
@@ -53,6 +61,7 @@ export function seancePassee(racine, id, retour, o = {}) {
 
   const passageOublie = () => {
     if (!salle) return;
+    if (falaise) { choisirLigne(salle.id, act === 'bloc' ? 'bloc' : 'voie', l => panneauEssai(l, { seance: s }, ici)); return; }
     const d = /** @type {any} */ (act);
     const ech = echelleDe(salle, d);
     const blocs = blocsDe(salle.id).filter(b => lire(b, 'discipline', 'bloc') === act && !lire(b, 'archive', false));
@@ -72,7 +81,7 @@ export function seancePassee(racine, id, retour, o = {}) {
     h('button.ligne', { role: 'switch', 'aria-checked': String(Boolean(lire(s, 'etoile', false))), on: { click: async () => { await changer(s, { etoile: !lire(s, 'etoile', false) }); fermer(); ici(); } } }, h('span.lib', J.momentFort, h('span.petit', J.momentFortAide)), h('span.val', lire(s, 'etoile', false) ? '★' : '☆')),
     h('button.ligne', { on: { click: () => { fermer(); panneau(J.supprimerSeance, f2 => [
       h('p', { style: 'margin:0' }, J.supprimerSeanceAide),
-      h('button.btn.danger', { on: { click: async () => { const r = await supprimer(avecSeance(s, ps, douleurs, coffre.liste('mesure'))); f2(); retour(); message(J.seanceSupprimee, { annuler: async () => { await r(); retour(); } }); } } }, J.supprimerOui)]); } } },
+      h('button.btn.danger', { on: { click: async () => { const r = await supprimer(avecSeance(s, ps, douleurs, coffre.liste('mesure'), coffre.liste('suspension'))); f2(); retour(); message(J.seanceSupprimee, { annuler: async () => { await r(); retour(); } }); } } }, J.supprimerOui)]); } } },
       h('span.lib', { style: 'color:var(--echec-texte)' }, J.supprimerSeance)))]);
 
   const grimpe = act === 'bloc' || act === 'voie';
@@ -81,22 +90,25 @@ export function seancePassee(racine, id, retour, o = {}) {
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', J.seance), h('button.icone', { 'aria-label': J.options, on: { click: options } }, '⋯')),
     h('div.contenu',
       // Q61 : en-tête à la couleur de l'activité
-      h('section.entete-act', { class: act },
-        h('span.ligne-titre', h('span.pilule-claire', T.seance.activites[/** @type {keyof typeof T.seance.activites} */ (act)]),
+      h('section.entete-act', { class: classeAct(act) },
+        h('span.ligne-titre', h('span.pilule-claire', { class: falaise ? 'dehors' : '' }, `${nomAct(act)}${falaise ? ` · ${T.falaise.falaise.toLowerCase()}` : ''}`),
           h('span.petit', [date(Number(lire(s, 'debut', 0)), { weekday: 'short', day: 'numeric', month: 'short' }), `${heure(Number(lire(s, 'debut', 0)))} – ${heure(Number(lire(s, 'fin', 0)))}`, salle ? String(lire(salle, 'nom', '')) : ''].filter(Boolean).join(' · '))),
-        h('span.petit', [hm(r.duree), lire(s, 'effort', 0) ? J.effortSur10(Number(lire(s, 'effort', 0))) : '', lire(s, 'etoile', false) ? `★ ${J.momentFort}` : ''].filter(Boolean).join(' · '))),
+        h('span.petit', [hm(r.duree), ...detailsSeance(s, activiteDe(act)), lire(s, 'effort', 0) ? J.effortSur10(Number(lire(s, 'effort', 0))) : '', lire(s, 'etoile', false) ? `★ ${J.momentFort}` : ''].filter(Boolean).join(' · '))),
       act === 'tests' && carteResultats(id),
       // En bref
+      (act === 'maison' || coffre.liste('suspension').some(e => lire(e, 'seance', '') === id)) && carteDoigts(racine, s, ici, affiche('doigts')),
       grimpe && h('section.carte', h('b', J.enBref),
         h('div.chiffres-bref',
           chiffre(`${r.ok}/${r.passages}`, T.bilan.reussisEssayes),
-          chiffre(r.meilleure?.eq ?? '—', J.coteMax))),
+          chiffre(r.meilleure?.eq ?? '—', falaise && act === 'voie' ? T.falaise.meilleure : J.coteMax))),
+      falaise && phrasesJournee(s).length > 0 && h('section.carte', { style: 'gap:4px' }, h('b', T.falaise.journee), ...phrasesJournee(s).map(x => h('span', { style: 'font-size:14px' }, x))),
       // Q62 : « + » à droite du titre
       grimpe && h('section.carte', { style: 'gap:0' },
         h('div.ligne-titre-carte', h('b', J.passages), salle && h('button.btn.ajout.petit-btn', { 'aria-label': J.plusPassage, on: { click: passageOublie } }, '+')),
         ...(ps.some(p => !lire(p, 'enGros', false)) ? [...ps].filter(p => !lire(p, 'enGros', false)).reverse().map(p => {  // Q31 : le plus récent en haut
           const b = coffre.trouver(String(lire(p, 'bloc', '')));
-          const c = teinte(String(b ? lire(b, 'couleur', 'blanc') : 'blanc'), String(b ? lire(b, 'nuance', '') : ''));
+          if (b?.type === 'ligne') return ligneEssai(p, b, nomDuBloc(b), () => panneauEssai(b, { passage: p }, ici));
+          const c = couleurDe(b);
           const res = String(lire(p, 'resultat', ''));
           return h('button.ligne', { style: 'padding:8px 0', on: { click: () => modifierPassage(p) } },
             h('span.mini', { style: `background:${c.fond};color:${c.encre}` }, court(String(b ? lire(b, 'niveau', '') : lire(p, 'cote', '')))),
@@ -124,21 +136,21 @@ export function seancePassee(racine, id, retour, o = {}) {
 export function nouvelleSeancePassee(racine, retour) {
   const hier = new Date(Date.now() - JOUR);
   const iso = (/** @type {Date} */ d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  const etat2 = { activite: 'bloc', salle: coffre.liste('salle')[0]?.id ?? '' };
+  const visibles = activitesProposees().map(a => a.cle);
+  const etat2 = { activite: visibles.includes('bloc') ? 'bloc' : visibles[0] ?? 'bloc', salle: coffre.liste('salle')[0]?.id ?? '' };
   const champDate = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: iso(hier), max: iso(new Date()) }));
   const champHeure = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'time', value: '18:00' }));
   const champDuree = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'number', inputmode: 'numeric', min: 0, max: 600, placeholder: J.dureeExemple }));
   const err = h('p.erreur', { role: 'alert' });
   const zone = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
   const dessiner = () => {
-    const sallesOk = coffre.liste('salle').filter(x => disciplinesDe(x).includes(/** @type {any} */ (etat2.activite)));
+    const sallesOk = [...coffre.liste('salle').filter(x => disciplinesDe(x).includes(/** @type {any} */ (etat2.activite))), ...mesSites()];
     if (!sallesOk.some(x => x.id === etat2.salle)) etat2.salle = sallesOk[0]?.id ?? '';
     const grimpe = etat2.activite === 'bloc' || etat2.activite === 'voie';
     zone.replaceChildren(...[
-      h('div.boites', { role: 'group', 'aria-label': T.seance.activite, style: 'grid-template-columns:repeat(4,1fr)' },
-        ...(/** @type {const} */ (['bloc', 'voie', 'maison', 'course'])).map(a => h('button.boite.activite', { class: a, 'aria-pressed': String(etat2.activite === a), style: 'min-height:64px;flex-direction:column', on: { click: () => { etat2.activite = a; dessiner(); } } }, picto(PICTOS[a], { taille: 22 }), T.seance.activites[a]))),
-      grimpe && sallesOk.length > 0 && h('label.champ', T.seance.salle, h('select.choix-liste', { on: { change: (/** @type {Event} */ e) => { etat2.salle = /** @type {HTMLSelectElement} */ (e.target).value; } } },
-        ...sallesOk.map(x => h('option', { value: x.id, selected: x.id === etat2.salle }, String(lire(x, 'nom', ''))))))
+      choixActivite(etat2.activite, a => { etat2.activite = a; dessiner(); }, T.seance.activite),
+      grimpe && sallesOk.length > 0 && h('label.champ', T.falaise.lieu, h('select.choix-liste', { on: { change: (/** @type {Event} */ e) => { etat2.salle = /** @type {HTMLSelectElement} */ (e.target).value; } } },
+        ...sallesOk.map(x => h('option', { value: x.id, selected: x.id === etat2.salle }, `${lire(x, 'nom', '')}${x.type === 'site' ? ` (${T.falaise.falaise.toLowerCase()})` : ''}`))))
     ].filter(x => x instanceof Node));
   };
   dessiner();
@@ -149,7 +161,7 @@ export function nouvelleSeancePassee(racine, retour) {
     const debut = new Date(a, m - 1, j, hh, mm).getTime();
     const min = Math.max(0, Number(champDuree.value) || 0);
     const grimpe = etat2.activite === 'bloc' || etat2.activite === 'voie';
-    const s = await ajouter('seance', { activite: etat2.activite, salle: grimpe ? etat2.salle : '', debut, fin: debut + min * 60_000, pauses: [], bilanFait: false, ajoutee: true });
+    const s = await ajouter('seance', { activite: etat2.activite, salle: grimpe ? etat2.salle : '', ...(grimpe && coffre.trouver(etat2.salle)?.type === 'site' ? { falaise: true } : {}), debut, fin: debut + min * 60_000, pauses: [], bilanFait: false, ajoutee: true });
     seancePassee(racine, s.id, retour, { ajout: grimpe && !!etat2.salle });
   };
   afficher(racine, h('section.ecran',

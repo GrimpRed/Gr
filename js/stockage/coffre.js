@@ -31,6 +31,9 @@ const elements = new Map();
 /** Années déjà déchiffrées (0 = ce qui ne date pas). @type {Set<number>} */
 const ouvertes = new Set();
 let toutOuvert = false;
+/** Change à chaque lecture ou écriture : ce qui est calculé une fois (moments forts, résumés) sait s'il est encore juste. */
+let rev = 0;
+export const revision = () => rev;
 
 export function estOuvert() { return cle !== null; }
 
@@ -154,6 +157,23 @@ export async function mettreCode(code, iterations = C.ITERATIONS_PBKDF2) {
 }
 
 /**
+ * Q336 (1.2) : revenir à « Sans code », avec le code actuel. La clé principale est enveloppée par une clé
+ * gardée sur l'appareil ; les enveloppes du code et de Face ID disparaissent dans la même écriture. Les
+ * données, la clé de secours et les sauvegardes ne bougent pas. Renvoie false si le code est faux.
+ * @param {string} code
+ */
+export async function retirerCode(code) {
+  const m = await meta();
+  const brute = await bruteParCode(code);
+  if (!m || !brute) return false;
+  const k = await C.cleAppareil();
+  const sans = { cle: k, ...(await C.chiffrerOctets(k, brute)) };
+  brute.fill(0);
+  await B.ecrireMeta('coffre', /** @type {MetaCoffre} */ ({ ...m, mode: 'sans', enveloppes: { sans } }));
+  return true;
+}
+
+/**
  * Ajoute Face ID à un coffre ouvert par code (R18). Renvoie false si le code est faux.
  * @param {string} code
  * @param {{credId: Uint8Array<ArrayBuffer>, selPrf: Uint8Array<ArrayBuffer>, sortie: ArrayBuffer}} prf
@@ -182,6 +202,7 @@ export async function retirerFaceId() {
 /** Ferme : oublie la clé et les données déchiffrées. */
 export function fermer() {
   cle = null;
+  rev++;
   elements.clear();
   ouvertes.clear();
   toutOuvert = false;
@@ -219,6 +240,7 @@ export async function ouvrirAnnee(annee) {
     elements.set(el.id, el);
   }
   ouvertes.add(annee);
+  rev++;
 }
 
 /** Déchiffre toutes les années (sauvegarde, export, restauration). */
@@ -242,6 +264,7 @@ export async function enregistrer(el) {
   const c = await C.chiffrerObjet(cle, el.id, el);
   await B.ecrireChiffre({ id: el.id, annee: anneeDe(el), ...c });
   elements.set(el.id, el);
+  rev++;
 }
 
 /**
@@ -252,6 +275,7 @@ export async function enregistrer(el) {
 export async function retirer(ids) {
   await B.effacerElements(ids);
   for (const id of ids) elements.delete(id);
+  rev++;
 }
 
 /**
@@ -292,6 +316,23 @@ export async function importer(recus) {
     n++;
   }
   return n;
+}
+
+/**
+ * 1.3 (Q246) : les résumés des années, gardés chiffrés pour que la Carrière s'affiche avant que toutes les années
+ * soient déchiffrées. Ce n'est qu'un brouillon : ils sont recalculés dès que tout est ouvert, et ne vont ni dans la
+ * sauvegarde ni dans l'export.
+ * @param {unknown} resumes
+ */
+export async function garderResumes(resumes) {
+  if (!cle) return;
+  await B.ecrireMeta('resumes', await C.chiffrerObjet(cle, 'meta:resumes', resumes));
+}
+
+/** @returns {Promise<any>} */
+export async function lireResumes() {
+  if (!cle) return null;
+  try { const m = await B.lireMeta('resumes'); return m && cle ? await C.dechiffrerObjet(cle, 'meta:resumes', m) : null; } catch { return null; }
 }
 
 // Secret gardé sur le téléphone, chiffré par la clé principale (clé de secours, Q15).

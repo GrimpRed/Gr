@@ -10,7 +10,8 @@
 //              0.3 : objectifs (id[] des objectifs de Cap), aConstruire (posé par « Construire la saison »), bilan (texte)}
 // - prevue  : {cycle, source, coach, jour (minuit local), activite, titre, consigne, etapes[], planB,
 //              duree (min), salle, semaine (index dans le cycle), cle ('semaine|jour|activité'),
-//              deplacee, sautee, raisonSaut}
+//              deplacee, sautee, raisonSaut,
+//              1.5 : effort (visé, 1 à 10, 0 = pas dit), allegee (changée par une recommandation : le cycle ne l'écrase plus)}
 // - modele  : {nom, semaines, phases, jours, seances, exceptions, feux, objectif, filRouge, texteCoach, recu}
 // - minuteur: {nom, travail (s), pause (s), series, son}
 // La séance faite (journal) garde une copie de ses étapes : {prevue, etapes[], etapesFaites[]}.
@@ -18,18 +19,23 @@
 
 import { lire, estSupprime } from './modele.js';
 import { rang } from './echelles.js';
-import { coteCommune, JOUR, SEMAINES_CONSOLIDE, lundi } from './calculs.js';
+import { compte, coteCommune, JOUR, SEMAINES_CONSOLIDE, lundi } from './calculs.js';
+import { cleVoie } from './falaise.js';
+import { BASE, lireActivites, versFichier } from './activites.js';
+
+/** La raison d'une séance retirée d'une semaine allégée (1.5) : elle ne compte pas comme une séance ratée. */
+export const ALLEGE = 'Semaine allégée';
 
 /** @typedef {import('./modele.js').Element} Element */
 /** @typedef {import('./echelles.js').Discipline} Discipline */
 /** @typedef {(id: string) => Element|undefined} Trouver */
-/** @typedef {'bloc'|'voie'|'maison'|'course'} Activite */
+/** La clé d'une activité : une de base, ou l'identifiant d'une activité à soi (1.4.1). @typedef {string} Activite */
 /** @typedef {'decharge'|'respiration'|'base'|'construction'|'realisation'} Phase */
 /** @typedef {{titre: string, consigne?: string, etapes: string[], planB?: string, duree?: number}} Gabarit */
 /**
  * Un feu vert : un critère de cote (calculé sur les 4 dernières semaines) ou un texte coché à la main.
  * 0.3 : ou un objectif de Cap atteint (Q294 : feux verts reliés aux objectifs).
- * @typedef {{type: 'cote', discipline: Discipline, cote: string, blocs: number}|{type: 'texte', texte: string, fait?: boolean}|{type: 'objectif', objectif: string}} Feu
+ * @typedef {{type: 'cote', discipline: Discipline, cote: string, blocs: number, lieu?: 'salle'|'falaise'}|{type: 'texte', texte: string, fait?: boolean}|{type: 'objectif', objectif: string}} Feu
  */
 /**
  * Ce que l'assistant construit (Q252b). Tout est facultatif.
@@ -52,11 +58,10 @@ import { coteCommune, JOUR, SEMAINES_CONSOLIDE, lundi } from './calculs.js';
  * @property {Feu[]} feux
  */
 
-export const ACTIVITES = /** @type {const} */ (['bloc', 'voie', 'maison', 'course']);
 /** Phases, de la plus légère à la plus intense (sable, D11). */
 export const PHASES = /** @type {const} */ (['decharge', 'respiration', 'base', 'construction', 'realisation']);
 /** Activités de grimpe « dures » : deux jours collés sont signalés (alerte, jamais bloquante). */
-const GRIMPE = new Set(['bloc', 'voie']);
+const GRIMPE = new Set(['bloc', 'voie', 'competition']);
 
 const vivants = (/** @type {Element[]} */ l) => l.filter(e => !estSupprime(e));
 
@@ -158,7 +163,7 @@ export function etatCycle(c, prevues, seances, maintenant = Date.now()) {
   const debut = Number(lire(c, 'debut', 0));
   const k = Math.floor((minuit(maintenant) - debut) / (7 * JOUR));
   const semaine = Math.max(0, Math.min(n - 1, k));
-  const ps = vivants(prevues);
+  const ps = vivants(prevues).filter(p => !(lire(p, 'sautee', false) && String(lire(p, 'raisonSaut', '')) === ALLEGE));
   const st = ps.map(p => statut(p, seances, maintenant));
   const faites = st.filter(s => s === 'faite').length;
   const dues = st.filter(s => s !== 'avenir' && s !== 'aujourdhui' && s !== 'en-cours').length;
@@ -216,7 +221,7 @@ export function planifier(b, existantes, seances, maintenant = Date.now(), defau
   /** @type {Array<Record<string, unknown>>} */ const creer = [];
   /** @type {Array<{el: Element, valeurs: Record<string, unknown>}>} */ const changer = [];
   /** @type {Element[]} */ const retirer = [];
-  const intouchable = (/** @type {Element} */ p) => { const s = statut(p, seances, maintenant); return s === 'faite' || s === 'en-cours' || Number(lire(p, 'jour', 0)) < auj; };
+  const intouchable = (/** @type {Element} */ p) => { const s = statut(p, seances, maintenant); return s === 'faite' || s === 'en-cours' || Number(lire(p, 'jour', 0)) < auj || Boolean(lire(p, 'allegee', false)); };
   const vues = new Set();
   for (const v of voulues) {
     vues.add(v.cle);
@@ -242,7 +247,7 @@ export function planifier(b, existantes, seances, maintenant = Date.now(), defau
  * Un feu vert « cote » : où on en est sur les 4 dernières semaines (blocs différents réussis
  * à cette cote commune ou plus dure). B17 (audit) : une cote inconnue n'est jamais atteinte,
  * et un passage sans bloc précis ne compte pas comme un bloc différent.
- * @param {{discipline: Discipline, cote: string, blocs: number}} c @param {Element[]} passages @param {Trouver} trouver @param {number} [maintenant]
+ * @param {{discipline: Discipline, cote: string, blocs: number, lieu?: 'salle'|'falaise'}} c @param {Element[]} passages @param {Trouver} trouver @param {number} [maintenant]
  */
 export function avancementCritere(c, passages, trouver, maintenant = Date.now()) {
   const depuis = maintenant - SEMAINES_CONSOLIDE * 7 * JOUR;
@@ -252,10 +257,10 @@ export function avancementCritere(c, passages, trouver, maintenant = Date.now())
   for (const p of vivants(passages)) {
     const t = Number(lire(p, 'heure', 0));
     if (t < depuis || t > maintenant || lire(p, 'resultat') !== 'ok') continue;
-    const idBloc = String(lire(p, 'bloc', ''));
+    const idBloc = cleVoie(p);
     if (!idBloc) continue;
     const cc = coteCommune(p, trouver);
-    if (!cc || cc.discipline !== c.discipline || rang(c.discipline, cc.eq) < seuil) continue;
+    if (!cc || cc.discipline !== c.discipline || Boolean(cc.falaise) !== (c.lieu === 'falaise') || !compte(p, cc) || rang(c.discipline, cc.eq) < seuil) continue;
     reussis.add(idBloc);
   }
   return { blocs: reussis.size, requis: c.blocs, atteint: c.blocs > 0 && reussis.size >= c.blocs };
@@ -313,7 +318,7 @@ export function alertesPlan(seances, cycle) {
  * @param {Element[]} seances @param {string} activite
  */
 export function dureeHabituelle(seances, activite) {
-  const ds = vivants(seances).filter(s => lire(s, 'activite') === activite && lire(s, 'fin', 0))
+  const ds = vivants(seances).filter(s => lire(s, 'activite') === activite && lire(s, 'fin', 0) && !lire(s, 'falaise', false))
     .sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0))).slice(0, 10)
     .map(s => Number(lire(s, 'fin', 0)) - Number(lire(s, 'debut', 0)) - (/** @type {Array<{debut: number, fin?: number}>} */ (lire(s, 'pauses', []))).reduce((n, p) => n + ((p.fin ?? p.debut) - p.debut), 0))
     .filter(d => d > 0).sort((a, b) => a - b);
@@ -323,15 +328,15 @@ export function dureeHabituelle(seances, activite) {
 /**
  * Jours habituels (pour un cycle « de zéro ») : l'activité la plus fréquente de chaque jour
  * sur les 8 dernières semaines (au moins 2 fois). Sans historique : aucun jour (rien en dur).
- * @param {Element[]} seances @param {number} [maintenant]
+ * @param {Element[]} seances @param {number} [maintenant] @param {(cle: string) => boolean} [permis] les activités proposées (1.4.1 : pas les masquées)
  * @returns {Record<string, Activite[]>}
  */
-export function joursHabituels(seances, maintenant = Date.now()) {
+export function joursHabituels(seances, maintenant = Date.now(), permis = () => true) {
   const depuis = maintenant - 56 * JOUR;
   /** @type {Record<string, Record<string, number>>} */
   const compte = {};
   for (const s of vivants(seances)) {
-    if (!lire(s, 'fin', 0)) continue;
+    if (!lire(s, 'fin', 0) || ['competition', 'tests'].includes(String(lire(s, 'activite', ''))) || !permis(String(lire(s, 'activite', 'bloc')))) continue;
     const t = Number(lire(s, 'debut', 0));
     if (t < depuis || t > maintenant) continue;
     const j = String(jourSemaine(t));
@@ -394,14 +399,19 @@ export function modeleDe(b) {
 export const FORMAT_PROGRAMME = 'gr-programme';
 const TEXTE_MAX = 4000;
 
-/** @param {Brouillon} b @param {string} [auteur] */
-export function exporterProgramme(b, auteur = '') {
-  return JSON.stringify({ format: FORMAT_PROGRAMME, version: 1, auteur, modele: modeleDe(b) }, null, 1);
+/**
+ * 1.4.1 (Q413.5) : les activités à soi partent avec leur nom et leur couleur, rien d'autre ; `trouver` les nomme.
+ * @param {Brouillon} b @param {string} [auteur] @param {Trouver} [trouver]
+ */
+export function exporterProgramme(b, auteur = '', trouver = () => undefined) {
+  const { modele, activites } = versFichier(modeleDe(b), trouver);
+  return JSON.stringify({ format: FORMAT_PROGRAMME, version: 1, auteur, ...(Object.keys(activites).length ? { activites } : {}), modele }, null, 1);
 }
 
 /**
  * Lit un fichier de programme reçu (il peut venir de n'importe qui) : seuls les champs connus
  * sont gardés, textes tronqués, nombres bornés. Renvoie null si ce n'en est pas un.
+ * 1.4.1 : `activitesRecues` nomme les activités à soi du fichier ; l'écran les rapproche de celles de l'athlète.
  * @param {string} texte
  * @returns {Record<string, unknown>|null}
  */
@@ -414,17 +424,19 @@ export function lireProgramme(texte) {
   const txt = (/** @type {unknown} */ x, n = 200) => String(x ?? '').slice(0, n);
   const semaines = Math.max(1, Math.min(52, Math.round(Number(m.semaines) || 1)));
   const phases = (Array.isArray(m.phases) ? m.phases : []).slice(0, semaines).map((/** @type {unknown} */ p) => PHASES.includes(/** @type {any} */ (p)) ? p : 'base');
+  const recues = lireActivites(d.activites);
+  const connue = (/** @type {unknown} */ a) => typeof a === 'string' && (BASE.includes(/** @type {any} */ (a)) || Object.hasOwn(recues, a));
   /** @type {Record<string, string[]>} */
   const jours = {};
-  for (let j = 0; j < 7; j++) jours[String(j)] = (Array.isArray(m.jours?.[String(j)]) ? m.jours[String(j)] : []).filter((/** @type {unknown} */ a) => ACTIVITES.includes(/** @type {any} */ (a))).slice(0, 4);
+  for (let j = 0; j < 7; j++) jours[String(j)] = (Array.isArray(m.jours?.[String(j)]) ? m.jours[String(j)] : []).filter(connue).slice(0, 4);
   /** @param {any} g @returns {Gabarit} */
   const gab = (g) => ({ titre: txt(g?.titre, 80), consigne: txt(g?.consigne, 600), etapes: (Array.isArray(g?.etapes) ? g.etapes : []).slice(0, 30).map((/** @type {unknown} */ e) => txt(e, 200)), planB: txt(g?.planB, 300), duree: Math.max(0, Math.min(600, Math.round(Number(g?.duree) || 0))) });
   /** @param {any} o */
-  const gabs = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(0, 400).filter(([k]) => /^[a-z0-9]+\|\d\|[a-z]+$/.test(k)).map(([k, g]) => [k, gab(g)]));
+  const gabs = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(0, 400).filter(([k]) => /^[a-z0-9]+\|\d\|[a-z]+\d{0,2}$/.test(k) && connue(k.slice(k.lastIndexOf('|') + 1))).map(([k, g]) => [k, gab(g)]));
   /** @type {Feu[]} */
   const feux = (Array.isArray(m.feux) ? m.feux : []).slice(0, 12).map((/** @type {any} */ f) => f?.type === 'cote' && ['bloc', 'voie'].includes(f.discipline)
-    ? { type: 'cote', discipline: f.discipline, cote: txt(f.cote, 6), blocs: Math.max(1, Math.min(20, Math.round(Number(f.blocs) || 1))) }
+    ? { type: 'cote', discipline: f.discipline, cote: txt(f.cote, 6), blocs: Math.max(1, Math.min(20, Math.round(Number(f.blocs) || 1))), ...(f.lieu === 'falaise' ? { lieu: 'falaise' } : {}) }
     : { type: 'texte', texte: txt(f?.texte, 200) }).filter((/** @type {Feu} */ f) => f.type === 'cote' || (f.type === 'texte' && f.texte));
   return { nom: txt(m.nom, 80) || 'Programme reçu', semaines, phases: ajusterPhases(phases, semaines), jours, seances: gabs(m.seances), exceptions: gabs(m.exceptions), feux,
-    objectif: txt(m.objectif, 300), filRouge: txt(m.filRouge, 200), texteCoach: txt(m.texteCoach, TEXTE_MAX), auteur: txt(d.auteur, 60), recu: true };
+    objectif: txt(m.objectif, 300), filRouge: txt(m.filRouge, 200), texteCoach: txt(m.texteCoach, TEXTE_MAX), auteur: txt(d.auteur, 60), recu: true, ...(Object.keys(recues).length ? { activitesRecues: recues } : {}) };
 }

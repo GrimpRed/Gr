@@ -16,7 +16,7 @@ import { panneauEncoreMal, panneauOptions, zoneCote, optionsJour, debutDeCycle }
 import { courbe } from './graphes.js';
 import { iso, depuisIso } from './prevue.js';
 import { choisirExercice, ecranFiche } from './bibliotheque.js';
-import { date, mesDouleurs, mesEpisodes, mesExercices, mesJours, pastilleMot, touteLaCarriere } from './plancommun.js';
+import { affiche, date, mesDouleurs, mesEpisodes, mesExercices, mesJours, pastilleMot, touteLaCarriere } from './plancommun.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {import('../noyau/surveiller.js').Signal} Signal */
@@ -28,24 +28,23 @@ const jma = (/** @type {number} */ t) => date(t, { day: 'numeric', month: 'short
 /** Zone et côté d'un élément (douleur ou épisode). */
 const lieu = zoneCote;
 
-/** La phrase d'un signal. @param {Signal} s */
-export function phraseSignal(s) {
+/** Le conseil qui suit un constat : seulement si les recommandations sont allumées (1.5, Q432.5). */
+export const conseilDe = () => affiche('recos') ? ` ${V.alleger}` : '';
+/** La phrase d'un signal. @param {Signal} s @param {boolean} [conseil] avec le conseil */
+export function phraseSignal(s, conseil = true) {
+  const suite = conseil ? conseilDe() : '';
   if (s.sujet === 'douleur' && s.douleur) return `${V.douleur(lieu(s.douleur), `${V.codesDouleur[/** @type {'forte'} */ (s.code)]}, ${s.n}/10, ${V.depuisJours(s.jours ?? 0)}`)}${s.niveau === 'important' ? ` ${V.examiner}` : ''}`;
-  if (s.sujet === 'etat') { const p = s.codes.map(c => V.codesEtat[/** @type {'forme'} */ (c)]).join(', '); return `${p[0].toUpperCase()}${p.slice(1)}. ${V.alleger}`; }
-  return s.code === 'reprise' ? V.reprise(s.jours ?? 0) : `${V.hausse(s.pct ?? 0)}.${s.croise ? ` ${V.alleger}` : ''}`;
+  if (s.sujet === 'etat') { const p = s.codes.map(c => V.codesEtat[/** @type {'forme'} */ (c)]).join(', '); return `${p[0].toUpperCase()}${p.slice(1)}.${suite}`; }
+  return s.code === 'reprise' ? V.reprise(s.jours ?? 0) : `${V.hausse(s.pct ?? 0)}.${s.croise ? suite : ''}`;
 }
 /** Un signal en deux mots (ligne « n à régler »). @param {Signal} s */
 export const titreSignal = (s) => s.sujet === 'douleur' && s.douleur ? lieu(s.douleur) : s.sujet === 'etat' ? V.fatigue : V.charge;
 /** @param {Signal} s */
-const raisons = (s) => s.sujet === 'douleur' ? s.codes.map(c => V.raisonsDouleur[/** @type {'forte'} */ (c)]) : s.sujet === 'etat' ? [V.raisonEtat] : [s.code === 'reprise' ? V.raisonReprise : V.raisonHausse];
+export const raisons = (s) => s.sujet === 'douleur' ? s.codes.map(c => V.raisonsDouleur[/** @type {'forte'} */ (c)]) : s.sujet === 'etat' ? [V.raisonEtat] : [s.code === 'reprise' ? V.raisonReprise : V.raisonHausse];
 
-/** « À surveiller », en tête de Moi. @param {Signal[]} l @param {(s: Signal) => void} ouvrir */
-export function carteSurveiller(l, ouvrir) {
-  if (!l.length) return h('section.carte.rien-a-surveiller', { 'data-nom': 'surveiller' }, h('span', '✓ ', V.rien));
-  return h('section.carte', { 'data-nom': 'surveiller', style: 'gap:2px' }, h('div.ligne-titre-carte', h('b', V.titre), h('span.petit', String(l.length))),
-    ...l.map(s => h('div.ligne-signal', h('button.corps-signal', { on: { click: () => ouvrir(s) } }, pastilleMot(s.niveau), h('span', phraseSignal(s))),
-      h('button.info', { 'aria-label': V.pourquoi, on: { click: () => panneau(V.pourquoi, () => [h('p', { style: 'margin:0;font-weight:700;line-height:1.45' }, phraseSignal(s)), ...raisons(s).map(r => h('p', { style: 'margin:0;line-height:1.5' }, r)), h('p.petit', { style: 'margin:0' }, V.conventions)]) } }, 'ⓘ'))));
-}
+/** Un constat de « À surveiller » : son mot, sa phrase, et pourquoi. @param {Signal} s @param {(s: Signal) => void} ouvrir */
+export const ligneSignal = (s, ouvrir) => h('div.ligne-signal', h('button.corps-signal', { on: { click: () => ouvrir(s) } }, pastilleMot(s.niveau), h('span', phraseSignal(s))),
+  h('button.info', { 'aria-label': V.pourquoi, on: { click: () => panneau(V.pourquoi, () => [h('p', { style: 'margin:0;font-weight:700;line-height:1.45' }, phraseSignal(s)), ...raisons(s).map(r => h('p', { style: 'margin:0;line-height:1.5' }, r)), h('p.petit', { style: 'margin:0' }, V.conventions)]) } }, 'ⓘ'));
 
 /** @param {HTMLElement} racine @param {() => void} retour */
 export function ecranSante(racine, retour) {
@@ -84,7 +83,7 @@ export function ecranSante(racine, retour) {
 }
 
 /** Ouvrir ou modifier un épisode. @param {HTMLElement} racine @param {() => void} retour @param {{douleur?: Element, episode?: Element}} [o] */
-function editeurEpisode(racine, retour, o = {}) {
+export function editeurEpisode(racine, retour, o = {}) {
   const e = o.episode, src = e ?? o.douleur;
   const v = { zone: src ? String(lire(src, 'zone', '')) : '', cote: src ? String(lire(src, 'cote', '')) : 'gauche' };
   const titre = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 60, value: e ? String(lire(e, 'titre', '')) : o.douleur ? lieu(o.douleur) : '', placeholder: S.titreAide, 'aria-label': S.titreEpisode }));

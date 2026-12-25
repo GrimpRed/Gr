@@ -62,6 +62,7 @@ export async function importerSalle(texte) {
     const els = lireSalle(texte);
     for (const e of els) {
       const deja = coffre.trouver(e.id);
+      if (deja && deja.type !== e.type) continue;   // 1.2 : un fichier reçu ne touche jamais à autre chose qu'une salle
       // A5 : un fichier reçu ne démonte pas un bloc qu'on a déjà
       if (deja && 'archive' in e.champs) { const { archive, ...reste } = e.champs; void archive; e.champs = reste; }
       await coffre.enregistrer(deja ? fusionnerElement(deja, e) : e);

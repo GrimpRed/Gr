@@ -7,16 +7,21 @@
 import { h, afficher, panneau, message, picto } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { monCarnet, proprietaire, ajouter, changer, supprimer } from '../session.js';
+import { proprietaire, ajouter, changer, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { COMMUNE, INCLINAISONS } from '../noyau/echelles.js';
 import { JOUR } from '../noyau/calculs.js';
 import * as PL from '../noyau/plan.js';
 import * as K from '../noyau/cap.js';
-import { date, jourMois, nomAct, nomPhase, mesSeances, mesCycles, mesObjectifs, mesMesures, mesTests, mesBilans, sousObjectif, bandePhases, nomCycle } from './plancommun.js';
+import { detailCompetition, nomCompetition } from './competition.js';
+import { entreesReliees } from './memoire.js';
+import { affiche, date, jourMois, nomAct, nomPhase, mesSeances, mesReussites, mesPrevues, mesCycles, mesObjectifs, activitesProposees, mesMesures, mesTests, mesBilans, sousObjectif, bandePhases, nomCycle } from './plancommun.js';
 import { ficheCycle, assistant } from './assistant.js';
 import { seancePassee } from './journal.js';
-import { iso, depuisIso } from './prevue.js';
+import { iso, depuisIso, fichePrevue } from './prevue.js';
+import { ecranSeance } from './seance.js';
+import { ecranBilan } from './bilan.js';
+import { coteDepart, segLieu } from './falaise.js';
 import { roue, nombres } from './roue.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
@@ -32,8 +37,7 @@ const etat = { vue: /** @type {'objectifs'|'saison'} */ ('objectifs'), saison: 0
 
 /** Ce que les critères regardent (le carnet affiché). @returns {import('../noyau/cap.js').Contexte} */
 export function contexte() {
-  const c = monCarnet();
-  return { passages: coffre.liste('passage').filter(p => p.carnet === c), seances: mesSeances(), mesures: mesMesures(), trouver: coffre.trouver };
+  return { passages: mesReussites(), seances: mesSeances(), mesures: mesMesures(), trouver: coffre.trouver };
 }
 
 /** Mois de début de saison (profil, septembre par défaut, Q267.4). */
@@ -60,10 +64,11 @@ export async function majObjectifs() {
 
 /** Le texte d'un critère. @param {Critere} c */
 export function phraseCritere(c) {
-  if (c.type === 'cote') return CR.phraseCote(c.n, c.cote, c.discipline, c.inclinaison ? INCLINAISONS[/** @type {'dalle'} */ (c.inclinaison)]?.nom.toLowerCase() ?? '' : '', K.semainesCote(c));
+  if (c.type === 'cote') return CR.phraseCote(c.n, c.cote, c.discipline, c.inclinaison ? INCLINAISONS[/** @type {'dalle'} */ (c.inclinaison)]?.nom.toLowerCase() ?? '' : '', K.semainesCote(c), c.lieu === 'falaise');
   if (c.type === 'coche') return c.texte;
   if (c.type === 'test') return CR.phraseTest(c.test, String(c.cible).replace('.', ','), c.unite ?? '', c.sens === 'bas');
   if (c.type === 'regularite') return CR.phraseRegularite(c.n, c.activite ? nomAct(c.activite).toLowerCase() : '', c.semaines ?? K.SEMAINES_REGULARITE);
+  if (c.type === 'classement') { const e = c.competition ? coffre.trouver(c.competition) : undefined; return CR.phraseClassement(c.n, c.competition ? (e ? nomCompetition(e) : T.competition.sansNom) : ''); }
   if (c.type === 'auto') return CR.phraseAuto(c.cible);
   return CR.phraseAcquis;
 }
@@ -309,7 +314,7 @@ function panneauRelier(o, apres) {
 // ---- Fiche d'un objectif (Cap2) ----
 
 /** Texte « comment c'est calculé » d'un critère. @param {Critere} c */
-const infoDe = (c) => c.type === 'cote' ? CR.infoCote : c.type === 'test' ? CR.infoTest : c.type === 'regularite' ? CR.infoRegularite : c.type === 'auto' ? CR.infoAuto : CR.infoCoche;
+const infoDe = (c) => c.type === 'cote' ? CR.infoCote : c.type === 'test' ? CR.infoTest : c.type === 'regularite' ? CR.infoRegularite : c.type === 'auto' ? CR.infoAuto : c.type === 'classement' ? CR.infoClassement : CR.infoCoche;
 
 /**
  * @param {HTMLElement} racine @param {string} id @param {() => void} retour
@@ -331,6 +336,10 @@ export function ficheObjectif(racine, id, retour) {
   /** @type {Critere[]} */
   const crit = lire(o, 'criteres', []);
   const dans = ech ? dansCombien(ech) : '';
+  // 1.3 : les compétitions prévues ou faites qui servent cet objectif, et ce que le journal y relie
+  const pour = (/** @type {Element} */ e) => String(lire(e, 'activite', '')) === 'competition' && (lire(e, 'objectifs', /** @type {string[]} */ ([])).includes(id) || crit.some(c => c.type === 'classement' && K.viseCompetition(c, e)));
+  const comps = [...mesPrevues().filter(p => pour(p) && !PL.seanceDe(p, mesSeances())).map(p => ({ t: Number(lire(p, 'jour', 0)), e: p, f: () => fichePrevue(racine, p.id, ici, sid => ecranSeance(racine, sid, { retour: ici, bilan: i => ecranBilan(racine, i, ici) })) })), ...mesSeances().filter(s => lire(s, 'fin', 0) && pour(s)).map(s => ({ t: Number(lire(s, 'debut', 0)), e: s, f: () => seancePassee(racine, s.id, ici) }))].sort((p, q) => p.t - q.t);
+  const journal = entreesReliees(racine, id, ici);
 
   // séances du Carnet où un passage a compté (critères de cote)
   /** @type {Set<string>} */
@@ -395,7 +404,8 @@ export function ficheObjectif(racine, id, retour) {
         debut > 0 && crit.some(c => c.type === 'cote' && K.semainesCote(c) === 0) && h('span.petit', K_.depuisLe(date(debut, { day: 'numeric', month: 'short', year: 'numeric' }))),
         e === 'aconfirmer' && h('span.petit', K_.pasEncore)),
       h('section.carte', { style: 'gap:4px', 'data-nom': 'travaille' }, h('h2', K_.ceQuiYTravaille),
-        cycles.length || sv.length ? h('div.lignes.lignes-plates',
+        cycles.length || sv.length || comps.length ? h('div.lignes.lignes-plates',
+          ...comps.map(c => h('button.ligne', { 'data-nom': 'competition-servie', on: { click: c.f } }, h('span.ico-ajout', '◆'), h('span.lib', `${T.competition.deLobjectif} · ${nomCompetition(c.e)}`, h('span.petit', [date(c.t, { day: 'numeric', month: 'short', year: 'numeric' }), c.e.type === 'seance' ? detailCompetition(c.e) : K_.aVenir].filter(Boolean).join(' · '))), h('span.val', '›'))),
           ...cycles.map(c => { const g = PL.genreCycle(c); const ec = PL.etatCycle(c, [], [], Date.now());
             return h('button.ligne', { on: { click: () => ficheCycle(racine, c.id, ici) } }, h('span.ico-ajout', '▦'),
               h('span.lib', `${K_.cycleServi} · ${nomCycle(c)}`, h('span.petit', lire(c, 'aConstruire', false) ? K_.aConstruire(Number(lire(c, 'semaines', 0))) : g === 'encours' ? `S${ec.semaine + 1} / ${ec.semaines}` : g === 'passe' ? K_.fait : K_.aVenir)), h('span.val', '›')); }),
@@ -403,6 +413,7 @@ export function ficheObjectif(racine, id, retour) {
             return h('button.ligne', { on: { click: () => ficheObjectif(racine, s.id, ici) } }, h('span.losange', '◎'),
               h('span.lib', `${K_.serviPar} · ${titreDe(s)}`, h('span.petit', K_.etats[es])), as.evalue && h('span.val', `${Math.round(as.part * 100)} %`), h('span.val', '›')); }))
           : h('p.aide', K_.rien)),
+      journal.length > 0 && h('div.groupe', h('span.titre', T.memoire.relieDansJournal), ...journal),
       crit.some(c => c.type === 'cote') && h('section.carte', { style: 'gap:4px' }, h('h2', K_.dansLeCarnet, h('span.petit', String(idsSeances.size))),
         seances.length ? h('div.lignes.lignes-plates', ...seances.map(s => h('button.ligne', { on: { click: () => seancePassee(racine, s.id, ici) } },
           h('span.lib', nomAct(String(lire(s, 'activite', 'bloc'))), h('span.petit', K_.carnetAide)), h('span.val', date(Number(lire(s, 'debut', 0)), { day: 'numeric', month: 'short' })), h('span.val', '›'))))
@@ -451,13 +462,14 @@ function supprimerObjectif(o, retour) {
 
 /**
  * @param {HTMLElement} racine @param {() => void} retour @param {Element} [existant]
+ * @param {{echeance?: number, apres?: () => Promise<void>}} [o] 1.5 : une recommandation prépare une nouvelle date
  */
-export function editeurObjectif(racine, retour, existant) {
+export function editeurObjectif(racine, retour, existant, o = {}) {
   const v = {
     titre: existant ? String(lire(existant, 'titre', '')) : '',
     sorte: /** @type {Sorte} */ (existant ? lire(existant, 'sorte', 'resultat') : 'resultat'),
     criteres: /** @type {Critere[]} */ (structuredClone(existant ? lire(existant, 'criteres', []) : [])),
-    echeance: existant ? Number(lire(existant, 'echeance', 0)) : 0,
+    echeance: o.echeance ?? (existant ? Number(lire(existant, 'echeance', 0)) : 0),
     horizon: existant ? String(lire(existant, 'horizon', '')) : '',
     debut: existant ? Number(lire(existant, 'debut', 0)) : PL.minuit(Date.now()),
     sert: /** @type {string[]} */ ([...(existant ? lire(existant, 'sert', []) : [])]),
@@ -490,7 +502,7 @@ export function editeurObjectif(racine, retour, existant) {
           c.type === 'cote' && h('button.btn.petit-btn', { style: 'border-width:1px', 'data-nom': 'fenetre-critere', 'aria-label': `${CR.fenetre} : ${CR.fenetreVal(K.semainesCote(c))}`,
             on: { click: () => choisirFenetre(K.semainesCote(c), n => { v.criteres[i] = { ...c, semaines: n }; dessiner(); }) } }, CR.fenetreCourt(K.semainesCote(c))),
           h('button.btn.petit-btn', { style: 'border-width:1px', on: { click: () => { v.criteres.splice(i, 1); dessiner(); } } }, K_.retirer)))) : null,
-        h('div.rangee', { style: 'flex-wrap:wrap' }, ...permis.map(t => h('button.btn.tonal', { 'data-critere': t, on: { click: () => editeurCritere(/** @type {Critere['type']} */ (t), c => { v.criteres.push(c); dessiner(); }) } },
+        h('div.rangee', { style: 'flex-wrap:wrap' }, ...permis.filter(t => t !== 'classement' || affiche('competition')).map(t => h('button.btn.tonal', { 'data-critere': t, on: { click: () => editeurCritere(/** @type {Critere['type']} */ (t), c => { v.criteres.push(c); dessiner(); }, v.debut) } },
           `+ ${(/** @type {Record<string, string>} */ (/** @type {unknown} */ (CR)))[t === 'cote' ? 'typeCote' : t]}`)))),
       h('section.carte', { style: 'gap:8px' }, h('h2', K_.quand),
         h('label.champ', K_.echeance, echEl),
@@ -516,6 +528,7 @@ export function editeurObjectif(racine, retour, existant) {
     const champs = { titre: v.titre.trim(), sorte: v.sorte, criteres: v.criteres, echeance: v.echeance, horizon: v.horizon, debut: v.debut, sert: v.sert, note: v.note.trim() };
     if (existant) await changer(coffre.trouver(existant.id) ?? existant, champs);
     else await ajouter('objectif', { ...champs, atteintLe: 0, abandonne: false, auto: 0, acquis: false });
+    await o.apres?.();
     message(K_.enregistre);
     retour();
   };
@@ -533,18 +546,19 @@ function choisirFenetre(choix, fini) {
 
 /**
  * Régler un critère (Q264), puis le rendre.
- * @param {Critere['type']} type @param {(c: Critere) => void} fini
+ * @param {Critere['type']} type @param {(c: Critere) => void} fini @param {number} debut d'où compte l'objectif
  */
-function editeurCritere(type, fini) {
+function editeurCritere(type, fini, debut) {
   if (type === 'acquis') { fini({ type: 'acquis' }); return; }
   const titre = (/** @type {Record<string, string>} */ (/** @type {unknown} */ (CR)))[type === 'cote' ? 'typeCote' : type];
   panneau(titre, fermer => {
     const zone = h('div', { style: 'display:flex;flex-direction:column;gap:10px' });
     const ok = (/** @type {Critere} */ c) => { fermer(); fini(c); };
     if (type === 'cote') {
-      const c = { discipline: /** @type {'bloc'|'voie'} */ ('bloc'), cote: '6A', n: 3, inclinaison: '', semaines: K.SEMAINES_RESULTAT };
+      const c = { discipline: /** @type {'bloc'|'voie'} */ ('bloc'), cote: '6A', n: 3, inclinaison: '', semaines: K.SEMAINES_RESULTAT, lieu: /** @type {'salle'|'falaise'} */ ('salle') };
       const d = () => zone.replaceChildren(
-        h('div.segments', { role: 'group', 'aria-label': CR.discipline }, ...(/** @type {const} */ (['bloc', 'voie'])).map(x => h('button', { 'aria-pressed': String(c.discipline === x), on: { click: () => { c.discipline = x; c.cote = COMMUNE[x].includes(c.cote) ? c.cote : COMMUNE[x][Math.floor(COMMUNE[x].length / 2)]; d(); } } }, CR[x]))),
+        h('div.segments', { role: 'group', 'aria-label': CR.discipline }, ...(/** @type {const} */ (['bloc', 'voie'])).map(x => h('button', { 'aria-pressed': String(c.discipline === x), on: { click: () => { c.discipline = x; c.cote = coteDepart(x, c.cote); d(); } } }, CR[x]))),
+        segLieu(c.lieu, l => { c.lieu = l; d(); }),
         h('div.lignes',
           h('button.ligne', { on: { click: () => roue(CR.cote, [{ valeurs: COMMUNE[c.discipline].map(k => ({ v: k, t: k })), choix: c.cote }], ([k]) => { c.cote = String(k); d(); }) } }, h('span.lib', CR.cote), h('span.val', c.cote), h('span.val', '›')),
           h('button.ligne', { on: { click: () => roue(CR.combien, [{ valeurs: nombres(1, 20), choix: c.n }], ([k]) => { c.n = Number(k); d(); }) } }, h('span.lib', CR.combien), h('span.val', String(c.n)), h('span.val', '›')),
@@ -554,7 +568,21 @@ function editeurCritere(type, fini) {
           h('button.boite', { 'aria-pressed': String(!c.inclinaison), on: { click: () => { c.inclinaison = ''; d(); } } }, CR.toute),
           ...Object.entries(INCLINAISONS).map(([k, i]) => h('button.boite', { 'aria-pressed': String(c.inclinaison === k), on: { click: () => { c.inclinaison = k; d(); } } }, i.nom))),
         h('p.petit', { style: 'margin:0' }, phraseCritere({ type: 'cote', ...c })),
-        h('button.btn.principal', { 'data-nom': 'ok-critere', on: { click: () => ok({ type: 'cote', discipline: c.discipline, cote: c.cote, n: c.n, ...(c.inclinaison ? { inclinaison: c.inclinaison } : {}), semaines: c.semaines }) } }, T.enregistrer));
+        h('button.btn.principal', { 'data-nom': 'ok-critere', on: { click: () => ok({ type: 'cote', discipline: c.discipline, cote: c.cote, n: c.n, ...(c.lieu === 'falaise' ? { lieu: c.lieu } : {}), ...(c.inclinaison ? { inclinaison: c.inclinaison } : {}), semaines: c.semaines }) } }, T.enregistrer));
+      d();
+    } else if (type === 'classement') {
+      // 1.4.1 (Ac5) : celles qui viennent, et celles faites depuis le début de l'objectif
+      const c = { n: 10, competition: '' }, seances = mesSeances();
+      const quand = (/** @type {number} */ t) => date(t, { day: 'numeric', month: 'long', year: 'numeric' });
+      const comps = [...mesPrevues().filter(p => String(lire(p, 'activite', '')) === 'competition' && ['aujourdhui', 'avenir'].includes(PL.statut(p, seances))).map(p => ({ id: p.id, t: Number(lire(p, 'jour', 0)), nom: nomCompetition(p), sous: CR.prevueDansPlan })),
+        ...seances.filter(s => String(lire(s, 'activite', '')) === 'competition' && lire(s, 'fin', 0) && Number(lire(s, 'debut', 0)) >= debut).map(s => ({ id: s.id, t: Number(lire(s, 'debut', 0)), nom: nomCompetition(s), sous: CR.dejaFaite }))].sort((p, q) => p.t - q.t);
+      const choix = (/** @type {string} */ id, /** @type {string} */ nom, /** @type {string} */ sous) => h('button.choix-periode', { 'aria-pressed': String(c.competition === id), on: { click: () => { c.competition = id; d(); } } }, h('span', h('b', nom), h('span.petit', sous)), c.competition === id && h('span', { 'aria-hidden': 'true' }, '✓'));
+      const pas = (/** @type {string} */ aria, /** @type {string} */ signe, /** @type {number} */ k) => h('button.btn.pas-critere', { 'aria-label': aria, disabled: c.n + k < 1 || c.n + k > 100, on: { click: () => { c.n += k; d(); } } }, signe);
+      const d = () => zone.replaceChildren(
+        h('div.ligne-pas', h('b', CR.dansLes), pas(CR.unDeMoins, '−', -1), h('b.nb-pas', { 'aria-live': 'polite' }, String(c.n)), pas(CR.unDePlus, '+', 1)),
+        h('span.etiquette', CR.quelleCompetition), choix('', CR.nimporte, CR.nimporteAide), ...comps.map(x => choix(x.id, x.nom, `${quand(x.t)} · ${x.sous}`)),
+        h('div.apercu-regle', h('b', phraseCritere({ type: 'classement', ...c })), h('span.petit', CR.classementAide)),
+        h('button.btn.principal', { 'data-nom': 'ok-critere', on: { click: () => ok({ type: 'classement', n: c.n, ...(c.competition ? { competition: c.competition } : {}) }) } }, T.enregistrer));
       d();
     } else if (type === 'coche') {
       const t = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 160, placeholder: CR.texteAide, 'aria-label': CR.texte }));
@@ -577,9 +605,9 @@ function editeurCritere(type, fini) {
       const d = () => zone.replaceChildren(
         h('div.lignes', h('button.ligne', { on: { click: () => roue(CR.seancesSem, [{ valeurs: nombres(1, 10), choix: c.n }], ([k]) => { c.n = Number(k); d(); }) } }, h('span.lib', CR.seancesSem), h('span.val', String(c.n)), h('span.val', '›'))),
         h('span.petit', CR.activite),
-        h('div.boites', { style: 'grid-template-columns:repeat(5,1fr)', role: 'group', 'aria-label': CR.activite },
+        h('div.boites', { style: `grid-template-columns:repeat(${activitesProposees().length <= 4 ? activitesProposees().length + 1 : 3},1fr)`, role: 'group', 'aria-label': CR.activite },
           h('button.boite', { 'aria-pressed': String(!c.activite), on: { click: () => { c.activite = ''; d(); } } }, CR.toutes),
-          ...PL.ACTIVITES.map(a => h('button.boite', { 'aria-pressed': String(c.activite === a), on: { click: () => { c.activite = a; d(); } } }, nomAct(a)))),
+          ...activitesProposees().map(a => h('button.boite', { 'aria-pressed': String(c.activite === a.cle), on: { click: () => { c.activite = a.cle; d(); } } }, a.nom))),
         h('p.petit', { style: 'margin:0' }, phraseCritere({ type: 'regularite', ...c })),
         h('button.btn.principal', { 'data-nom': 'ok-critere', on: { click: () => ok({ type: 'regularite', n: c.n, ...(c.activite ? { activite: c.activite } : {}), semaines: K.SEMAINES_REGULARITE }) } }, T.enregistrer));
       d();

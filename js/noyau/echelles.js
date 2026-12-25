@@ -8,9 +8,40 @@
 
 /** @type {Record<Discipline, string[]>} */
 export const COMMUNE = {
-  bloc: ['3', '4', '4+', '5', '5+', '6A', '6A+', '6B', '6B+', '6C', '6C+', '7A', '7A+', '7B', '7B+', '7C', '7C+', '8A', '8A+', '8B'],
-  voie: ['3', '4a', '4b', '4c', '5a', '5b', '5c', '6a', '6a+', '6b', '6b+', '6c', '6c+', '7a', '7a+', '7b', '7b+', '7c', '7c+', '8a', '8a+', '8b']
+  bloc: ['3', '4', '4+', '5', '5+', '6A', '6A+', '6B', '6B+', '6C', '6C+', '7A', '7A+', '7B', '7B+', '7C', '7C+', '8A', '8A+', '8B', '8B+', '8C', '8C+', '9A'],
+  voie: ['3', '4a', '4b', '4c', '5a', '5b', '5c', '6a', '6a+', '6b', '6b+', '6c', '6c+', '7a', '7a+', '7b', '7b+', '7c', '7c+', '8a', '8a+', '8b', '8b+', '8c', '8c+', '9a', '9a+', '9b', '9b+', '9c']
 };
+/** Une salle neuve s'arrête à 8B / 8b, comme avant la 1.2 (on ajoute un niveau si besoin). */
+const FIN_SALLE = /** @type {const} */ ({ bloc: '8B', voie: '8b' });
+/** @param {Discipline} d */
+const pourSalle = (d) => COMMUNE[d].slice(0, COMMUNE[d].indexOf(FIN_SALLE[d]) + 1);
+
+/**
+ * Les cotes qu'on trouve dans un topo de falaise (1.2, Q357) : telles qu'elles sont écrites. Celles qui
+ * n'existent pas dans l'échelle commune (5b+, 4, 5+…) comptent comme la cote juste en dessous.
+ * @type {Record<Discipline, string[]>}
+ */
+export const COTES_TOPO = {
+  bloc: COMMUNE.bloc,
+  voie: ['3', '3+', '4', '4+', '4a', '4a+', '4b', '4b+', '4c', '4c+', '5', '5+', '5a', '5a+', '5b', '5b+', '5c', '5c+', ...COMMUNE.voie.slice(COMMUNE.voie.indexOf('6a'))]
+};
+
+/**
+ * Cote commune d'une cote de topo (Q357) : elle-même si elle existe, sinon la plus proche en dessous
+ * (« 5b+ » → « 5b », « 5 » → « 5a »). undefined si elle n'est pas reconnue : la voie ne compte alors pas.
+ * @param {Discipline} d @param {string} cote
+ * @returns {string|undefined}
+ */
+export function coteTopo(d, cote) {
+  const c = d === 'bloc' ? cote.trim().toUpperCase() : cote.trim().toLowerCase();
+  const l = COMMUNE[d];
+  if (l.includes(c)) return c;
+  const base = c.replace(/\+$/, '');
+  if (l.includes(base)) return base;
+  if (d === 'voie' && /^[4-9]$/.test(base)) return base + 'a';
+  if (d === 'bloc' && /^[45][ABC]$/.test(base)) return base[0];
+  return undefined;
+}
 
 /** @typedef {'niveaux'|'couleurs'|'fontainebleau'|'francaise'} Modele */
 
@@ -29,8 +60,8 @@ export const MODELES = /** @type {const} */ ({
  * @returns {Niveau[]}
  */
 export function niveauxDuModele(m, d) {
-  if (m === 'fontainebleau') return COMMUNE.bloc.map(n => ({ n, eq: n }));
-  if (m === 'francaise') return COMMUNE.voie.map(n => ({ n, eq: n }));
+  if (m === 'fontainebleau') return pourSalle('bloc').map(n => ({ n, eq: n }));
+  if (m === 'francaise') return pourSalle('voie').map(n => ({ n, eq: n }));
   if (m === 'couleurs') {
     const eqs = d === 'bloc' ? ['4', '5', '5+', '6A', '6B', '6C', '7A'] : ['4c', '5b', '6a', '6b', '6c', '7a', '7b'];
     return ['Vert', 'Bleu', 'Jaune', 'Orange', 'Rouge', 'Noir', 'Violet'].map((n, i) => ({ n, eq: eqs[i] }));

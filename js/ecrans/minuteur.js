@@ -58,6 +58,9 @@ export function ticMinuteur() {
   return (enArret(S.marche) ? '⏸ ' : '') + mmss(e.reste);
 }
 
+/** Un réglage tout prêt, lancé par un toucher sur Démarrer (1.5 : les suspensions). Un minuteur en route n'est pas coupé. @param {Reglage} r */
+export function preparerIntervalles(r) { if (S.actif) return; S.mode = 'intervalles'; S.inter = { ...r, son: S.inter.son, nom: '' }; garder(); }
+
 /** « Essayer le son » (B29) : deux bips, et ce que le téléphone en a fait. */
 export async function essayer() { message(await essayerSon() ? T.reglages.sonJoue : T.reglages.sonRefuse); }
 

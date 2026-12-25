@@ -11,10 +11,15 @@ import { lire } from '../noyau/modele.js';
 import { duree, hm, JOUR, niveauConsolide } from '../noyau/calculs.js';
 import { ecrire, motCapacites, profil as profilDe, valeurs } from '../noyau/capacites.js';
 import { motDe, suitesEnCours } from '../noyau/surveiller.js';
-import { date, mesDouleurs, mesEpisodes, mesExercices, mesMesures, mesSeances, mesTests, pastilleMot, signaux, touteLaCarriere } from './plancommun.js';
-import { carteSurveiller, ecranEtat, ecranSante, pointsJour } from './sante.js';
+import { affiche, date, mesActivites, mesDouleurs, mesEpisodes, mesExercices, mesMesures, mesReussites, mesSeances, mesTests, pastilleMot, signaux, touteLaCarriere } from './plancommun.js';
+import { ecranEtat, ecranSante, pointsJour } from './sante.js';
 import { dessinProfil, ecranBatterie, ecranCapacites, prochaineJournee } from './capacites.js';
 import { ecranBibliotheque } from './bibliotheque.js';
+import { ecranStats, maRegle, resumeStats } from './stats.js';
+import { ecranCoachs, resumeCoachs } from './coachs.js';
+import { carteSurveiller } from './recos.js';
+import { ecranDoigts, resumeDoigts } from './doigts.js';
+import { ecranAffiche } from './affiche.js';
 import { panneauOptions, zoneCote } from './monjour.js';
 import { courbe } from './graphes.js';
 import { VERSION } from '../version.js';
@@ -22,12 +27,15 @@ import { etat as etatSauv, rappelDu, sauvegarder, panneauCsv, ouvrirSauvegarde, 
 import { afficherReglages } from './reglages.js';
 import { ecranAide, derniereErreur } from './aide.js';
 import { ecranSalles, importerSalle } from './salles.js';
+import { ecranSites, importerTopo, mesSites } from './falaise.js';
+import { FORMAT_TOPO } from '../noyau/falaise.js';
 import { lireEntete } from '../noyau/sauvegarde.js';
 import { FORMAT_SALLE } from '../noyau/partageSalle.js';
 import { ICO } from './tuiles.js';
 import { lireProgramme, FORMAT_PROGRAMME } from '../noyau/plan.js';
 import { ajouter } from '../session.js';
-import { ecranModeles } from './assistant.js';
+import { ecranModeles, recevoirProgramme } from './assistant.js';
+import { ecranActivites } from './activites.js';
 import { ecranMinuteur } from './minuteur.js';
 import { lireGrimpe, convertirGrimpe, FORMAT_GRIMPE } from '../noyau/importGrimpe.js';
 
@@ -35,7 +43,7 @@ const M = T.moi, O = T.outils;
 
 /**
  * Moi (1.1, Q268, toile page 24, Moi1) : la carte nuit, « À surveiller », puis une carte par sujet ; chaque
- * carte ouvre son détail. Coachs comparés et stats arrivent en 1.4 (Q338) : seule la cote du niveau est là.
+ * carte ouvre son détail. 1.4 : les coachs et les stats y ont chacun leur carte.
  * @param {HTMLElement} racine
  * @param {{revenir: () => void, effacer: () => Promise<void>, ouvrirSeance: (id: string) => void}} nav
  * @returns {HTMLElement[]}
@@ -48,8 +56,13 @@ export function ongletMoi(racine, nav) {
   const debutAnnee = new Date(annee, 0, 1).getTime();
   const seances = mesSeances().filter(s => lire(s, 'fin', 0) && Number(lire(s, 'debut', 0)) >= debutAnnee);
   const temps = seances.reduce((n, s) => n + duree(s), 0);
-  const passages = coffre.liste('passage').filter(p => p.carnet === monCarnet());
-  const nb = niveauConsolide('bloc', passages, coffre.trouver), nv = niveauConsolide('voie', passages, coffre.trouver);
+  const passages = mesReussites();
+  // 1.4 (Q402) : la règle du niveau est celle de l'athlète
+  const consolide = (/** @type {'bloc'|'voie'} */ x, /** @type {'salle'|'falaise'} */ lieu) => niveauConsolide(x, passages, coffre.trouver, Date.now(), lieu, maRegle(x));
+  const nb = consolide('bloc', 'salle'), nv = consolide('voie', 'salle');
+  // Q352 (1.2) : la falaise a son propre niveau ; les mots « salle » et « falaise » n'apparaissent que si elle existe
+  const dehors = affiche('falaise') && mesSites(true).length > 0;
+  const fb = dehors ? consolide('bloc', 'falaise') : null, fv = dehors ? consolide('voie', 'falaise') : null;
   const debut = /^\d{4}-\d{2}$/.test(String(profil ? lire(profil, 'debutGrimpe', '') : '')) ? String(lire(/** @type {any} */ (profil), 'debutGrimpe', '')).split('-').map(Number) : null;
   const d = new Date();
   const mois = debut ? (d.getFullYear() - debut[0]) * 12 + d.getMonth() + 1 - debut[1] : -1;
@@ -75,7 +88,7 @@ export function ongletMoi(racine, nav) {
   const cours = suitesEnCours(mesDouleurs()), eps = mesEpisodes();
   const epCours = eps.filter(e => !lire(e, 'fin', 0));
   const phraseSante = [cours.length ? `${M.douleursEnCours(cours.length)} (${cours.map(s => zoneCote(s.notes[0]).toLowerCase()).join(', ')})` : M.santeVide.replace('.', ''), epCours.length ? M.episodesEnCours(epCours.length) : ''].filter(Boolean).join(' · ') + '.';
-  const fiches = mesExercices();
+  const fiches = mesExercices(), stats = affiche('stats') ? resumeStats() : null, doigts = affiche('doigts') ? resumeDoigts() : null;
   return [
     h('header.entete', h('div.titres', h('h1.grand', M.titre), mois >= 0 && h('span.sous-titre', M.grimpeDepuis(mois))), h('button.icone', { 'aria-label': M.outils, 'data-nom': 'outils', on: { click: outils } }, '⋯')),
     h('div.contenu',
@@ -83,21 +96,24 @@ export function ongletMoi(racine, nav) {
         h('span.initiale-moi', (prenom || M.titre).slice(0, 1).toUpperCase()),
         h('b.nom-moi', prenom || M.sansPrenom),
         h('span.sous-moi', M.cetteAnnee(annee)),
-        (nb || nv) && h('div.niveaux-moi', { 'data-nom': 'niveaux' }, nb && h('span.pilule-act.bloc', M.niveauBloc(nb)), nv && h('span.pilule-act.voie', M.niveauVoie(nv)),
+        (nb || nv || fb || fv) && h('div.niveaux-moi', { 'data-nom': 'niveaux' }, nb && h('span.pilule-act.bloc', dehors ? M.niveauBlocSalle(nb) : M.niveauBloc(nb)), nv && h('span.pilule-act.voie', dehors ? M.niveauVoieSalle(nv) : M.niveauVoie(nv)),
+          fb && h('span.pilule-act.falaise', M.niveauBlocFalaise(fb)), fv && h('span.pilule-act.falaise', M.niveauVoieFalaise(fv)),
           h('button.info.nuit', { 'aria-label': T.aide.commentCalcule, on: { click: () => panneau(T.aide.calculs.niveau.titre, () => T.aide.calculs.niveau.texte.map(x => h('p', { style: 'margin:0;line-height:1.5' }, x))) } }, 'ⓘ')),
         h('div.chiffres-moi',
           h('span', h('b', String(seances.length)), M.seances(seances.length)),
           h('span', h('b', hm(temps)), M.heures)),
         h('button.btn.contour-nuit.infos-moi', { 'data-nom': 'infos', on: { click: infos } }, `${M.infos} ›`)),
-      carteSurveiller(l, s => s.sujet === 'douleur' ? sante() : etat()),
+      ...carteSurveiller(racine, nav.revenir, s => s.sujet === 'douleur' ? sante() : etat()),
       carte('carte-etat', M.etat, motDe(l, ['etat']), etat, assez ? h('span.deux-courbes', mini(M.forme4, forme, 'forme'), mini(M.nuit4, nuit, 'nuit')) : h('span.petit', M.etatVide)),
       carte('carte-capacites', M.capacites, avecV.length ? motCapacites(tests, mesures) : '', capacites,
         !avecV.length ? h('span.petit', M.capacitesVide) : h('span.resume-capacites', enForme && dessinProfil(tests, 190), h('span.lignes-resume', ...avecV.sort((a, b) => b.vs[b.vs.length - 1].date - a.vs[a.vs.length - 1].date).slice(0, 4).map(({ t, vs }) => h('span', h('b', t.nom), ` ${ecrire(vs[vs.length - 1].v, t.unite)}`)))),
         dernierTest > 0 && h('span.petit', M.dernierTest(jma(dernierTest))), prochaine && h('span.petit', M.testsPrevus(date(Number(lire(prochaine, 'jour', 0)), { weekday: 'long', day: 'numeric', month: 'long' })))),
       carte('carte-sante', M.sante, motDe(l, ['douleur']), sante, h('span.petit', phraseSante)),
+      doigts && carte('carte-doigts', T.doigts.titre, doigts.mot, () => ecranDoigts(racine, nav.revenir), h('span.petit', doigts.phrase)),
+      affiche('coachs') && carte('carte-coachs', T.coachs.titre, '', () => ecranCoachs(racine, nav.revenir), h('span.petit', resumeCoachs())),
+      stats && carte('carte-stats', T.stats.titre, stats.mot, () => ecranStats(racine, nav.revenir), h('span.petit', stats.phrase)),
       carte('carte-exercices', M.exercices, '', () => ecranBibliotheque(racine, nav.revenir), h('span.petit', M.exercicesSous(fiches.length, fiches.filter(f => f.etat !== 'decouvrir').length))),
-      h('div.lignes', h('button.ligne', { on: { click: outils } }, h('span.lib', M.ouvrirOutils, h('span.petit', M.ouvrirOutilsAide)), h('span.val', '›'))),
-      h('p.petit', { style: 'margin:0;text-align:center' }, M.bientot))
+      h('div.lignes', h('button.ligne', { on: { click: outils } }, h('span.lib', M.ouvrirOutils, h('span.petit', M.ouvrirOutilsAide)), h('span.val', '›'))))
   ];
 }
 
@@ -139,13 +155,14 @@ export function ecranOutils(racine, nav) {
     h('div.contenu',
       donnees,
       h('div.groupe', h('span.titre', O.lieux),
-        h('div.lignes', ligne(PICTOS.salles, O.mesSalles, O.nSalles(nbSalles), () => ecranSalles(racine, ici), 'salles'))),
+        h('div.lignes', ligne(PICTOS.salles, O.mesSalles, O.nSalles(nbSalles), () => ecranSalles(racine, ici), 'salles'), affiche('falaise') && ligne(ICO.falaise, T.falaise.sites, T.falaise.nSites(mesSites(true).length), () => ecranSites(racine, ici), 'sites'))),
       h('div.groupe', h('span.titre', O.plan),
         h('div.lignes',
           ligne(ICO.livres, O.modeles, O.modelesSous(coffre.liste('modele').filter(m => m.carnet === monCarnet()).length), () => ecranModeles(racine, ici), 'modeles'),
           ligne(PICTOS.minuteur, O.minuteurs, O.minuteursSous, () => ecranMinuteur(racine, ici), 'minuteurs'))),
       h('div.groupe', h('span.titre', O.sEntrainer),
         h('div.lignes',
+          ligne(PICTOS.course, T.activites.titre, T.activites.outils(mesActivites().filter(a => a.amoi).length), () => ecranActivites(racine, ici), 'activites'),
           ligne(ICO.livres, O.exercices, O.exercicesSous, () => ecranBibliotheque(racine, ici), 'exercices'),
           ligne(ICO.cible, T.batterie.titre, T.capacites.nTests(mesTests().filter(t => t.actif).length), () => ecranBatterie(racine, ici), 'tests'))),
       h('div.groupe', h('span.titre', O.moi),
@@ -154,6 +171,7 @@ export function ecranOutils(racine, nav) {
           ligne(ICO.jours, O.monJour, O.monJourSous, () => panneauOptions(ici), 'mon-jour'))),
       h('div.groupe', h('span.titre', O.reglages),
         h('div.lignes',
+          ligne(ICO.cible, T.affiche.titre, T.affiche.outils, () => ecranAffiche(racine, ici), 'affiche'),
           ligne(ICO.reglages, O.reglagesApp, O.reglagesSous, () => afficherReglages(racine, o, 'reglages'), 'reglages'),
           ligne(ICO.donnees, O.mesDonneesEnClair, O.toutEffacerSous, () => afficherReglages(racine, o, 'donnees'), 'effacer'),
           ligne(ICO.aide, O.aide, T.aide.tuileSous, () => ecranAide(racine, ici), 'aide'),
@@ -179,10 +197,12 @@ export async function ouvrirUnFichier(racine, retour) {
     return;
   }
   if (f.texte.includes(`"${FORMAT_SALLE}"`)) { if (await importerSalle(f.texte)) retour(); return; }
+  // 1.2 : un topo de falaise
+  if (f.texte.includes(`"${FORMAT_TOPO}"`)) { if (await importerTopo(f.texte)) retour(); return; }
   // 0.2 : un programme ou un modèle reçu (Q235) devient un modèle, à utiliser dans « Construire un cycle »
   if (f.texte.includes(`"${FORMAT_PROGRAMME}"`)) {
     const m = lireProgramme(f.texte);
-    if (m) { await ajouter('modele', m); message(T.ajouterPlan.recu(String(m.nom))); ecranModeles(racine, retour); return; }
+    if (m) { const n = await recevoirProgramme(m); if (n < 0) return; message(T.ajouterPlan.recu(String(m.nom)) + T.activites.recues(n)); ecranModeles(racine, retour); return; }
   }
   // 0.3 : un export de Grimpe 9.01 (D6) : résumé, puis reprise par fusion
   if (f.texte.includes(`"${FORMAT_GRIMPE}"`)) {

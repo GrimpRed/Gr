@@ -97,3 +97,21 @@ function proposerFaceId(code, retour) {
     } } }, T.reglages.activerFaceId),
     h('button.btn.moyen', { on: { click: fermer } }, T.secours.plusTard)]);
 }
+
+/**
+ * Q336 (1.2) : revenir à « Sans code » : l'avertissement de D2, puis le code actuel.
+ * @param {HTMLElement} racine @param {() => void} retour
+ */
+export function retirerCode(racine, retour) {
+  /** @param {string} [erreur] */
+  const demander = (erreur) => ecranPave(racine, retour, { titre: K.actuel, aide: K.pourSansCode, erreur, fini: async c => {
+    const avaitFaceId = Boolean((await coffre.meta())?.enveloppes.prf);
+    attente(racine);
+    if (await coffre.retirerCode(c)) { message(avaitFaceId ? K.retirePasskey : K.retire); retour(); } else demander(K.faux);
+  } });
+  panneau(T.sans.titre, fermer => [
+    h('div.rappel', h('b', T.sans.quoi), h('p', { style: 'margin:0;line-height:1.45' }, T.sans.texte1, h('b', T.sans.texte2), T.sans.texte3)),
+    h('p', { style: 'margin:0;line-height:1.45' }, K.sansCodeSuite),
+    h('button.btn.principal', { on: { click: fermer } }, K.garderCode),
+    h('button.btn.danger', { 'data-nom': 'retirer-code', on: { click: () => { fermer(); demander(); } } }, K.sansCodeOui)]);
+}

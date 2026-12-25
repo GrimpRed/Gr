@@ -16,6 +16,9 @@ import { douleursActuelles } from '../noyau/calculs.js';
 const J = T.jour;
 
 import { FORME } from '../noyau/forme.js';
+import { lireSommeil } from '../noyau/sommeil.js';
+import { lirePresse } from '../adaptateurs/presse.js';
+import { affiche } from './plancommun.js';
 export { FORME };
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -69,15 +72,29 @@ export function panneauForme(cle, apres) {
 export function panneauNuit(cle, apres) {
   const j = jourDe(cle);
   let q = j ? Number(lire(j, 'nuit', 0)) : 0;
-  const heures = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', inputmode: 'decimal', maxlength: 4, placeholder: '7,5', value: j && lire(j, 'heures', '') ? String(lire(j, 'heures', '')).replace('.', ',') : '', 'aria-label': J.heures }));
+  const heures = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', inputmode: 'decimal', maxlength: 5, placeholder: '7,5', value: j && lire(j, 'heures', '') ? String(lire(j, 'heures', '')).replace('.', ',') : '', 'aria-label': J.heures }));
   const boites = h('div.boites', { role: 'radiogroup', 'aria-label': J.qualite, style: 'grid-template-columns:repeat(5,1fr)' });
   const dessiner = () => boites.replaceChildren(...[1, 2, 3, 4, 5].map(n => h('button.boite', { role: 'radio', 'aria-checked': String(q === n), 'aria-pressed': String(q === n), 'aria-label': J.qualites[n - 1], style: 'flex-direction:column;min-height:56px;gap:2px',
     on: { click: () => { q = q === n ? 0 : n; dessiner(); } } }, h('b', { style: 'font-size:18px' }, String(n)), h('span', { style: 'font-size:11px;font-weight:600' }, J.qualitesCourt[n - 1]))));
   dessiner();
-  const err = h('p.erreur', { role: 'alert' });
+  const err = h('p.erreur', { role: 'alert' }), suite = h('div', { role: 'status', style: 'display:flex;flex-direction:column;gap:8px' });
+  // 1.5 (Q431) : le sommeil copié par le raccourci « Sommeil » ; il remplit la case, rien n'est gardé avant « Enregistrer »
+  const poser = (/** @type {string} */ texte) => {
+    const s = lireSommeil(texte);
+    if (!s) { suite.replaceChildren(h('p.petit', { style: 'margin:0' }, T.coller.pasSommeil)); return; }
+    heures.value = String(s.heures).replace('.', ','); err.textContent = '';
+    suite.replaceChildren(h('p.petit', { style: 'margin:0' }, T.coller.lu(s.texte)), ...(s.date && s.date !== cle ? [h('div.rappel', { style: 'padding:10px 12px' }, h('span', T.coller.autreJour(new Date(`${s.date}T12:00`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' }))))] : []));
+  };
+  const coller = async () => {
+    const t = await lirePresse();
+    if (t !== null) { poser(t); return; }
+    const champ = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 200, 'aria-label': T.coller.champ, autocomplete: 'off', on: { input: () => poser(champ.value) } }));
+    suite.replaceChildren(); suite.before(h('label.champ', T.coller.refuse, champ)); champ.focus();
+  };
   panneau(J.nuit, fermer => [
     h('span.etiquette', J.qualite), boites,
     h('label.champ', J.heuresFacultatif, heures),
+    affiche('sante') && h('button.btn.moyen', { 'data-nom': 'coller-sante', on: { click: coller } }, T.coller.bouton), suite,
     err,
     h('button.btn.principal', { on: { click: async () => {
       const t = heures.value.trim().replace(',', '.');

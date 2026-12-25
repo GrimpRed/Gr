@@ -12,8 +12,10 @@
 
 import { lire, estSupprime } from './modele.js';
 import { rang } from './echelles.js';
-import { coteCommune, JOUR, lundi } from './calculs.js';
+import { compte, coteCommune, JOUR, lundi } from './calculs.js';
+import { cleVoie } from './falaise.js';
 import { minuit, plusJours, finCycle, genreCycle } from './plan.js';
+import { estCompetition } from './competition.js';
 
 /** @typedef {import('./modele.js').Element} Element */
 /** @typedef {import('./echelles.js').Discipline} Discipline */
@@ -28,12 +30,15 @@ import { minuit, plusJours, finCycle, genreCycle } from './plan.js';
  * - coche : un critère écrit, coché à la main (classement, croix en falaise… en attendant leurs versions) ;
  * - test : un test qui atteint une valeur (dernière mesure) ;
  * - regularite : au moins n séances par semaine, sur les `semaines` dernières semaines finies ;
- * - auto : auto-évaluation de 1 à 5 qui atteint `cible` ; acquis : case cochée.
- * @typedef {{type: 'cote', discipline: Discipline, cote: string, n: number, inclinaison?: string, semaines?: number}
+ * - auto : auto-évaluation de 1 à 5 qui atteint `cible` ; acquis : case cochée ;
+ * - classement (1.4.1, Q412) : dans les n premiers, à une compétition précise (prévue ou faite) ou à n'importe laquelle
+ *   depuis le début de l'objectif ; c'est la meilleure place notée qui compte, toutes catégories confondues (Q413.6).
+ * @typedef {{type: 'cote', discipline: Discipline, cote: string, n: number, inclinaison?: string, semaines?: number, lieu?: 'salle'|'falaise'}
  *  | {type: 'coche', texte: string, fait?: boolean}
  *  | {type: 'test', test: string, cible: number, unite?: string, sens: 'haut'|'bas'}
  *  | {type: 'regularite', n: number, activite?: string, semaines?: number}
  *  | {type: 'auto', cible: number}
+ *  | {type: 'classement', n: number, competition?: string}
  *  | {type: 'acquis'}} Critere
  */
 /**
@@ -44,7 +49,7 @@ import { minuit, plusJours, finCycle, genreCycle } from './plan.js';
 export const SORTES = /** @type {const} */ (['resultat', 'performance', 'processus', 'apprentissage']);
 export const HORIZONS = /** @type {const} */ (['vision', 'saison', 'cycle', 'semaine']);
 /** Critères proposés selon la sorte (Q264). */
-export const CRITERES_DE = /** @type {const} */ ({ resultat: ['cote', 'coche'], performance: ['test'], processus: ['regularite', 'coche'], apprentissage: ['auto', 'acquis'] });
+export const CRITERES_DE = /** @type {const} */ ({ resultat: ['cote', 'classement', 'coche'], performance: ['test'], processus: ['regularite', 'coche'], apprentissage: ['auto', 'acquis'] });
 /** Semaines regardées par un critère de régularité (Q264 : 4 semaines). */
 export const SEMAINES_REGULARITE = 4;
 /** Fenêtre par défaut d'un critère de résultat (1.0, Q306 : 4 semaines glissantes, comme les feux verts). */
@@ -79,7 +84,7 @@ export function horizonDe(o, maintenant = Date.now()) {
 /**
  * Blocs (ou voies) différents réussis à une cote commune ou plus dure, entre deux instants.
  * Un passage sans bloc précis ne compte pas (B17) ; une cote inconnue n'est jamais atteinte.
- * @param {{discipline: Discipline, cote: string, inclinaison?: string}} c @param {Element[]} passages @param {Trouver} trouver @param {number} de @param {number} a
+ * @param {{discipline: Discipline, cote: string, inclinaison?: string, lieu?: 'salle'|'falaise'}} c lieu : la salle si absent (Q352) @param {Element[]} passages @param {Trouver} trouver @param {number} de @param {number} a
  */
 export function blocsReussis(c, passages, trouver, de, a) {
   const seuil = rang(c.discipline, c.cote);
@@ -94,8 +99,8 @@ export function blocsReussis(c, passages, trouver, de, a) {
     const bloc = trouver(idBloc);
     if (c.inclinaison && (!bloc || lire(bloc, 'inclinaison', '') !== c.inclinaison)) continue;
     const cc = coteCommune(p, trouver);
-    if (!cc || cc.discipline !== c.discipline || rang(c.discipline, cc.eq) < seuil) continue;
-    ids.add(idBloc);
+    if (!cc || cc.discipline !== c.discipline || Boolean(cc.falaise) !== (c.lieu === 'falaise') || !compte(p, cc) || rang(c.discipline, cc.eq) < seuil) continue;
+    ids.add(cleVoie(p));
   }
   return ids;
 }
@@ -119,6 +124,21 @@ export function testsConnus(mesures) {
     if (t && !vus.has(t.toLowerCase())) vus.set(t.toLowerCase(), { test: t, unite: String(lire(m, 'unite', '')) });
   }
   return [...vus.values()];
+}
+
+/** Une compétition est-elle celle que vise un critère ? Prévue, puis faite : la séance garde l'identifiant de sa prévue. @param {{competition?: string}} c @param {Element} e */
+export const viseCompetition = (c, e) => Boolean(c.competition) && (e.id === c.competition || String(lire(e, 'prevue', '')) === c.competition);
+
+/**
+ * La meilleure place notée pour un critère « classement », 0 si aucune.
+ * @param {{competition?: string}} c @param {Element} o @param {Element[]} seances @param {number} maintenant
+ */
+export function meilleurePlace(c, o, seances, maintenant) {
+  const debut = Number(lire(o, 'debut', 0)), fin = Number(lire(o, 'echeance', 0)), a = fin ? Math.min(maintenant, plusJours(fin, 1)) : maintenant;
+  const places = vivants(seances).filter(s => estCompetition(s) && lire(s, 'fin', 0))
+    .filter(s => { if (c.competition) return viseCompetition(c, s); const t = Number(lire(s, 'debut', 0)); return t >= debut && t < a; })
+    .map(s => Math.round(Number(lire(s, 'rang', 0)))).filter(r => r > 0);
+  return places.length ? Math.min(...places) : 0;
 }
 
 /**
@@ -189,6 +209,10 @@ export function etatCritere(c, o, x) {
     const parSem = seancesParSemaine(x.seances, c.activite ?? '', n, maintenant);
     const tenues = parSem.filter(k => k >= c.n).length;
     return { atteint: tenues >= n, part: tenues / n, compte: `${tenues} / ${n}`, calcule: true };
+  }
+  if (c.type === 'classement') {
+    const p = meilleurePlace(c, o, x.seances, maintenant), n = Math.max(1, c.n);
+    return { atteint: p > 0 && p <= n, part: p ? Math.min(1, n / p) : 0, compte: p ? `${p}${p === 1 ? 're' : 'e'}` : '—', calcule: true };
   }
   if (c.type === 'auto') {
     const v = Number(lire(o, 'auto', 0));

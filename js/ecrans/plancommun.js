@@ -4,15 +4,27 @@
 import { h, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { monCarnet } from '../session.js';
+import { monCarnet, proprietaire } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { genreCycle } from '../noyau/plan.js';
 import { horizonDe } from '../noyau/cap.js';
 import { batterie, mesuresFc } from '../noyau/capacites.js';
 import { mesFiches } from '../noyau/fiches.js';
 import { aSurveiller } from '../noyau/surveiller.js';
+import { passagesCompetition } from '../noyau/competition.js';
+import * as AC from '../noyau/activites.js';
+import { lireAffiche } from '../noyau/affichage.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
+
+/** @param {string} type */
+const miens = (type) => coffre.liste(type).filter(e => e.carnet === monCarnet());
+
+/** « Ce que j'affiche » (1.5) : une partie est-elle allumée ? */
+let gardeA = { rev: -1, v: lireAffiche(undefined) };
+export function ceQueJaffiche() { if (gardeA.rev !== coffre.revision()) gardeA = { rev: coffre.revision(), v: lireAffiche(coffre.liste('profil').find(p => p.carnet === proprietaire())) }; return gardeA.v; }
+/** @param {import('../noyau/affichage.js').Partie} k */
+export const affiche = (k) => ceQueJaffiche()[k];
 
 export const P = T.plan;
 export const C = T.cycle;
@@ -23,14 +35,50 @@ export const date = (t, o) => new Date(t).toLocaleDateString('fr-BE', o);
 export const dateCourte = (t) => date(t, { weekday: 'short', day: 'numeric', month: 'short' });
 /** « 4 janv. » @param {number} t */
 export const jourMois = (t) => date(t, { day: 'numeric', month: 'short' });
-/** Nom d'une activité. @param {string} a */
-export const nomAct = (a) => T.seance.activites[/** @type {'bloc'} */ (a)] ?? a;
+/** Nom d'une activité, de base ou à soi. @param {string} a */
+export const nomAct = (a) => AC.nomActivite(a, coffre.trouver);
+
+/** @typedef {import('../noyau/activites.js').Activite} Activite */
+/** Calculées une fois tant que le coffre ne change pas. */
+let garde = { rev: -1, carnet: '', l: /** @type {Activite[]} */ ([]) };
+/** 1.4.1 : toutes mes activités, masquées comprises, dans l'ordre de Mes activités. */
+export function mesActivites() {
+  if (garde.rev !== coffre.revision() || garde.carnet !== monCarnet()) garde = { rev: coffre.revision(), carnet: monCarnet(), l: AC.activites(miens('activite')) };
+  return garde.l;
+}
+/** @param {string} cle */
+export const activiteDe = (cle) => mesActivites().find(a => a.cle === cle);
+/** Celles qu'on propose : pas les masquées, sauf celles déjà choisies. @param {string[]} [avec] */
+export const activitesProposees = (avec = []) => mesActivites().filter(a => !a.masquee || avec.includes(a.cle));
+export const horsCharge = () => new Set(mesActivites().filter(a => !a.charge).map(a => a.cle));
+/** La classe de couleur : celle de base, ou « perso » et sa couleur. @param {string} cle */
+export function classeAct(cle) {
+  if (cle in T.seance.activites) return cle;
+  const e = coffre.trouver(cle);
+  return `perso c-${AC.couleurValide(e ? lire(e, 'couleur', '') : '')}`;
+}
+/** Sa couleur, pour un fond. @param {string} cle */
+export const couleurAct = (cle) => !cle ? '' : cle in T.seance.activites ? `var(--${cle})` : `var(--a-${AC.couleurValide(lire(coffre.trouver(cle) ?? /** @type {any} */ ({ champs: {} }), 'couleur', ''))})`;
+/** Une ou deux lettres (deux quand la première est déjà prise). @param {string} cle */
+export const initialeAct = (cle) => cle === 'competition' ? '◆' : activiteDe(cle)?.initiale ?? nomAct(cle).slice(0, 1);
+/** Le signe d'une activité dans un bouton : son pictogramme, ou son initiale si elle est à soi. @param {string} cle */
+const signeAct = (cle) => PICTOS[/** @type {'bloc'} */ (cle)] ? picto(PICTOS[/** @type {'bloc'} */ (cle)], { taille: 22 }) : h('b.initiale-act', { 'aria-hidden': 'true' }, initialeAct(cle));
+/**
+ * Choisir une activité (Ac3) : même ordre partout, sur toute la largeur. @param {string} choisie @param {(cle: string) => void} choisir @param {string} aria
+ */
+export function choixActivite(choisie, choisir, aria) {
+  const l = activitesProposees([choisie]);
+  return h('div.boites', { role: 'group', 'aria-label': aria, 'data-nom': 'activites', style: `grid-template-columns:repeat(${l.length <= 4 ? l.length : 3},1fr)` },
+    ...l.map(a => h('button.boite.activite', { class: classeAct(a.cle), 'aria-pressed': String(choisie === a.cle), style: 'min-height:64px;flex-direction:column', on: { click: () => choisir(a.cle) } }, signeAct(a.cle), h('span.nom-act', a.nom))));
+}
 /** Nom d'une phase. @param {string} p */
 export const nomPhase = (p) => C.phases[/** @type {'base'} */ (p)] ?? '';
 
-/** @param {string} type */
-const miens = (type) => coffre.liste(type).filter(e => e.carnet === monCarnet());
 export const mesSeances = () => miens('seance');
+/** 1.3 : les passages notés, plus les réussites cotées des compétitions (Q376) : ce que regardent niveau, critères et feux verts. */
+export const mesReussites = () => [...miens('passage'), ...passagesCompetition(mesSeances())];
+/** 1.5 : le journal de vie éteint ne se montre plus nulle part ; il reste dans le coffre, la sauvegarde et les exports. */
+export const mesEntrees = () => affiche('journal') ? miens('entree') : [];
 export const mesPrevues = () => miens('prevue');
 export const mesCoachs = () => miens('coach').sort((a, b) => String(lire(a, 'nom', '')).localeCompare(String(lire(b, 'nom', ''))));
 export const mesModeles = () => miens('modele');
@@ -55,7 +103,7 @@ function phaseDu(t) {
   return '';
 }
 /** « À surveiller » sur le carnet (Q269). */
-export const signaux = () => aSurveiller({ douleurs: mesDouleurs(), jours: mesJours(), seances: mesSeances(), prevues: mesPrevues(), phaseDu });
+export const signaux = () => aSurveiller({ douleurs: mesDouleurs(), jours: mesJours(), seances: mesSeances(), prevues: mesPrevues(), passages: miens('passage'), hors: horsCharge(), phaseDu });
 /**
  * Moi, Capacités et Santé regardent toute la carrière : les autres années se déchiffrent une fois, puis l'écran
  * se redessine s'il est encore là (Q246). @param {string} repere sélecteur de l'écran @param {() => void} redessiner
@@ -65,6 +113,9 @@ export function touteLaCarriere(repere, redessiner) {
 }
 /** Le mot d'un chiffre (D13) : pastille « stable », « à surveiller »… @param {string} mot */
 export const pastilleMot = (mot) => mot ? h('span.mot', { class: mot }, T.mots[/** @type {'stable'} */ (mot)] ?? mot) : null;
+/** 1.5 : le journal des recommandations, de la plus récente à la plus ancienne, et les suspensions. */
+export const mesRecos = () => miens('reco').sort((a, b) => Number(lire(b, 'date', 0)) - Number(lire(a, 'date', 0)) || b.id.localeCompare(a.id));
+export const mesSuspensions = () => miens('suspension');
 export const mesBilans = () => miens('bilan');
 /** « saison · 31 août 2027 », « vision · sans date ». @param {Element} o */
 export function sousObjectif(o) {
@@ -100,10 +151,10 @@ export function rondSource(x, grand) {
 }
 
 /** Lettre ronde d'une activité. @param {string} act */
-export const lettreAct = (act) => h('span.lettre-act', { class: act, 'aria-hidden': 'true' }, nomAct(act).slice(0, 1));
+export const lettreAct = (act) => { const i = initialeAct(act); return h('span.lettre-act', { class: `${classeAct(act)}${i.length > 1 ? ' deux' : ''}`, 'aria-hidden': 'true' }, i); };
 
 /** Pilule pleine d'une activité (avec pictogramme). @param {string} act */
-export const piluleAct = (act) => h('span.pilule-act', { class: act }, picto(PICTOS[/** @type {'bloc'} */ (act)] ?? PICTOS.bloc, { taille: 13, trait: 2.2 }), nomAct(act));
+export const piluleAct = (act) => h('span.pilule-act', { class: classeAct(act) }, PICTOS[/** @type {'bloc'} */ (act)] && picto(PICTOS[/** @type {'bloc'} */ (act)], { taille: 13, trait: 2.2 }), nomAct(act));
 
 /** Titre d'une séance prévue : son titre, sinon l'activité. @param {Element} p */
 export const titrePrevue = (p) => String(lire(p, 'titre', '')) || nomAct(String(lire(p, 'activite', 'bloc')));

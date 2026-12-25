@@ -1,10 +1,12 @@
 // Calculs sur le journal, sans DOM : durée et résumé d'une séance, semaine,
-// niveau consolidé. Règle par défaut du niveau consolidé (8/12/2026, réglable
-// par le coach plus tard) : la plus haute cote réussie sur au moins 3 blocs
-// différents en 4 semaines, cotes plus dures comprises.
+// niveau consolidé. Règle par défaut du niveau consolidé (8/12/2026) : la plus haute
+// cote réussie sur au moins 3 blocs différents en 4 semaines, cotes plus dures comprises.
+// 1.4 (Q402) : l'athlète règle les deux nombres, par discipline (« Ma règle »).
 
 import { lire, estSupprime } from './modele.js';
-import { rang, equivalence, COMMUNE } from './echelles.js';
+import { rang, equivalence, COMMUNE, coteTopo } from './echelles.js';
+import { cleVoie, longueursDe, numeroDe } from './falaise.js';
+import { ARRET_COMPETITION_MS, derniereNote, dureeTours, estCompetition } from './competition.js';
 
 /** @typedef {import('./modele.js').Element} Element */
 /** @typedef {import('./echelles.js').Discipline} Discipline */
@@ -13,13 +15,16 @@ export const JOUR = 86_400_000;
 export const SEMAINES_CONSOLIDE = 4;
 export const BLOCS_CONSOLIDE = 3;
 export const ARRET_AUTO_MS = 3 * 3_600_000;
+/** Q355 (1.2) : une journée de falaise a de longues pauses. */
+export const ARRET_FALAISE_MS = 6 * 3_600_000;
 
 /**
- * Durée effective d'une séance (sans les pauses), en ms.
+ * Durée effective d'une séance (sans les pauses), en ms ; pour une compétition, la somme de ses tours (Q377).
  * @param {Element} seance
  * @param {number} [maintenant]
  */
 export function duree(seance, maintenant = Date.now()) {
+  if (estCompetition(seance)) return dureeTours(seance, maintenant);
   const debut = Number(lire(seance, 'debut', 0));
   const fin = Number(lire(seance, 'fin', 0)) || maintenant;
   /** @type {Array<{debut: number, fin?: number}>} */
@@ -42,13 +47,24 @@ export function chrono(ms) {
 }
 
 /**
- * Cote commune d'un passage (via l'échelle de sa salle).
+ * Cote commune d'un passage (via l'échelle de sa salle ; en falaise, la cote du topo, Q357).
  * @param {Element} passage
  * @param {(id: string) => Element|undefined} trouver
- * @returns {{discipline: Discipline, eq: string}|null}
+ * @returns {{discipline: Discipline, eq: string, falaise?: boolean}|null}
  */
 export function coteCommune(passage, trouver) {
+  if (lire(passage, 'competition', false)) {   // 1.3 (Q376) : la cote notée est déjà dans l'échelle commune
+    const dc = /** @type {Discipline} */ (lire(passage, 'discipline', 'bloc'));
+    const eq = coteTopo(dc, String(lire(passage, 'cote', '')));
+    return eq ? { discipline: dc, eq } : null;
+  }
   const bloc = trouver(String(lire(passage, 'bloc', '')));
+  if (bloc?.type === 'ligne') {
+    const dl = /** @type {Discipline} */ (lire(bloc, 'discipline', 'voie'));
+    // 1.5 (Q429) : dans une grande voie, la cote est celle de la longueur
+    const n = numeroDe(passage), eq = coteTopo(dl, n ? String(longueursDe(bloc)[n - 1]?.cote ?? '') : String(lire(bloc, 'niveau', '')));
+    return eq ? { discipline: dl, eq, falaise: true } : null;
+  }
   const idSalle = String(bloc ? lire(bloc, 'salle', '') : lire(passage, 'salle', ''));
   const salle = trouver(idSalle);
   /** @type {Discipline} */
@@ -57,6 +73,17 @@ export function coteCommune(passage, trouver) {
   if (!salle) return null;
   const eq = equivalence(lire(salle, 'echelles', /** @type {Record<string, any>} */ ({}))[d] ?? [], niveau);
   return eq ? { discipline: d, eq } : null;
+}
+
+/** @typedef {'salle'|'falaise'} Lieu */
+
+/**
+ * Q354 (1.2) : une voie de falaise réussie en moulinette est notée à part ; elle ne compte ni dans le
+ * niveau, ni dans un critère, ni comme meilleure cote. Ne concerne ni la salle, ni le bloc.
+ * @param {Element} passage @param {{discipline: Discipline, falaise?: boolean}} cote
+ */
+export function compte(passage, cote) {
+  return !cote.falaise || cote.discipline === 'bloc' || String(lire(passage, 'assurage', '')) === 'tete';
 }
 
 /**
@@ -71,7 +98,7 @@ export function resume(seance, passages, trouver) {
   let meilleure = /** @type {{eq: string, discipline: Discipline}|null} */ (null);
   for (const p of ok) {
     const c = coteCommune(p, trouver);
-    if (c && (!meilleure || rang(c.discipline, c.eq) > rang(meilleure.discipline, meilleure.eq))) meilleure = c;
+    if (c && compte(p, c) && (!meilleure || rang(c.discipline, c.eq) > rang(meilleure.discipline, meilleure.eq))) meilleure = { discipline: c.discipline, eq: c.eq };
   }
   return {
     duree: duree(seance),
@@ -100,30 +127,32 @@ export function lundi(t) {
  * @param {Element[]} passages  tous les passages du carnet
  * @param {(id: string) => Element|undefined} trouver
  * @param {number} [maintenant]
+ * @param {Lieu} [lieu] Q352 (1.2) : la salle et la falaise ont chacune leur niveau, avec la même règle
+ * @param {{n: number, semaines: number}} [regle] la règle de l'athlète (Q402)
  * @returns {string|null} cote commune, ou null si pas assez de passages
  */
-export function niveauConsolide(d, passages, trouver, maintenant = Date.now()) {
-  const depuis = maintenant - SEMAINES_CONSOLIDE * 7 * JOUR;
+export function niveauConsolide(d, passages, trouver, maintenant = Date.now(), lieu = 'salle', regle = { n: BLOCS_CONSOLIDE, semaines: SEMAINES_CONSOLIDE }) {
+  const depuis = maintenant - regle.semaines * 7 * JOUR;
   /** @type {Map<string, number>} bloc → meilleur rang réussi */
   const parBloc = new Map();
   for (const p of passages) {
     if (estSupprime(p) || lire(p, 'resultat') !== 'ok') continue;
     const t = Number(lire(p, 'heure', 0));
     if (t < depuis || t > maintenant) continue;
-    const idBloc = String(lire(p, 'bloc', ''));
-    if (!idBloc) continue; // une cote sans bloc ne prouve pas « 3 blocs différents »
+    const idBloc = cleVoie(p);
+    if (!idBloc) continue; // une cote sans bloc ne prouve pas « n blocs différents »
     const c = coteCommune(p, trouver);
-    if (!c || c.discipline !== d) continue;
+    if (!c || c.discipline !== d || Boolean(c.falaise) !== (lieu === 'falaise') || !compte(p, c)) continue;
     const r = rang(d, c.eq);
     parBloc.set(idBloc, Math.max(parBloc.get(idBloc) ?? -1, r));
   }
   const rangs = [...parBloc.values()].sort((a, b) => b - a);
-  if (rangs.length < BLOCS_CONSOLIDE) return null;
-  return COMMUNE[d][rangs[BLOCS_CONSOLIDE - 1]] ?? null;
+  if (rangs.length < regle.n) return null;
+  return COMMUNE[d][rangs[regle.n - 1]] ?? null;
 }
 
 /**
- * Séance à arrêter d'office : plus de 3 h sans passage (décision du 8/12/2026).
+ * Séance à arrêter d'office : plus de 3 h sans passage (décision du 8/12/2026), 6 h en falaise (Q355), 8 h en compétition.
  * Renvoie l'heure de fin à proposer (dernier passage, sinon le début), ou null.
  * @param {Element} seance
  * @param {Element[]} passages
@@ -131,9 +160,10 @@ export function niveauConsolide(d, passages, trouver, maintenant = Date.now()) {
  */
 export function finAutomatique(seance, passages, maintenant = Date.now()) {
   if (lire(seance, 'fin', 0)) return null;
+  if (estCompetition(seance)) { const d = derniereNote(seance); return maintenant - d > ARRET_COMPETITION_MS ? d : null; }
   const debut = Number(lire(seance, 'debut', 0));
   const dernier = passages.filter(p => !estSupprime(p)).reduce((m, p) => Math.max(m, Number(lire(p, 'heure', 0))), debut);
-  return maintenant - dernier > ARRET_AUTO_MS ? dernier : null;
+  return maintenant - dernier > (lire(seance, 'falaise', false) ? ARRET_FALAISE_MS : ARRET_AUTO_MS) ? dernier : null;
 }
 
 /**

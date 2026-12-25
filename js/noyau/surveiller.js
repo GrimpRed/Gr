@@ -10,7 +10,7 @@ import { mediane } from './capacites.js';
 /** @typedef {'important'|'surveiller'} Niveau */
 /**
  * @typedef {{sujet: 'douleur'|'etat'|'charge', niveau: Niveau, code: string, codes: string[], douleur?: Element, jours?: number, n?: number, pct?: number, croise?: boolean}} Signal
- * @typedef {{douleurs: Element[], jours: Element[], seances: Element[], prevues: Element[], phaseDu?: (t: number) => string, maintenant?: number}} Donnees
+ * @typedef {{douleurs: Element[], jours: Element[], seances: Element[], prevues: Element[], passages?: Element[], hors?: Set<string>, phaseDu?: (t: number) => string, maintenant?: number}} Donnees
  */
 
 const vivants = (/** @type {Element[]} */ l) => l.filter(e => !estSupprime(e));
@@ -126,14 +126,49 @@ export function signalEtat(x) {
   return { sujet: 'etat', niveau: codes.length >= 2 || dure ? 'important' : 'surveiller', code: codes[0], codes: dure ? [...codes, 'dure'] : codes };
 }
 
+/** Q384 (1.3) : temps de grimpe compté par essai en falaise, en minutes. Valeurs de départ, à revoir avec l'usage. */
+export const MIN_PAR_ESSAI = /** @type {const} */ ({ voie: 15, bloc: 8 });
+
+/**
+ * Minutes qui comptent dans la charge : la durée ; en falaise (Q364), un temps par essai, jamais plus que la durée
+ * réelle, et la durée entière si aucun essai n'est noté ; en compétition, la durée des tours (Q377).
+ * @param {Element} s @param {number} essais essais notés pendant la séance
+ */
+export function minutesCharge(s, essais) {
+  const m = duree(s) / 60_000;
+  if (!lire(s, 'falaise', false) || !essais) return m;
+  return Math.min(m, essais * MIN_PAR_ESSAI[String(lire(s, 'activite', '')) === 'bloc' ? 'bloc' : 'voie']);
+}
+
+/**
+ * La charge de chaque séance finie : minutes × effort ; un effort manquant est estimé (l'effort habituel de
+ * l'activité, sinon 5) et le dit. Sert à « À surveiller » et aux Stats (1.4).
+ * @param {Element[]} seances finies @param {Element[]} [passages]
+ * @param {Set<string>} [hors] les activités qui ne comptent pas dans la charge (1.4.1, Q410) : passé compris
+ * @returns {(s: Element) => {v: number, estimee: boolean, hors?: boolean}}
+ */
+export function chargeur(seances, passages = [], hors = new Set()) {
+  /** @type {Map<string, number>} */
+  const essais = new Map();
+  for (const p of vivants(passages)) { const i = String(lire(p, 'seance', '')); if (i) essais.set(i, (essais.get(i) ?? 0) + 1); }
+  /** @type {Map<string, number>} */
+  const habituels = new Map();
+  const habituel = (/** @type {string} */ a) => {
+    if (!habituels.has(a)) habituels.set(a, mediane(seances.filter(s => lire(s, 'activite', '') === a && Number(lire(s, 'effort', 0)) > 0).map(s => Number(lire(s, 'effort', 0)))) || 5);
+    return /** @type {number} */ (habituels.get(a));
+  };
+  return s => { if (hors.has(String(lire(s, 'activite', '')))) return { v: 0, estimee: false, hors: true }; const e = Number(lire(s, 'effort', 0)); return { v: minutesCharge(s, essais.get(s.id) ?? 0) * (e || habituel(String(lire(s, 'activite', '')))), estimee: !e }; };
+}
+
 /**
  * La charge (M1) : durée sans les pauses (min) × effort, toutes activités ; un effort manquant est estimé
  * (l'effort habituel de l'activité, sinon 5). 7 derniers jours contre la moyenne des 4 semaines d'avant.
- * @param {Element[]} seances @param {number} [maintenant]
+ * En falaise et en compétition, la durée est celle de `minutesCharge`.
+ * @param {Element[]} seances @param {number} [maintenant] @param {Element[]} [passages] @param {Set<string>} [hors] activités hors charge : leurs séances ne sont pas regardées
  * @returns {{etat: 'historique'|'estimee'|'reprise'|'ok', pct: number, jours: number}}
  */
-export function charge(seances, maintenant = Date.now()) {
-  const l = vivants(seances).filter(s => lire(s, 'fin', 0) && Number(lire(s, 'debut', 0)) <= maintenant && duree(s) > 0).sort((a, b) => Number(lire(a, 'debut', 0)) - Number(lire(b, 'debut', 0)));
+export function charge(seances, maintenant = Date.now(), passages = [], hors = new Set()) {
+  const l = vivants(seances).filter(s => !hors.has(String(lire(s, 'activite', ''))) && lire(s, 'fin', 0) && Number(lire(s, 'debut', 0)) <= maintenant && duree(s) > 0).sort((a, b) => Number(lire(a, 'debut', 0)) - Number(lire(b, 'debut', 0)));
   const debutDe = (/** @type {Element} */ s) => Number(lire(s, 'debut', 0));
   const vide = { pct: 0, jours: 0 };
   if (!l.length || debutDe(l[0]) > maintenant - 28 * JOUR) return { etat: 'historique', ...vide };
@@ -144,9 +179,8 @@ export function charge(seances, maintenant = Date.now()) {
     if (trou >= 14) return { etat: 'reprise', pct: 0, jours: Math.floor(trou) };
   }
   const base = l.filter(s => debutDe(s) > maintenant - 35 * JOUR && debutDe(s) <= maintenant - 7 * JOUR);
-  const habituel = (/** @type {string} */ a) => mediane(l.filter(s => lire(s, 'activite', '') === a && Number(lire(s, 'effort', 0)) > 0).map(s => Number(lire(s, 'effort', 0)))) || 5;
-  const c = (/** @type {Element} */ s) => duree(s) / 60_000 * (Number(lire(s, 'effort', 0)) || habituel(String(lire(s, 'activite', ''))));
-  const somme = (/** @type {Element[]} */ x) => x.reduce((n, s) => n + c(s), 0);
+  const c = chargeur(l, passages);
+  const somme = (/** @type {Element[]} */ x) => x.reduce((n, s) => n + c(s).v, 0);
   const moyenne = somme(base) / 4;
   if (!moyenne) return { etat: 'historique', ...vide };
   const regardees = [...base, ...recentes];
@@ -172,7 +206,7 @@ export function aSurveiller(x) {
   }
   const etat = signalEtat(x);
   if (etat) out.push(etat);
-  const c = charge(x.seances, t);
+  const c = charge(x.seances, t, x.passages, x.hors);
   // une seule fois « allège » : si l'état le dit déjà, la charge ne le répète pas (M10)
   const croise = out.length > 0 && !etat;
   if (c.etat === 'reprise') out.push({ sujet: 'charge', niveau: 'surveiller', code: 'reprise', codes: ['reprise'], jours: c.jours });

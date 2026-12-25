@@ -4,6 +4,7 @@
 // 'grande' en séance (4 par ligne), 'petite' ailleurs (5 par ligne).
 
 import { h } from './dom.js';
+import { T } from '../textes.js';
 import { lire } from '../noyau/modele.js';
 import { COULEURS, INCLINAISONS, equivalence, estCommune, teinte } from '../noyau/echelles.js';
 
@@ -27,10 +28,15 @@ function inclinaison(trace) {
  * @param {Element} bloc
  */
 export function nomDuBloc(bloc) {
+  // 1.2 : une voie de falaise a un nom et une cote de topo, pas une couleur de prises
+  if (bloc.type === 'ligne') return [String(lire(bloc, 'nom', '')) || T.falaise.sansNom, String(lire(bloc, 'niveau', ''))].filter(Boolean).join(' · ');
   const c = teinte(String(lire(bloc, 'couleur', 'blanc')), String(lire(bloc, 'nuance', ''))).nom;
   const i = INCLINAISONS[/** @type {keyof typeof INCLINAISONS} */ (lire(bloc, 'inclinaison', 'vertical'))]?.nom.toLowerCase() ?? '';
   return `${c} ${lire(bloc, 'niveau', '')} · ${i}`;
 }
+
+/** Fond et encre d'une prise ; olive pour une voie de falaise (1.2) ; blanc sans bloc précis. @param {Element|undefined} b */
+export const couleurDe = (b) => b?.type === 'ligne' ? { fond: 'var(--falaise)', encre: '#FFFFFF' } : teinte(String(b ? lire(b, 'couleur', 'blanc') : 'blanc'), String(b ? lire(b, 'nuance', '') : ''));
 
 /**
  * @param {Element} bloc

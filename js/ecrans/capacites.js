@@ -47,7 +47,7 @@ export function ecranCapacites(racine, retour, ouvrirSeance) {
   const autos = AUTO.map(a => ({ a, vs: valeurs(a.nom, mesures) }));
   const p = profil(tests, mesures);
   const travail = parQualite(mesExercices(), Date.now() - 91 * JOUR);
-  const derniere = Math.max(0, ...avecValeurs.flatMap(x => x.vs.map(v => v.date)), ...autos.flatMap(x => x.vs.map(v => v.date)));
+  const derniere = Math.max(0, ...avecValeurs.flatMap(x => x.vs.map(v => v.date)), ...autos.flatMap(x => x.vs.map(v => v.date)), ...mesures.map(m => Number(lire(m, 'date', 0))));
 
   /** Une ligne « nom, mot, barre, valeur, avant ». @param {string} nom @param {Array<{v: number}>} vs @param {string} unite @param {'haut'|'bas'} sens @param {() => void} f @param {number} [sur5] */
   const ligneValeur = (nom, vs, unite, sens, f, sur5) => {
@@ -71,6 +71,9 @@ export function ecranCapacites(racine, retour, ouvrirSeance) {
     const jours = new Map();
     for (const { t, vs } of avecValeurs) for (const v of vs) { const k = iso(v.date); jours.set(k, [...(jours.get(k) ?? []), { nom: t.nom, v: ecrire(v.v, t.unite), t: v.date }]); }
     for (const { a, vs } of autos) for (const v of vs) { const k = iso(v.date); jours.set(k, [...(jours.get(k) ?? []), { nom: court(a.nom), v: `${v.v} / 5`, t: v.date }]); }
+    // 1.2 (Q344) : les valeurs d'un test renommé ou supprimé restent lisibles ici, sous leur ancien nom
+    const connus = [...tests.map(t => t.nom), ...AUTO.map(a => a.nom)];
+    for (const m of mesures) { const nom = String(lire(m, 'test', '')), t = Number(lire(m, 'date', 0)); if (!nom || !t || connus.some(c => memeNom(c, nom))) continue; const k = iso(t); jours.set(k, [...(jours.get(k) ?? []), { nom: `${nom} (${B.ancienTest})`, v: ecrire(Number(lire(m, 'valeur', 0)), String(lire(m, 'unite', ''))), t }]); }
     return [...jours].sort((a, b) => b[0].localeCompare(a[0])).map(([k, l]) => h('section.carte', { style: 'gap:6px' }, h('b', jma(depuisIso(k))), ...l.map(x => h('div.ligne-resultat', h('span', x.nom), h('b', x.v)))));
   };
   const vide = h('section.vide', h('b', C.vide), h('span', C.videAide));
@@ -176,15 +179,32 @@ function editeurTest(racine, retour, t) {
     if (mesTests().some(x => x.cle !== t?.cle && memeNom(x.nom, n)) || AUTO.some(a => memeNom(a.nom, n))) { err.textContent = B.nomPris; return; }
     const val = { nom: n, unite: unite.value.trim(), protocole: protocole.value.trim(), ...v };
     if (!t) await ajouter('test', { base: '', actif: true, ...val });
-    else { const e = t.amoi ? coffre.trouver(t.cle) : versionDe(elementsTests(), t.cle); if (e) await changer(e, val); else await ajouter('test', { base: t.cle, actif: t.actif, ...val }); if (t.nom !== n) await renommer(t.nom, n); }
+    else { const e = t.amoi ? coffre.trouver(t.cle) : versionDe(elementsTests(), t.cle); if (e) await changer(e, val); else await ajouter('test', { base: t.cle, actif: t.actif, ...val }); if (t.nom !== n) { await demanderRenommer(t.nom, n, retour); return; } }
     retour();
   };
   afficher(racine, h('section.ecran', { 'data-nom': 'editeur-test' },
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', t ? B.modifier : B.nouveau)),
     h('div.contenu', h('label.champ', B.nom, nom), h('label.champ', B.unite, unite), zone, h('label.champ', B.protocole, protocole), err,
-      t?.change && h('button.btn', { on: { click: async () => { const e = versionDe(elementsTests(), t.cle); if (!e) return; const o = BATTERIE.find(b => b.cle === t.cle); if (!o) return; await changer(e, { nom: o.nom, qualite: o.qualite, unite: o.unite, sens: o.sens, protocole: o.protocole, essais: o.essais, repos: o.repos }); if (t.nom !== o.nom) await renommer(t.nom, o.nom); retour(); } } }, B.original),
+      t?.change && h('button.btn', { on: { click: async () => { const e = versionDe(elementsTests(), t.cle); if (!e) return; const o = BATTERIE.find(b => b.cle === t.cle); if (!o) return; await changer(e, { nom: o.nom, qualite: o.qualite, unite: o.unite, sens: o.sens, protocole: o.protocole, essais: o.essais, repos: o.repos }); if (t.nom !== o.nom) await demanderRenommer(t.nom, o.nom, retour); else retour(); } } }, B.original),
       t?.amoi && h('button.btn.danger', { on: { click: async () => { const e = coffre.trouver(t.cle); if (!e) return; const r = await supprimer([e]); ecranBatterie(racine, retour); message(B.supprime, { annuler: async () => { await r(); ecranBatterie(racine, retour); } }); } } }, B.supprimer), t?.amoi && h('span.petit', B.supprimerAide)),
     h('div.bas.rangee', h('button.btn', { on: { click: retour } }, T.cycle.annuler), h('button.btn.principal', { on: { click: enregistrer } }, T.enregistrer))));
+}
+
+/**
+ * Q344 (1.2, Red) : un test change de nom ; ses anciennes valeurs suivent-elles ? Demandé à chaque fois qu'il y en a.
+ * « Le même test » : valeurs et critères de Cap prennent le nouveau nom ; « le test a changé » : ils gardent l'ancien.
+ * @param {string} de @param {string} a @param {() => void} apres
+ */
+async function demanderRenommer(de, a, apres) {
+  await coffre.toutOuvrir();
+  const n = coffre.liste('mesure').filter(x => x.carnet === monCarnet() && memeNom(String(lire(x, 'test', '')), de)).length;
+  const c = mesObjectifs().reduce((k, o) => k + (/** @type {any[]} */ (lire(o, 'criteres', []))).filter(x => x.type === 'test' && memeNom(x.test, de)).length, 0);
+  apres();
+  // même nom à la casse près : rien ne se sépare, tout suit
+  if ((!n && !c) || memeNom(de, a)) { if (n || c) await renommer(de, a); return; }
+  panneau(B.renommer, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, B.renommerAide(de, a, n, c)), h('div.lignes.creuses',
+    h('button.ligne', { 'data-nom': 'meme-test', on: { click: async () => { fermer(); await renommer(de, a); apres(); } } }, h('span.lib', B.memeTest, h('span.petit', B.memeTestAide)), h('span.val', '›')),
+    h('button.ligne', { 'data-nom': 'autre-test', on: { click: fermer } }, h('span.lib', B.autreTest, h('span.petit', B.autreTestAide(de))), h('span.val', '›')))]);
 }
 
 /** Le nom relie un test à ses valeurs : le renommer renomme aussi ses mesures et les critères de Cap. @param {string} de @param {string} a */

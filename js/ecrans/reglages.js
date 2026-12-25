@@ -10,7 +10,7 @@ import { VERSION } from '../version.js';
 import { changer, ajouter, proprietaire } from '../session.js';
 import { etat as etatSauv, sauvegarder, fixerRappel, panneauCsv, chargerEtat } from './sauvegarde.js';
 import { revoirCle, creerCle } from './secours.js';
-import { changerCode, activerFaceId, mettreCode } from './code.js';
+import { changerCode, activerFaceId, mettreCode, retirerCode } from './code.js';
 import { ecranAllumeVoulu, fixerEcranAllume } from '../adaptateurs/eveil.js';
 import { sonVoulu, fixerSon, sonSilencieux, fixerSonSilencieux } from '../adaptateurs/son.js';
 import { essayer } from './minuteur.js';
@@ -96,7 +96,8 @@ export async function afficherReglages(racine, o, partie = 'reglages') {
           m?.mode !== 'sans' && ligne(R.changerCode, '', () => changerCode(racine, ici)),
           m?.mode === 'code' && ligne(R.activerFaceId, '', () => activerFaceId(racine, ici), R.activerFaceIdAide),
           m?.mode === 'faceid' && ligne(R.retirerFaceId, '', async () => { await coffre.retirerFaceId(); message(T.code.faceIdRetire); ici(); }),
-          m?.mode !== 'sans' && ligne(R.reverrouiller, R.minutes(Number(localStorage.getItem('gr-reverrouillage')) || 5), () => roue(R.reverrouiller, [{ valeurs: [1, 5, 15, 30].map(n => ({ v: n, t: R.minutes(n) })), choix: Number(localStorage.getItem('gr-reverrouillage')) || 5 }], ([n]) => { localStorage.setItem('gr-reverrouillage', String(n)); ici(); }), R.reverrouillerAide))),
+          m?.mode !== 'sans' && ligne(R.reverrouiller, R.minutes(Number(localStorage.getItem('gr-reverrouillage')) || 5), () => roue(R.reverrouiller, [{ valeurs: [1, 5, 15, 30].map(n => ({ v: n, t: R.minutes(n) })), choix: Number(localStorage.getItem('gr-reverrouillage')) || 5 }], ([n]) => { localStorage.setItem('gr-reverrouillage', String(n)); ici(); }), R.reverrouillerAide),
+          m && m.mode !== 'sans' && ligne(R.sansCode, '', () => retirerCode(racine, ici), R.sansCodeAide))),
       h('div.lignes', ligne(T.aide.derniereErreur, derniereErreur() ? new Date(/** @type {any} */ (derniereErreur()).t).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' }) : '—', () => panneauErreur(ici), T.aide.derniereErreurAide)),
       h('p.petit', { style: 'text-align:center' }, R.version(VERSION))],
     sauvegarde: () => [

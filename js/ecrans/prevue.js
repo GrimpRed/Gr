@@ -9,17 +9,20 @@ import { ajouter, changer, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { statut, seanceDe, etapesDe, minuit, plusJours, etatCycle, dureeHabituelle } from '../noyau/plan.js';
 import { hm } from '../noyau/calculs.js';
-import { P, date, nomAct, nomPhase, mesSeances, mesCoachs, prevuesDu, rondSource, sourceDe, titrePrevue, nomCycle, lettreAct } from './plancommun.js';
+import { P, date, nomAct, nomPhase, mesSeances, mesCoachs, prevuesDu, rondSource, sourceDe, titrePrevue, nomCycle, lettreAct, choixActivite, classeAct } from './plancommun.js';
 import { choisirCoach } from './assistant.js';
 import { demarrerSeance } from './seance.js';
 import { seancePassee } from './journal.js';
 import { disciplinesDe } from './salles.js';
+import { mesSites } from './falaise.js';
 import { roue, nombres } from './roue.js';
+import { noterPrevue, ecranTours, panneauCompetition } from './competition.js';
+import { formatDe } from '../noyau/competition.js';
+import { ficheObjectif } from './cap.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 
 const V = T.prevue;
-const ACTS = /** @type {const} */ (['bloc', 'voie', 'maison', 'course']);
 
 /** AAAA-MM-JJ d'un instant (heure locale), pour un champ date. @param {number} t */
 export const iso = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -46,26 +49,32 @@ export function fichePrevue(racine, id, retour, ouvrirSeance) {
   const dh = dureeHabituelle(seances, act);
   const duree = Number(lire(p, 'duree', 0));
   const src = sourceDe(p);
+  // 1.3 : une compétition à venir a un lieu écrit, un format, une catégorie et l'objectif qu'elle sert (Q385)
+  const comp = act === 'competition';
+  const objs = comp ? lire(p, 'objectifs', /** @type {string[]} */ ([])).map(i => coffre.trouver(i)).filter(o => o && !lire(o, 'supprime', false)).map(o => /** @type {Element} */ (o)) : [];
+  const noter = async () => { const s = await noterPrevue(p); ecranTours(racine, s.id, () => seancePassee(racine, s.id, ici)); };
   afficher(racine, h('section.ecran', { 'data-ecran': `prevue:${id}` },
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', V.titre),
       h('button.icone', { 'aria-label': V.options, on: { click: () => optionsPrevue(racine, p, ici, retour) } }, '⋯')),
     h('div.contenu',
-      h('section.entete-act', { class: act },
-        h('span.ligne-titre', h('span.pilule-claire', nomAct(act)), h('span.petit', [date(jour, { weekday: 'long', day: 'numeric', month: 'short' }), salle ? String(lire(salle, 'nom', '')) : ''].filter(Boolean).join(' · '))),
+      h('section.entete-act', { class: classeAct(act) },
+        h('span.ligne-titre', h('span.pilule-claire', nomAct(act)), h('span.petit', [date(jour, { weekday: 'long', day: 'numeric', month: 'short' }), salle ? String(lire(salle, 'nom', '')) : String(lire(p, 'lieu', ''))].filter(Boolean).join(' · '))),
         h('b.titre-act', titrePrevue(p)),
-        h('span.ligne-source', rondSource(p), h('span.petit', src.long)),
+        comp ? h('span.petit', [T.competition.formats[formatDe(p)], String(lire(p, 'categorie', ''))].filter(Boolean).join(' · ')) : h('span.ligne-source', rondSource(p), h('span.petit', src.long)),
         cycle && ec && h('span.petit', V.semaineDuCycle(nomCycle(cycle), Number(lire(p, 'semaine', ec.semaine)) + 1, ec.semaines, nomPhase(String((/** @type {string[]} */ (lire(cycle, 'phases', []))[Number(lire(p, 'semaine', 0))] ?? ''))))),
-        (duree || dh) && h('span.petit', duree ? P.environ(duree) : V.dureeHabituelle(hm(dh ?? 0))),
+        (duree || dh || lire(p, 'effort', 0)) && h('span.petit', [duree ? P.environ(duree) : dh ? V.dureeHabituelle(hm(dh)) : '', lire(p, 'effort', 0) ? V.effortVise(Number(lire(p, 'effort', 0))) : ''].filter(Boolean).join(' · ')),
         st === 'sautee' && h('span.petit', V.sauteeCar(String(lire(p, 'raisonSaut', '')))),
         st === 'passee' && h('span.petit', V.pasFaite),
         st === 'aujourdhui' && h('b', { style: 'font-size:13px' }, V.aujourdhui)),
       lire(p, 'consigne', '') && h('section.carte', h('h2', V.consigne), h('span', { style: 'font-size:14px;line-height:1.45;white-space:pre-line' }, String(lire(p, 'consigne', '')))),
-      h('section.carte', { style: 'gap:2px' }, h('h2', V.etapes),
+      objs.length > 0 && h('div.lignes', ...objs.map(o => h('button.ligne', { on: { click: () => ficheObjectif(racine, o.id, ici) } }, h('span.losange', '◎'), h('span.lib', String(lire(o, 'titre', '')), h('span.petit', T.competition.sert.toLowerCase())), h('span.val', '›')))),
+      !comp && h('section.carte', { style: 'gap:2px' }, h('h2', V.etapes),
         ...(etapes.length ? etapes.map(e => h('div.etape-coche', h('span.coche', { 'aria-hidden': 'true' }), h('span.lib', e), boutonFiche(e, ici))) : [h('span.petit', V.sansEtape)])),
       lire(p, 'planB', '') && h('section.carte', h('h2', V.planB), h('span', { style: 'font-size:14px;line-height:1.45' }, String(lire(p, 'planB', ''))))),
     h('div.bas',
       faite
         ? h('button.btn', { on: { click: () => lire(faite, 'fin', 0) ? seancePassee(racine, faite.id, ici) : ouvrirSeance(faite.id) } }, V.voirSeance)
+        : comp && st === 'passee' ? h('button.btn.principal', { on: { click: noter } }, T.competition.creer)
         : h('button.btn.principal', { on: { click: () => demarrerSeance(s => ouvrirSeance(s.id), p) } }, st === 'aujourdhui' ? V.commencer : V.commencerAutreJour))));
 }
 
@@ -107,7 +116,7 @@ function copier(p, apres) {
     return [h('span.petit', V.copierAide), h('label.champ', V.jour, c),
       h('button.btn.principal', { on: { click: async () => {
         if (!c.value) return;
-        const garder = ['activite', 'titre', 'consigne', 'etapes', 'planB', 'duree', 'salle', 'source', 'coach'];
+        const garder = ['activite', 'titre', 'consigne', 'etapes', 'planB', 'duree', 'effort', 'salle', 'source', 'coach', 'lieu', 'format', 'categorie', 'objectifs'];
         await ajouter('prevue', { ...Object.fromEntries(garder.map(k => [k, lire(p, k)]).filter(([, v]) => v !== undefined)), jour: depuisIso(c.value) });
         fermer(); message(V.copiee); apres();
       } } }, V.copierBtn)];
@@ -129,15 +138,16 @@ export function sauter(p, apres) {
  */
 export function editeurPrevue(racine, retour, o = {}) {
   const p = o.existante;
+  if (p && String(lire(p, 'activite', '')) === 'competition') { panneauCompetition('prevoir', { existante: p }, retour); return; }   // 1.3
   const v = (/** @type {string} */ k, /** @type {unknown} */ d) => p ? lire(p, k, d) : d;
   const etat = {
     jour: Number(v('jour', 0)) || o.jour || minuit(Date.now()), activite: String(v('activite', 'bloc')), source: String(v('source', 'moi')), coach: String(v('coach', '')),
-    titre: String(v('titre', '')), salle: String(v('salle', '')), duree: Number(v('duree', 0)), consigne: String(v('consigne', '')),
+    titre: String(v('titre', '')), salle: String(v('salle', '')), duree: Number(v('duree', 0)), effort: Number(v('effort', 0)), consigne: String(v('consigne', '')),
     etapes: etapesDe(p ?? { etapes: [] }).join('\n'), planB: String(v('planB', '')), repeter: 1
   };
   const zone = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
   const dessiner = () => {
-    const salles = coffre.liste('salle').filter(s => disciplinesDe(s).includes(/** @type {any} */ (etat.activite)));
+    const salles = [...coffre.liste('salle').filter(s => disciplinesDe(s).includes(/** @type {any} */ (etat.activite))), ...(['bloc', 'voie'].includes(etat.activite) ? mesSites() : [])];
     const coach = coffre.trouver(etat.coach);
     const champ = (/** @type {string} */ lib, /** @type {HTMLElement} */ el) => h('label.champ', lib, el);
     const entree = (/** @type {'titre'|'consigne'|'etapes'|'planB'} */ k, /** @type {string} */ lib, multi = false) => {
@@ -148,8 +158,7 @@ export function editeurPrevue(racine, retour, o = {}) {
     const jourEl = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: iso(etat.jour), 'aria-label': V.jour, on: { change: (/** @type {Event} */ e) => { const x = /** @type {HTMLInputElement} */ (e.target).value; if (x) etat.jour = depuisIso(x); } } }));
     zone.replaceChildren(...[
       champ(V.jour, jourEl),
-      etat.activite !== 'tests' && h('div.boites', { role: 'group', 'aria-label': V.activite, style: 'grid-template-columns:repeat(4,1fr)' },
-        ...ACTS.map(a => h('button.boite.activite', { class: a, 'aria-pressed': String(etat.activite === a), on: { click: () => { etat.activite = a; dessiner(); } } }, nomAct(a)))),
+      etat.activite !== 'tests' && choixActivite(etat.activite, a => { etat.activite = a; dessiner(); }, V.activite),
       h('div.lignes',
         h('button.ligne', { on: { click: () => choisirCoach(etat.source === 'coach' ? etat.coach : 'moi', id => { if (id === 'moi') { etat.source = 'moi'; etat.coach = ''; } else { etat.source = 'coach'; etat.coach = id; } dessiner(); }, true) } },
           h('span.lib', V.source), h('span.val', etat.source === 'coach' ? (coach ? String(lire(coach, 'nom', '')) : '?') : V.moi), h('span.val', '›')),
@@ -157,6 +166,8 @@ export function editeurPrevue(racine, retour, o = {}) {
           h('span.lib', V.salle), h('span.val', salles.find(s => s.id === etat.salle) ? String(lire(/** @type {Element} */ (salles.find(s => s.id === etat.salle)), 'nom', '')) : V.aucuneSalle), h('span.val', '›')),
         h('button.ligne', { on: { click: () => roue(C2.dureeMin, [{ valeurs: [{ v: 0, t: '—' }, ...nombres(15, 240, 15, n => P.environ(n))], choix: etat.duree }], ([x]) => { etat.duree = Number(x); dessiner(); }) } },
           h('span.lib', C2.dureeMin), h('span.val', etat.duree ? P.environ(etat.duree) : '—'), h('span.val', '›')),
+        etat.activite !== 'tests' && h('button.ligne', { on: { click: () => roue(T.recos.effortVise, [{ valeurs: [{ v: 0, t: '—' }, ...nombres(1, 10)], choix: etat.effort }], ([x]) => { etat.effort = Number(x); dessiner(); }) } },
+          h('span.lib', T.recos.effortVise), h('span.val', etat.effort ? String(etat.effort) : '—'), h('span.val', '›')),
         !p && h('button.ligne', { on: { click: () => roue(V.repeter, [{ valeurs: nombres(1, 12, 1, V.repeterN), choix: etat.repeter }], ([x]) => { etat.repeter = Number(x); dessiner(); }) } },
           h('span.lib', V.repeter), h('span.val', V.repeterN(etat.repeter)), h('span.val', '›'))),
       entree('titre', V.titreChamp),
@@ -168,7 +179,7 @@ export function editeurPrevue(racine, retour, o = {}) {
   };
   dessiner();
   const enregistrer = async () => {
-    const valeurs = { activite: etat.activite, source: etat.source, coach: etat.source === 'coach' ? etat.coach : '', titre: etat.titre.trim(), salle: etat.salle, duree: etat.duree,
+    const valeurs = { activite: etat.activite, source: etat.source, coach: etat.source === 'coach' ? etat.coach : '', titre: etat.titre.trim(), salle: etat.salle, duree: etat.duree, effort: etat.effort,
       consigne: etat.consigne.trim(), etapes: etat.etapes.split('\n').map(x => x.trim()).filter(Boolean), planB: etat.planB.trim() };
     if (p) {
       const el = coffre.trouver(p.id) ?? p;
@@ -194,7 +205,7 @@ export function lignePrevue(p, seances, f) {
   const st = statut(p, seances);
   const salle = coffre.trouver(String(lire(p, 'salle', '')));
   const duree = Number(lire(p, 'duree', 0));
-  const infos = [date(Number(lire(p, 'jour', 0)), { weekday: 'short' }), salle ? String(lire(salle, 'nom', '')) : '', duree ? P.environ(duree) : '', lire(p, 'planB', '') ? T.cycle.planBCourt : ''].filter(Boolean);
+  const infos = [date(Number(lire(p, 'jour', 0)), { weekday: 'short' }), salle ? String(lire(salle, 'nom', '')) : String(lire(p, 'lieu', '')), duree ? P.environ(duree) : '', lire(p, 'planB', '') ? T.cycle.planBCourt : ''].filter(Boolean);
   const lib = { aujourdhui: P.aujourdhuiCourt, avenir: P.prevu, sautee: P.sautee, passee: P.passee, 'en-cours': P.enCours, faite: P.fait }[st];
   return h('button.ligne-fil.prevue', { class: st, on: { click: f } },
     lettreAct(act),

@@ -3,7 +3,7 @@
 // commencer une séance ; pendant une séance, il montre le chrono et y ramène.
 // 0.3 : Cap (objectifs, saisons). 1.1 : Moi (état, capacités, santé, exercices ; Outils dans son ⋯).
 
-import { h, afficher, picto, PICTOS, oublierPositions } from './dom.js';
+import { h, afficher, picto, PICTOS, changerOnglet } from './dom.js';
 import { T } from '../textes.js';
 import { demarrerSeance, ecranSeance } from './seance.js';
 import { ecranBilan } from './bilan.js';
@@ -34,13 +34,13 @@ export function afficherPrincipal(racine, onglet = 'plan', actions) {
   /** @type {Record<Onglet, () => HTMLElement[]>} */
   const vues = {
     cap: () => ongletCap(racine, { revenir: () => aller('cap') }),
-    plan: () => ongletPlan(racine, { revenir: () => aller('plan'), carnet: () => { oublierPositions(); aller('carnet'); }, ouvrirSeance, bilan: (id) => ecranBilan(racine, id, () => aller('plan')), effacer }),
+    plan: () => ongletPlan(racine, { revenir: () => aller('plan'), carnet: () => { changerOnglet(true); aller('carnet'); }, moi: () => { changerOnglet(true); aller('moi'); }, ouvrirSeance, bilan: (id) => ecranBilan(racine, id, () => aller('plan')), effacer }),
     carnet: () => ongletCarnet(racine, { revenir: () => aller('carnet'), ouvrirSeance }),
     moi: () => ongletMoi(racine, { revenir: () => aller('moi'), effacer, ouvrirSeance })
   };
 
   /** @param {Onglet} o @param {string} lib @param {string} ico */
-  const bouton = (o, lib, ico) => h('button', { 'aria-current': o === onglet ? 'page' : undefined, 'data-onglet': o, on: { click: () => { oublierPositions(); aller(o); } } },
+  const bouton = (o, lib, ico) => h('button', { 'aria-current': o === onglet ? 'page' : undefined, 'data-onglet': o, on: { click: () => { changerOnglet(o === onglet); aller(o); } } },
     h('span.pastille', picto(ico, { taille: 22 })), lib);
 
   const enCours = seanceEnCours();
