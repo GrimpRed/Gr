@@ -59,6 +59,10 @@ export function coteCommune(passage, trouver) {
     return eq ? { discipline: dc, eq } : null;
   }
   const bloc = trouver(String(lire(passage, 'bloc', '')));
+  if (!bloc && lire(passage, 'falaise', false) && lire(passage, 'cote', '')) {   // 1.5.1 : compté « En gros » en falaise, la cote est celle du topo
+    const df = /** @type {Discipline} */ (lire(passage, 'discipline', 'voie')), eq = coteTopo(df, String(lire(passage, 'cote', '')));
+    return eq ? { discipline: df, eq, falaise: true } : null;
+  }
   if (bloc?.type === 'ligne') {
     const dl = /** @type {Discipline} */ (lire(bloc, 'discipline', 'voie'));
     // 1.5 (Q429) : dans une grande voie, la cote est celle de la longueur
@@ -128,10 +132,10 @@ export function lundi(t) {
  * @param {(id: string) => Element|undefined} trouver
  * @param {number} [maintenant]
  * @param {Lieu} [lieu] Q352 (1.2) : la salle et la falaise ont chacune leur niveau, avec la même règle
- * @param {{n: number, semaines: number}} [regle] la règle de l'athlète (Q402)
+ * @param {{n: number, semaines: number, taux?: number}} [regle] la règle de l'athlète (Q402) ; 1.5.1 : taux = réussite minimum à cette cote, en % (0 = sans)
  * @returns {string|null} cote commune, ou null si pas assez de passages
  */
-export function niveauConsolide(d, passages, trouver, maintenant = Date.now(), lieu = 'salle', regle = { n: BLOCS_CONSOLIDE, semaines: SEMAINES_CONSOLIDE }) {
+export function niveauConsolide(d, passages, trouver, maintenant = Date.now(), lieu = 'salle', regle = { n: BLOCS_CONSOLIDE, semaines: SEMAINES_CONSOLIDE, taux: 0 }) {
   const depuis = maintenant - regle.semaines * 7 * JOUR;
   /** @type {Map<string, number>} bloc → meilleur rang réussi */
   const parBloc = new Map();
@@ -148,12 +152,46 @@ export function niveauConsolide(d, passages, trouver, maintenant = Date.now(), l
   }
   const rangs = [...parBloc.values()].sort((a, b) => b - a);
   if (rangs.length < regle.n) return null;
-  return COMMUNE[d][rangs[regle.n - 1]] ?? null;
+  if (!regle.taux) return COMMUNE[d][rangs[regle.n - 1]] ?? null;
+  // la première cote, en descendant, qui a des essais et tient le taux
+  const essais = essaisParRang(passages, trouver, { discipline: d, lieu, de: depuis, a: maintenant });
+  for (let r = rangs[regle.n - 1]; r >= 0; r--) if (essais.get(r)?.essais && tauxTenu(essais.get(r), regle.taux)) return COMMUNE[d][r] ?? null;
+  return null;
 }
 
+/** @typedef {{ok: number, essais: number}} Taux */
 /**
- * Séance à arrêter d'office : plus de 3 h sans passage (décision du 8/12/2026), 6 h en falaise (Q355), 8 h en compétition.
- * Renvoie l'heure de fin à proposer (dernier passage, sinon le début), ou null.
+ * 1.5.1 (Red, 25/12) : les essais et les réussites à chaque cote, sur une période. Un « sec » est un essai, pas une
+ * réussite ; une cote notée sans bloc, ou « En gros », compte ici. Les réussites de compétition ne comptent pas : leurs
+ * essais ratés ne sont pas dans la liste.
+ * @param {Element[]} passages @param {(id: string) => Element|undefined} trouver @param {{discipline: Discipline, lieu: Lieu, de: number, a: number, garder?: (p: Element) => boolean}} x
+ * @returns {Map<number, Taux>}
+ */
+export function essaisParRang(passages, trouver, x) {
+  /** @type {Map<number, Taux>} */
+  const m = new Map();
+  for (const p of passages) {
+    const t = Number(lire(p, 'heure', 0));
+    if (estSupprime(p) || t < x.de || t > x.a || lire(p, 'competition', false) || (x.garder && !x.garder(p))) continue;
+    const c = coteCommune(p, trouver);
+    if (!c || c.discipline !== x.discipline || Boolean(c.falaise) !== (x.lieu === 'falaise') || !compte(p, c)) continue;
+    const r = rang(x.discipline, c.eq), e = m.get(r) ?? { ok: 0, essais: 0 };
+    e.essais++; if (lire(p, 'resultat') === 'ok') e.ok++;
+    m.set(r, e);
+  }
+  return m;
+}
+/** Le taux demandé est-il tenu ? Sans aucun essai à cette cote, il n'y a rien à reprocher. @param {Taux|undefined} e @param {number} taux en % */
+export const tauxTenu = (e, taux) => !taux || !e?.essais || Math.round(e.ok / e.essais * 100) >= taux;
+/** @param {Taux|undefined} e @returns {number|null} en % */
+export const enPourcent = (e) => e?.essais ? Math.round(e.ok / e.essais * 100) : null;
+/** Un taux lu dans une donnée : de 0 (sans) à 100. @param {unknown} v */
+export const lireTaux = (v) => { const n = Math.round(Number(v)); return n > 0 && n <= 100 ? n : 0; };
+
+/**
+ * Séance à arrêter d'office : plus de 3 h après le dernier passage (décision du 8/12/2026), 6 h en falaise (Q355), 8 h en compétition.
+ * Renvoie l'heure de ce passage, ou null. 1.5.1 (AU1) : sans aucun passage, l'app ne sait pas quand la séance a fini ;
+ * elle ne l'arrête plus, elle demande (`aDemander`).
  * @param {Element} seance
  * @param {Element[]} passages
  * @param {number} [maintenant]
@@ -161,9 +199,25 @@ export function niveauConsolide(d, passages, trouver, maintenant = Date.now(), l
 export function finAutomatique(seance, passages, maintenant = Date.now()) {
   if (lire(seance, 'fin', 0)) return null;
   if (estCompetition(seance)) { const d = derniereNote(seance); return maintenant - d > ARRET_COMPETITION_MS ? d : null; }
-  const debut = Number(lire(seance, 'debut', 0));
-  const dernier = passages.filter(p => !estSupprime(p)).reduce((m, p) => Math.max(m, Number(lire(p, 'heure', 0))), debut);
-  return maintenant - dernier > (lire(seance, 'falaise', false) ? ARRET_FALAISE_MS : ARRET_AUTO_MS) ? dernier : null;
+  const dernier = passages.filter(p => !estSupprime(p)).reduce((m, p) => Math.max(m, Number(lire(p, 'heure', 0))), 0);
+  return dernier && maintenant - dernier > (lire(seance, 'falaise', false) ? ARRET_FALAISE_MS : ARRET_AUTO_MS) ? dernier : null;
+}
+
+/**
+ * 1.5.1 (AU1, Q442) : une séance ouverte où aucun passage n'est noté, depuis plus de 3 h (6 h en falaise). « Oui, je
+ * continue » repousse la question d'autant.
+ * @param {Element} seance @param {Element[]} passages @param {number} [maintenant]
+ */
+export function aDemander(seance, passages, maintenant = Date.now()) {
+  if (lire(seance, 'fin', 0) || estCompetition(seance) || passages.some(p => !estSupprime(p))) return false;
+  const repere = Math.max(Number(lire(seance, 'debut', 0)), Number(lire(seance, 'encoreLa', 0)));
+  return maintenant - repere > (lire(seance, 'falaise', false) ? ARRET_FALAISE_MS : ARRET_AUTO_MS);
+}
+
+/** Les pauses d'une séance qui finit à `fin` : aucune ne dépasse la fin. @param {Element} seance @param {number} fin @returns {Array<{debut: number, fin: number}>} */
+export function pausesJusqua(seance, fin) {
+  const l = /** @type {Array<{debut: number, fin?: number}>} */ (lire(seance, 'pauses', []));
+  return l.filter(p => p.debut < fin).map(p => ({ debut: p.debut, fin: Math.min(p.fin ?? fin, fin) }));
 }
 
 /**

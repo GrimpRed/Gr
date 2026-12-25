@@ -106,7 +106,7 @@ export function documentBilan(x, o, quand = new Date()) {
       const feux = lire(c, 'feux', []);
       out.push({ t: 'sous', texte: B.cycle(t(c, 'nom') || `${T.cycle.sansNom} ${jma(n(c, 'debut'))}`) });
       out.push({ t: 'texte', texte: `${jma(n(c, 'debut'))} - ${jma(finCycle(c) - JOUR)}` });
-      if (feux.length) out.push({ t: 'liste', lignes: feux.map(f => { const e = etatFeu(f, x.contexte.passages, x.trouver, Math.min(a, finCycle(c))); const quoi = f.type === 'cote' ? T.cycle.feuCoteTexte(f.blocs, f.cote, f.discipline, f.lieu) : f.type === 'objectif' ? T.cycle.feuObjectifTexte(e.texte) : f.texte; return `${quoi} : ${e.atteint ? B.atteint : e.compte && e.compte !== '✓' ? e.compte : B.pasEncore}`; }) });
+      if (feux.length) out.push({ t: 'liste', lignes: feux.map(f => { const e = etatFeu(f, x.contexte.passages, x.trouver, Math.min(a, finCycle(c))); const quoi = f.type === 'cote' ? T.cycle.feuCoteTexte(f.blocs, f.cote, f.discipline, f.lieu, f.taux) : f.type === 'objectif' ? T.cycle.feuObjectifTexte(e.texte) : f.texte; return `${quoi} : ${e.atteint ? B.atteint : e.compte && e.compte !== '✓' ? e.compte : B.pasEncore}`; }) });
     }
     if (!objs.length && !cycles.length) out.push({ t: 'petit', texte: B.rien });
   }

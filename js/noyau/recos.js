@@ -96,9 +96,9 @@ export function situations(x) {
 
   // 6. un point faible, ou un niveau qui ne bouge plus : le fil rouge du prochain cycle
   const filDeja = (/** @type {string} */ mot) => [enCours, suivant].some(c => c && String(lire(c, 'filRouge', '')).toLocaleLowerCase('fr').includes(mot.toLocaleLowerCase('fr')));
-  if (enCours || suivant) for (const n of x.niveaux) {
+  if (calme && (enCours || suivant)) for (const n of x.niveaux) {   // 1.5.1 (AU28) : rien qui ajoute du travail pendant une douleur ou une grande fatigue
     if (n.faible && !filDeja(T.recos.incl[/** @type {'dalle'} */ (n.faible)] ?? n.faible)) { out.push({ code: 'filrouge', cle: `${n.d}|${n.faible}`, gravite: 1, discipline: n.d, incl: n.faible, cycle: suivant }); continue; }
-    if (n.plateau && calme && !filDeja(n.plateau.vise)) out.push({ code: 'filrouge', cle: `${n.d}|${n.plateau.vise}`, gravite: 1, discipline: n.d, cote: n.plateau.cote, vise: n.plateau.vise, semaines: n.plateau.semaines, cycle: suivant });
+    if (n.plateau && !filDeja(n.plateau.vise)) out.push({ code: 'filrouge', cle: `${n.d}|${n.plateau.vise}`, gravite: 1, discipline: n.d, cote: n.plateau.cote, vise: n.plateau.vise, semaines: n.plateau.semaines, cycle: suivant });
   }
 
   // 7. un objectif dont la discipline est presque absente depuis 4 semaines
@@ -147,11 +147,18 @@ export function rouvrables(x, journal) {
 
 // ---- Alléger une séance ----
 
-const RE_DUR = /limite|maxi|\bmax\b|projet|essais|intens|\bdur|force|puissance|campus|poutre|suspension|lest|niveau visé|ton niveau|au-dessus|accélér|variation|fraction/i;
-const RE_DOUX = /échauff|retour au calme|étirement|mobilité|facile|doux|douce|sous ton|léger|légère|moitié/i;
+// 1.5.1 (AU8) : des mots entiers. « Renforcement » n'est pas « force », « Durée » n'est pas « dur ». Un mot fort suffit
+// (« Projet, pieds doux ») ; un mot moyen se laisse adoucir (« essais faciles »). Une étape qui commence par
+// l'échauffement ou le retour au calme reste, sauf si le mot dur vient avant (« Blocs durs après échauffement »).
+const mots = (/** @type {string} */ l) => new RegExp(`(^|[^\\p{L}])(${l})(?![\\p{L}])`, 'iu');
+const FORT = mots('limites?|maxi|max|maximum|maximal|maximale|projets?|durs?|dures?|force|puissance|campus|pan güllich|poutre|suspensions?|lest|lestée?s?|lestées|niveau visé|au-dessus');
+const MOYEN = mots('essais?|ton niveau|intense|intenses|intensité|intensif|intensive|accélérations?|accélérer|accélère|variations?|fractions?|fractionnée?s?');
+const DOUX = mots('facile|faciles|doux|douce|douces|doucement|sous ton niveau|sous ton|léger|légère|légers|légères|moitié|sans forcer');
+const CALME = /^[^\p{L}]*(échauffement|s'échauffer|retour au calme|étirements?|mobilité)(?![\p{L}])/iu;
 /** Une étape dure, et par quoi la remplacer ; null si elle peut rester. @param {string} etape @param {string} activite @returns {string|null} */
 export function plusDoux(etape, activite) {
-  if (!RE_DUR.test(etape) || RE_DOUX.test(etape)) return null;
+  const e = etape.replace(/sans forcer|sans force/giu, 'sans-forcer').replace(/sous (ton|le) (niveau|maximum|max)(?![\p{L}])/giu, 'facile');
+  if (CALME.test(e) || !(FORT.test(e) || (MOYEN.test(e) && !DOUX.test(e)))) return null;
   return T.recos.doux[/** @type {'bloc'} */ (activite)] ?? T.recos.doux.autre;
 }
 

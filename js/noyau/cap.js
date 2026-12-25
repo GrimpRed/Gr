@@ -12,7 +12,7 @@
 
 import { lire, estSupprime } from './modele.js';
 import { rang } from './echelles.js';
-import { compte, coteCommune, JOUR, lundi } from './calculs.js';
+import { compte, coteCommune, JOUR, lundi, enPourcent, essaisParRang, tauxTenu } from './calculs.js';
 import { cleVoie } from './falaise.js';
 import { minuit, plusJours, finCycle, genreCycle } from './plan.js';
 import { estCompetition } from './competition.js';
@@ -33,7 +33,7 @@ import { estCompetition } from './competition.js';
  * - auto : auto-évaluation de 1 à 5 qui atteint `cible` ; acquis : case cochée ;
  * - classement (1.4.1, Q412) : dans les n premiers, à une compétition précise (prévue ou faite) ou à n'importe laquelle
  *   depuis le début de l'objectif ; c'est la meilleure place notée qui compte, toutes catégories confondues (Q413.6).
- * @typedef {{type: 'cote', discipline: Discipline, cote: string, n: number, inclinaison?: string, semaines?: number, lieu?: 'salle'|'falaise'}
+ * @typedef {{type: 'cote', discipline: Discipline, cote: string, n: number, inclinaison?: string, semaines?: number, lieu?: 'salle'|'falaise', taux?: number}
  *  | {type: 'coche', texte: string, fait?: boolean}
  *  | {type: 'test', test: string, cible: number, unite?: string, sens: 'haut'|'bas'}
  *  | {type: 'regularite', n: number, activite?: string, semaines?: number}
@@ -193,7 +193,10 @@ export function etatCritere(c, o, x) {
     const f = fenetreCote(c, o, maintenant);
     const n = blocsReussis(c, x.passages, x.trouver, f.de, f.a).size;
     const req = Math.max(1, c.n);
-    return { atteint: n >= req, part: Math.min(1, n / req), compte: `${Math.min(n, req)} / ${req}`, calcule: true };
+    if (!c.taux) return { atteint: n >= req, part: Math.min(1, n / req), compte: `${Math.min(n, req)} / ${req}`, calcule: true };
+    // 1.5.1 (Red, 25/12) : « 5 blocs différents en 7, à 50 % »
+    const e = essaisParRang(x.passages, x.trouver, { discipline: c.discipline, lieu: c.lieu ?? 'salle', de: f.de, a: f.a, garder: c.inclinaison ? p => String(lire(/** @type {any} */ (x.trouver(String(lire(p, 'bloc', ''))) ?? { champs: {} }), 'inclinaison', '')) === c.inclinaison : undefined }).get(rang(c.discipline, c.cote)), pct = enPourcent(e), tenu = tauxTenu(e, c.taux);
+    return { atteint: n >= req && tenu, part: (Math.min(1, n / req) + (tenu && n ? 1 : Math.min(1, (pct ?? 0) / c.taux))) / 2, compte: `${Math.min(n, req)} / ${req}${pct !== null ? ` · ${pct} %` : ''}`, calcule: true };
   }
   if (c.type === 'coche') return { atteint: Boolean(c.fait), part: c.fait ? 1 : 0, compte: c.fait ? '✓' : '', calcule: false };
   if (c.type === 'test') {

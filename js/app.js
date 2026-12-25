@@ -7,7 +7,10 @@ import * as coffre from './stockage/coffre.js';
 import { demanderPersistance, ecrireMeta } from './stockage/base.js';
 import * as theme from './adaptateurs/theme.js';
 import { chargerSession, fixerCarnet, ajouter, changer, seanceEnCours } from './session.js';
-import { finAutomatique } from './noyau/calculs.js';
+import { aDemander, finAutomatique } from './noyau/calculs.js';
+import { fermerTout, message } from './ecrans/dom.js';
+import { demanderEnCours } from './ecrans/encours.js';
+import { T } from './textes.js';
 import { passagesDe } from './ecrans/seance.js';
 import { nouvelId } from './noyau/ids.js';
 import { demarrer } from './ecrans/ouverture.js';
@@ -22,7 +25,7 @@ const delaiReverrouillage = () => (Number(localStorage.getItem('gr-reverrouillag
 const racine = /** @type {HTMLElement} */ (document.getElementById('app'));
 
 const actions = {
-  verrouiller: () => { coffre.fermer(); void lancer(); },
+  verrouiller: () => { fermerTout(); coffre.fermer(); void lancer(); },
   // A9 : après « Tout effacer », l'écran d'accueil dit où retirer la passkey (le trousseau la garde)
   effacer: async () => { const m = await coffre.meta(); await coffre.toutEffacer(); lancer({ passkeyARetirer: Boolean(m?.enveloppes.prf) }); }
 };
@@ -35,10 +38,13 @@ async function principal() {
   const fin = s ? finAutomatique(s, passagesDe(s.id)) : null;
   if (s && fin !== null) await changer(s, { fin, finAuto: true });
   afficherPrincipal(racine, 'plan', actions);
+  demanderEnCours(racine, versPlan);
 }
+const versPlan = () => afficherPrincipal(racine, 'plan', actions);
 
 /** @param {{passkeyARetirer?: boolean}} [o] */
 async function lancer(o = {}) {
+  theme.appliquerTaille();
   theme.appliquer(await theme.lire());
   if (await coffre.etat() === 'neuf') {
     await demarrer(racine, async (prenom, restaure, choixProfil) => {
@@ -68,19 +74,26 @@ let cacheDepuis = 0;
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) { cacheDepuis = Date.now(); return; }
   const m = await coffre.meta();
-  if (!coffre.estOuvert() || !m || m.mode === 'sans') return;
+  if (!coffre.estOuvert() || !m) return;
   // A4 (audit 0.7) : une séance oubliée s'arrête d'office (3 h après le dernier passage) avant de
   // décider du verrou ; sinon elle empêcherait pour toujours de reverrouiller.
   const s = seanceEnCours();
   const fin = s ? finAutomatique(s, passagesDe(s.id)) : null;
   if (s && fin !== null) await changer(s, { fin, finAuto: true });
-  if (!seanceEnCours() && Date.now() - cacheDepuis > delaiReverrouillage()) {
-    actions.verrouiller();
-  }
+  // 1.5.1 (AU1) : une séance où rien n'est noté depuis plus de 3 h ne garde plus l'app ouverte : on verrouille, et la
+  // question « Toujours en cours ? » se pose une fois l'app rouverte.
+  const ouverte = seanceEnCours(), question = Boolean(ouverte && aDemander(ouverte, passagesDe(ouverte.id)));
+  if (m.mode !== 'sans' && (!ouverte || question) && Date.now() - cacheDepuis > delaiReverrouillage()) { actions.verrouiller(); return; }
+  if (question) demanderEnCours(racine, versPlan);
 });
+// 1.5.1 (AU6) : une écriture refusée se dit, au lieu de ne rien faire
+window.addEventListener('gr-pas-enregistre', () => message(T.pasEnregistre, { long: true }));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', async () => theme.appliquer(await theme.lire()));
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  // 1.5.1 (AU10) : quand une nouvelle version a fini d'arriver, l'app le dit ; elle s'ouvre au prochain lancement
+  const dejaLa = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (dejaLa) message(T.nouvelleVersion, { long: true }); }, { once: true });
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 

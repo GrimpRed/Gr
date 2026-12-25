@@ -47,13 +47,15 @@ export function semaines(l, maintenant = Date.now(), n = 8) {
 /**
  * Cette semaine, comparée à la moyenne des 4 d'avant ; rien n'est dit s'il y a moins de 2 semaines notées parmi elles.
  * @param {Element[]} l @param {number} [maintenant]
- * @returns {{s: number, jours: number, pct: number|null, mot: ''|'surveiller'|'gris'}}
+ * @returns {{s: number, jours: number, pct: number|null, mot: ''|'surveiller'|'gris', enCours?: boolean}}
  */
 export function etatDoigts(l, maintenant = Date.now()) {
   const x = semaines(l, maintenant, 5), cette = x[4], avant = x.slice(0, 4);
   if (avant.filter(y => y.s > 0).length < 2) return { s: cette.s, jours: cette.jours, pct: null, mot: cette.s ? 'gris' : '' };
   const pct = Math.round((cette.s / (avant.reduce((t, y) => t + y.s, 0) / 4) - 1) * 100);
-  return { s: cette.s, jours: cette.jours, pct, mot: pct >= HAUSSE ? 'surveiller' : '' };
+  // 1.5.1 (AU9) : une semaine qui commence est toujours en dessous ; on ne parle d'une baisse que le dimanche
+  const finie = new Date(maintenant).getDay() === 0;
+  return { s: cette.s, jours: cette.jours, pct: pct < 0 && !finie ? null : pct, mot: pct >= HAUSSE ? 'surveiller' : '', ...(pct < 0 && !finie ? { enCours: true } : {}) };
 }
 
 /** Les jours où l'on s'est suspendu, du plus récent au plus ancien. @param {Element[]} l */

@@ -26,13 +26,18 @@ export function monCarnet() { return carnet; }
 export function proprietaire() { return proprio; }
 /** Le coach ouvre le carnet d'un grimpeur (ou revient au sien). @param {string} c */
 export function choisirCarnet(c) { carnet = c || proprio; }
+/** 1.5.1 (AU6) : si le téléphone refuse d'écrire, l'app le dit ; l'erreur continue, rien n'est montré comme enregistré. @param {Element} el */
+async function garder(el) {
+  try { await coffre.enregistrer(el); } catch (e) { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('gr-pas-enregistre')); throw e; }
+}
+
 /**
  * @param {TypeElement} type
  * @param {Record<string, unknown>} valeurs
  */
 export async function ajouter(type, valeurs) {
   const el = creer(type, valeurs, { carnet, auteur: proprio });
-  await coffre.enregistrer(el);
+  await garder(el);
   return el;
 }
 
@@ -42,7 +47,7 @@ export async function ajouter(type, valeurs) {
  */
 export async function changer(el, valeurs) {
   const nouveau = modifier(el, valeurs, { auteur: proprio });
-  await coffre.enregistrer(nouveau);
+  await garder(nouveau);
   return nouveau;
 }
 
@@ -54,7 +59,7 @@ export async function changer(el, valeurs) {
  */
 export async function ajouterChezMoi(type, valeurs) {
   const el = creer(type, valeurs, { carnet: proprio, auteur: proprio });
-  await coffre.enregistrer(el);
+  await garder(el);
   return el;
 }
 

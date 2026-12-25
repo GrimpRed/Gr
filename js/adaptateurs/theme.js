@@ -14,6 +14,13 @@ export function appliquer(t) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', sombre ? '#1C1815' : '#EDE3D3');
 }
 
+/** 1.5.1 (N6) : la taille du texte ; un réglage de ce téléphone, sans donnée personnelle. */
+export const TAILLES = /** @type {const} */ (['normal', 'grand', 'tres-grand']);
+export function taille() { const t = localStorage.getItem('gr-texte') ?? ''; return TAILLES.includes(/** @type {any} */ (t)) ? /** @type {typeof TAILLES[number]} */ (t) : 'normal'; }
+export function appliquerTaille() { document.documentElement.setAttribute('data-texte', taille()); }
+/** @param {typeof TAILLES[number]} t */
+export function choisirTaille(t) { localStorage.setItem('gr-texte', t); appliquerTaille(); }
+
 /** @returns {Promise<Theme>} */
 export async function lire() {
   return (await lireMeta('theme')) ?? 'auto';
