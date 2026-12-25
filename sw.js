@@ -1,6 +1,6 @@
 // Écrit par outils/construire.mjs : ne pas modifier à la main.
 // Garde l'app hors ligne. Aucune donnée personnelle ne passe ici : seulement les fichiers de l'app.
-const CACHE = 'gr-1.5';
+const CACHE = 'gr-1.5.1';
 const FICHIERS = [
   "./",
   "./css/app.css",
@@ -11,6 +11,7 @@ const FICHIERS = [
   "./js/adaptateurs/eveil.js",
   "./js/adaptateurs/fichiers.js",
   "./js/adaptateurs/passkey.js",
+  "./js/adaptateurs/photo.js",
   "./js/adaptateurs/presse.js",
   "./js/adaptateurs/son.js",
   "./js/adaptateurs/theme.js",
@@ -28,13 +29,17 @@ const FICHIERS = [
   "./js/ecrans/coachs.js",
   "./js/ecrans/code.js",
   "./js/ecrans/competition.js",
+  "./js/ecrans/decaler.js",
   "./js/ecrans/doigts.js",
   "./js/ecrans/dom.js",
+  "./js/ecrans/encours.js",
+  "./js/ecrans/engros.js",
   "./js/ecrans/falaise.js",
   "./js/ecrans/fincycle.js",
   "./js/ecrans/grandevoie.js",
   "./js/ecrans/graphes.js",
   "./js/ecrans/journal.js",
+  "./js/ecrans/lumieres.js",
   "./js/ecrans/memoire.js",
   "./js/ecrans/minuteur.js",
   "./js/ecrans/moi.js",
@@ -72,8 +77,10 @@ const FICHIERS = [
   "./js/noyau/coachs.js",
   "./js/noyau/competition.js",
   "./js/noyau/csv.js",
+  "./js/noyau/decaler.js",
   "./js/noyau/doigts.js",
   "./js/noyau/echelles.js",
+  "./js/noyau/engros.js",
   "./js/noyau/exportJson.js",
   "./js/noyau/falaise.js",
   "./js/noyau/fiches.js",
