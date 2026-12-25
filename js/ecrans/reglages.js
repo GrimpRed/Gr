@@ -70,7 +70,6 @@ export async function afficherReglages(racine, o, partie = 'reglages') {
   const groupes = {
     profil: () => [
       h('label.champ', R.prenom, prenom), ...infos.map(([k, lib, el]) => h('label.champ', { 'data-champ': k }, lib, el)),
-      h('button.btn.principal', { on: { click: async () => { await sauver(saisies()); message(R.enregistre); } } }, T.enregistrer),
       h('div.groupe', h('span.titre', R.main),
         h('div.segments', { role: 'group', 'aria-label': R.main }, ...Object.entries(R.mains).map(([v, lib]) => h('button', { 'aria-pressed': String((profil ? lire(profil, 'main', '') : '') === v), on: { click: () => sauver({ ...saisies(), main: v }) } }, lib)))),
       h('div.groupe', h('span.titre', R.discipline),
@@ -118,5 +117,7 @@ export async function afficherReglages(racine, o, partie = 'reglages') {
 
   afficher(racine, h('section.ecran',
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: o.retour } }, '‹'), h('h1', titres[partie])),
-    h('div.contenu', ...groupes[partie]())));
+    h('div.contenu', ...groupes[partie]()),
+    // 1.5.2 (R28) : « Enregistrer » reste visible, sans descendre
+    partie === 'profil' && h('div.bas', h('button.btn.principal', { on: { click: async () => { await sauver(saisies()); message(R.enregistre); } } }, T.enregistrer))));
 }

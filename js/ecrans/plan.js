@@ -19,7 +19,7 @@ import { seancePassee, nouvelleSeancePassee } from './journal.js';
 import { etat as etatSauv, rappelDu, sauvegarder } from './sauvegarde.js';
 import { creerCle } from './secours.js';
 import { nouvelleSalle } from './salles.js';
-import { affiche, P, C, date, jourMois, nomAct, nomPhase, mesSeances, mesPrevues, mesCycles, cyclesEnCours, prevuesDu, sourceDe, rondSource, lettreAct, classeAct, initialeAct, mesActivites, titrePrevue, bandePhases, nomCycle } from './plancommun.js';
+import { affiche, P, C, date, jourMois, nomAct, nomPhase, mesSeances, mesPrevues, mesCycles, cyclesEnCours, prevuesDu, sourceDe, rondSource, lettreAct, classeAct, mesActivites, titrePrevue, bandePhases, nomCycle } from './plancommun.js';
 import { fichePrevue, editeurPrevue, lignePrevue, deplacer, deplacerVers, sauter } from './prevue.js';
 import { assistant, ficheCycle, ecranModeles, recevoirProgramme, texteAlerte } from './assistant.js';
 import { choisirFichier } from '../adaptateurs/fichiers.js';
@@ -37,7 +37,7 @@ import { pauseJusqua } from '../noyau/recos.js';
 /** @typedef {{revenir: () => void, carnet: () => void, moi: () => void, ouvrirSeance: (id: string) => void, bilan: (id: string) => void, effacer: () => Promise<void>}} Nav */
 
 /** La vue choisie et ses repères, gardés tant que l'app tourne. */
-const etat = { vue: /** @type {'semaine'|'mois'|'cycle'} */ ('semaine'), mois: 0, jour: 0, cycle: '', deplacer: '' };
+const etat = { vue: /** @type {'semaine'|'mois'|'cycle'} */ ('semaine'), mois: 0, jour: 0, cycle: '', deplacer: '', semaineDe: '', semaine: -1 };
 /** Pour les parcours : revenir à la vue Semaine. */
 export function vueSemaine() { etat.vue = 'semaine'; }
 
@@ -414,7 +414,6 @@ function vueCycle(racine, nav) {
   const efforts = suivies.map(s => Number(lire(s, 'effort', 0))).filter(x => x > 0);
   const effort = efforts.length ? String(Math.round(efforts.reduce((a, b) => a + b, 0) / efforts.length * 10) / 10).replace('.', ',') : '—';
   const sur = (genre === 'encours' ? P.cycleEnCours : genre === 'avenir' ? P.cycleAVenir : P.cycleFini) + ' · ' + src.long;
-  const l0 = lundi(Date.now());
   const ici = nav.revenir;
   const autres = cycles.filter(x => x.id !== c.id);
   return [
@@ -429,18 +428,7 @@ function vueCycle(racine, nav) {
         h('span', h('b', `${e.faites}/${e.total}`), h('span.petit', P.seances)),
         h('span', h('b', feux.length ? `${verts} / ${feux.length}` : '—'), h('span.petit', P.feux)),
         h('span', h('b', effort), h('span.petit', P.effortMoyen)))),
-    h('section.carte.semaine-par-semaine', h('div.ligne-titre-carte', h('b', P.semaineParSemaine), h('span.petit', P.prevuFait)),
-      ...Array.from({ length: e.semaines }, (_, k) => {
-        const l = PL.plusJours(debut, 7 * k);
-        const pl = ps.filter(p => Number(lire(p, 'semaine', -1)) === k || (lire(p, 'semaine', -1) === -1 && lundi(Number(lire(p, 'jour', 0))) === l));
-        const f = pl.filter(p => PL.statut(p, seances) === 'faite').length;
-        return h('div.ligne-sps', { class: l === l0 ? 'actuelle' : '' },
-          h('b', `S${k + 1}`), h('span.phase-sps', { class: e.phases[k] ?? '' }, nomPhase(e.phases[k] ?? '')),
-          h('span.pastilles-sps', ...pl.sort((a, b) => Number(lire(a, 'jour', 0)) - Number(lire(b, 'jour', 0))).map(p => { const st = PL.statut(p, seances); const act = String(lire(p, 'activite', 'bloc'));
-            return h('button.pastille-act', { class: `${classeAct(act)} ${st === 'faite' ? 'fait' : st === 'sautee' || st === 'passee' ? 'saute' : 'prevu'}`, 'aria-label': `${date(Number(lire(p, 'jour', 0)), { weekday: 'long', day: 'numeric' })} · ${titrePrevue(p)}`,
-              on: { click: () => fichePrevue(racine, p.id, ici, nav.ouvrirSeance) } }, initialeAct(act)); })),
-          h('b.compte', l <= l0 && pl.length ? `${f}/${pl.length}` : ''));
-      })),
+    semaineParSemaine(racine, nav, c, e, ps, seances),
     feux.length > 0 && h('section.carte', { 'data-nom': 'feux' }, h('div.ligne-titre-carte', h('b', C.etapes[5]), h('span.petit', `${verts} / ${feux.length}`)),
       ...feux.map((f, i) => {
         const x = etats[i];
@@ -458,4 +446,34 @@ function vueCycle(racine, nav) {
         h('span.lib', nomCycle(x), h('span.petit', `${P.du(jourMois(Number(lire(x, 'debut', 0))), jourMois(PL.finCycle(x) - JOUR))} · ${{ encours: P.cycleEnCours, avenir: P.cycleAVenir, passe: P.cycleFini }[PL.genreCycle(x)]}`)), h('span.val', '›'))))),
     h('button.carte-lien.pointilles', { on: { click: () => assistant(racine, ici) } }, h('b', { style: 'flex:1' }, P.construireCycle), h('span.fleche', '›'))
   ];
+}
+
+/**
+ * « Semaine par semaine » (1.5.2, R29, Red) : une ligne fine par semaine, un petit point par séance ; la semaine touchée
+ * s'ouvre avec ses séances, une seule à la fois, celle en cours ouverte au départ. La ligne touchée ne bouge pas (Q326).
+ * @param {HTMLElement} racine @param {Nav} nav @param {Element} c @param {ReturnType<typeof PL.etatCycle>} e @param {Element[]} ps @param {Element[]} seances
+ */
+function semaineParSemaine(racine, nav, c, e, ps, seances) {
+  const debut = Number(lire(c, 'debut', 0)), l0 = lundi(Date.now());
+  if (etat.semaineDe !== c.id) { etat.semaineDe = c.id; etat.semaine = Array.from({ length: e.semaines }, (_, k) => PL.plusJours(debut, 7 * k)).indexOf(l0); }
+  const zone = h('div.semaines-sps');
+  const point = (/** @type {Element} */ p) => { const st = PL.statut(p, seances), act = String(lire(p, 'activite', 'bloc')); return h('span.point-sps', { class: `${classeAct(act)} ${st === 'faite' ? 'fait' : st === 'sautee' || st === 'passee' ? 'saute' : 'prevu'}` }); };
+  const mot = (/** @type {Element} */ p) => { const st = PL.statut(p, seances); return st === 'faite' ? `✓ ${P.faiteMot}` : st === 'sautee' ? P.sautee : st === 'passee' ? P.passee : ''; };
+  // « Bloc volume » suffit ; « Voie, Dalle technique » quand le titre ne dit pas l'activité
+  const quoi = (/** @type {Element} */ p) => { const a = nomAct(String(lire(p, 'activite', 'bloc'))), t = titrePrevue(p); return t.startsWith(a) ? t : `${a}, ${t}`; };
+  const dessiner = () => zone.replaceChildren(...Array.from({ length: e.semaines }, (_, k) => {
+    const l = PL.plusJours(debut, 7 * k), ph = e.phases[k] ?? '', ouverte = etat.semaine === k;
+    const pl = ps.filter(p => Number(lire(p, 'semaine', -1)) === k || (lire(p, 'semaine', -1) === -1 && lundi(Number(lire(p, 'jour', 0))) === l)).sort((a, b) => Number(lire(a, 'jour', 0)) - Number(lire(b, 'jour', 0)));
+    const f = pl.filter(p => PL.statut(p, seances) === 'faite').length;
+    return h('div.semaine-sps', { class: ouverte ? 'ouverte' : '' },
+      h('button.ligne-sps', { class: l === l0 ? 'actuelle' : '', 'data-semaine': k, 'aria-expanded': String(ouverte), 'aria-label': P.semaineAria(k + 1, nomPhase(ph), f, pl.length), on: { click: () => {
+        const y = () => zone.querySelector(`[data-semaine="${k}"]`)?.getBoundingClientRect().top ?? 0;
+        const avant = y(); etat.semaine = ouverte ? -1 : k; dessiner(); window.scrollBy(0, y() - avant);
+        /** @type {HTMLElement|null} */ (zone.querySelector(`[data-semaine="${k}"]`))?.focus({ preventScroll: true });
+      } } }, h('b', `S${k + 1}`), h('span.phase-sps', { class: ph }, nomPhase(ph)), h('span.points-sps', ...pl.map(point)), h('b.compte', !pl.length ? '' : l <= l0 ? `${f}/${pl.length}` : String(pl.length)), h('span.chevron-sps', { 'aria-hidden': 'true' }, ouverte ? '▾' : '▸')),
+      ouverte && h('div.seances-sps', pl.length ? pl.map(p => h('button.seance-sps', { on: { click: () => fichePrevue(racine, p.id, nav.revenir, nav.ouvrirSeance) } },
+        point(p), h('span.lib', h('b', date(Number(lire(p, 'jour', 0)), { weekday: 'short', day: 'numeric' })), ` · ${quoi(p)}`), h('span.petit', mot(p)), h('span.fleche', '›'))) : h('span.petit', P.rienCetteSemaine)));
+  }));
+  dessiner();
+  return h('section.carte.semaine-par-semaine', h('div.ligne-titre-carte', h('b', P.semaineParSemaine), h('span.petit', P.prevuFait)), zone, h('span.petit', P.legendeSemaines));
 }

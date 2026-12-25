@@ -107,7 +107,7 @@ export function panneauNuit(cle, apres) {
 }
 
 /**
- * La carte « Mon jour » : trois cases Nuit · Forme · Douleur.
+ * « Mon jour » sur une ligne (1.5.2, R27, Red) : Nuit et Forme, notées d'un toucher ; ⋯ pour la douleur et ce qu'on suit en plus.
  * @param {() => void} redessiner
  */
 export function carteMonJour(redessiner) {
@@ -116,21 +116,28 @@ export function carteMonJour(redessiner) {
   const nuit = j ? Number(lire(j, 'nuit', 0)) : 0;
   const heures = j ? Number(lire(j, 'heures', 0)) : 0;
   const forme = j ? Number(lire(j, 'forme', 0)) : 0;
-  const douleurs = douleursActuelles(coffre.liste('douleur').filter(d => d.carnet === monCarnet()));
-  const case_ = (/** @type {string} */ nom, /** @type {Node|string} */ valeur, /** @type {string} */ sous, /** @type {() => void} */ f, /** @type {string} */ aria) =>
-    h('button.case-jour', { 'aria-label': aria, on: { click: f } }, h('span.valeur-jour', valeur), h('span.nom-jour', sous || nom));
-  const d0 = douleurs[0];
+  const case_ = (/** @type {() => void} */ f, /** @type {string} */ aria, /** @type {Array<Node|string|false>} */ ...dedans) =>
+    h('button.case-jour', { 'aria-label': aria, on: { click: f } }, ...dedans);
   return h('section.mon-jour', { 'aria-label': J.titre },
-    h('div.tete-mon-jour', h('b', J.titre), h('span.petit', J.facultatif)),
-    h('div.cases-jour',
-      case_(J.nuit, nuit ? h('span', picto(PICTOS.lune, { taille: 15 }), heures ? ` ${String(heures).replace('.', ',')} h` : ` ${nuit}/5`) : '+', nuit ? (heures ? `${J.nuit} ${nuit}/5` : J.nuit) : J.nuit,
-        () => panneauNuit(cle, redessiner), nuit ? J.nuitNotee(nuit, heures) : J.noterNuit),
-      case_(J.forme, forme ? rondForme(forme) : '+', forme ? J.formes[/** @type {'1'} */ (String(forme))] : J.forme,
-        () => panneauForme(cle, redessiner), forme ? `${J.forme} : ${J.formes[/** @type {'1'} */ (String(forme))]}` : J.noterForme),
-      case_(J.douleur, d0 ? h('span.douleur-jour', picto(ICO.eclair, { taille: 15, plein: true, trait: 1.2 }), ` ${Number(lire(d0, 'intensite', 0))}`) : J.aucune,
-        d0 ? `${T.seance.zones[/** @type {'doigts'} */ (String(lire(d0, 'zone', 'autre')))]}${douleurs.length > 1 ? ` +${douleurs.length - 1}` : ''}` : J.douleurPlus,
-        () => panneauDouleur('', redessiner), d0 ? J.douleursActuelles(douleurs.length) : T.seance.noterDouleur)),
-    optionsJour().length > 0 && h('div.options-jour', ...optionsJour().map(k => puceOption(k, cle, redessiner))));
+    case_(() => panneauNuit(cle, redessiner), nuit || heures ? J.nuitNotee(nuit, heures) : J.noterNuit,
+      picto(PICTOS.lune, { taille: 18 }), ...(heures ? [h('b', `${String(heures).replace('.', ',')} h`), nuit > 0 && h('span', `${nuit}/5`)] : nuit ? [h('span', J.nuit), h('b', `${nuit}/5`)] : [h('span', J.nuit), h('b', '+')])),
+    case_(() => panneauForme(cle, redessiner), forme ? `${J.forme} : ${J.formes[/** @type {'1'} */ (String(forme))]}` : J.noterForme,
+      ...(forme ? [rondForme(forme), h('b', J.formes[/** @type {'1'} */ (String(forme))])] : [batterie(9), h('span', J.forme), h('b', '+')])),
+    h('button.case-jour.plus', { 'aria-label': J.plus, 'data-nom': 'plus-jour', on: { click: () => panneauPlus(redessiner) } }, '⋯'));
+}
+
+/** Le ⋯ de Mon jour : la douleur, puis les options allumées. @param {() => void} redessiner */
+function panneauPlus(redessiner) {
+  const cle = cleDuJour();
+  const douleurs = douleursActuelles(coffre.liste('douleur').filter(d => d.carnet === monCarnet()));
+  const rouvrir = () => { redessiner(); panneauPlus(redessiner); };
+  panneau(J.plusTitre, fermer => [
+    h('div.lignes.options-jour',
+      h('button.ligne', { 'data-nom': 'douleur-jour', 'aria-label': T.seance.noterDouleur, on: { click: () => { fermer(); panneauDouleur('', redessiner); } } },
+        picto(ICO.eclair, { taille: 20 }), h('span.lib', J.douleur, douleurs.length > 0 && h('span.petit', douleurs.map(d => `${zoneCote(d)} ${Number(lire(d, 'intensite', 0))}/10`).join(' · '))), h('span.val', '+')),
+      ...optionsJour().map(k => ligneOption(k, cle, fermer, rouvrir))),
+    h('button.btn', { 'data-nom': 'choisir-options', on: { click: () => { fermer(); panneauOptions(rouvrir); } } }, J.choisirOptions)
+  ]);
 }
 
 /** 1.1 (Q238) : ce que l'athlète suit en plus, éteint par défaut. */
@@ -152,16 +159,17 @@ export function debutDeCycle() {
   return n <= 60 ? n : 0;
 }
 
-/** Une puce « FC 52 », « Stress + » : un toucher note la valeur du jour. @param {string} k @param {string} cle @param {() => void} apres */
-function puceOption(k, cle, apres) {
+/** Une ligne « FC au repos 52 », « Stress + » : un toucher note la valeur du jour. @param {string} k @param {string} cle @param {() => void} fermer @param {() => void} apres */
+function ligneOption(k, cle, fermer, apres) {
   const j = jourDe(cle);
   const v = j ? lire(j, champDe(k), 0) : 0;
   const nom = nomOption(k);
-  const texte = k === 'cycle' ? `${J.reglesAujourdhui}${v ? ' ✓' : ' +'}` : `${nom} ${v ? `${String(v).replace('.', ',')}${k === 'poids' ? ' kg' : k === 'fc' ? '' : '/5'}` : '+'}`;
-  return h('button.puce-option', { 'data-nom': `option-${k}`, class: v ? 'notee' : '', 'aria-label': J.noterOption(nom), on: { click: async () => {
+  const valeur = k === 'cycle' ? (v ? '✓' : '+') : v ? `${String(v).replace('.', ',')}${k === 'poids' ? ' kg' : k === 'fc' ? '' : '/5'}` : '+';
+  return h('button.ligne', { 'data-nom': `option-${k}`, 'aria-label': J.noterOption(nom), on: { click: async () => {
+    fermer();
     if (k === 'cycle') { await noterJour(cle, { regles: !v }); apres(); return; }
     panneauOption(k, cle, apres);
-  } } }, texte);
+  } } }, h('span.lib', k === 'cycle' ? J.reglesAujourdhui : nom), h('b.val', valeur));
 }
 
 /** Noter une option (échelle de 1 à 5, ou un nombre). @param {string} k @param {string} cle @param {() => void} apres */

@@ -18,14 +18,19 @@ import { afficherVerrou } from './ecrans/verrou.js';
 import { afficherPrincipal } from './ecrans/principal.js';
 import { chargerEtat, integrer } from './ecrans/sauvegarde.js';
 import { creerCle } from './ecrans/secours.js';
+import { poserRideau } from './adaptateurs/rideau.js';
 
 /** Q126 : délai de reverrouillage réglable (1, 5, 15 ou 30 min ; 5 par défaut). Réglage sans donnée personnelle. */
 // Gᴿ 0.1 : le coffre est rangé par année (Q246).
 const delaiReverrouillage = () => (Number(localStorage.getItem('gr-reverrouillage')) || 5) * 60 * 1000;
 const racine = /** @type {HTMLElement} */ (document.getElementById('app'));
 
+/** 1.5.2 (AU29b) : ce que l'iPhone photographie pour la liste des apps ouvertes. */
+const rideau = poserRideau(coffre.estOuvert);
+
 const actions = {
-  verrouiller: () => { fermerTout(); coffre.fermer(); void lancer(); },
+  // 1.5.2 : l'écran se vide tout de suite, sans attendre que celui du code soit prêt
+  verrouiller: () => { fermerTout(); coffre.fermer(); racine.replaceChildren(); void lancer(); },
   // A9 : après « Tout effacer », l'écran d'accueil dit où retirer la passkey (le trousseau la garde)
   effacer: async () => { const m = await coffre.meta(); await coffre.toutEffacer(); lancer({ passkeyARetirer: Boolean(m?.enveloppes.prf) }); }
 };
@@ -72,7 +77,12 @@ async function lancer(o = {}) {
 
 let cacheDepuis = 0;
 document.addEventListener('visibilitychange', async () => {
-  if (document.hidden) { cacheDepuis = Date.now(); return; }
+  if (document.hidden) { cacheDepuis = Date.now(); rideau.baisser(); return; }
+  // le rideau reste baissé tant qu'on ne sait pas s'il faut reverrouiller
+  rideau.retenir(true);
+  try { await auRetour(); } finally { rideau.retenir(false); }
+});
+async function auRetour() {
   const m = await coffre.meta();
   if (!coffre.estOuvert() || !m) return;
   // A4 (audit 0.7) : une séance oubliée s'arrête d'office (3 h après le dernier passage) avant de
@@ -85,7 +95,7 @@ document.addEventListener('visibilitychange', async () => {
   const ouverte = seanceEnCours(), question = Boolean(ouverte && aDemander(ouverte, passagesDe(ouverte.id)));
   if (m.mode !== 'sans' && (!ouverte || question) && Date.now() - cacheDepuis > delaiReverrouillage()) { actions.verrouiller(); return; }
   if (question) demanderEnCours(racine, versPlan);
-});
+}
 // 1.5.1 (AU6) : une écriture refusée se dit, au lieu de ne rien faire
 window.addEventListener('gr-pas-enregistre', () => message(T.pasEnregistre, { long: true }));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', async () => theme.appliquer(await theme.lire()));

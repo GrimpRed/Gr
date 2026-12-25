@@ -37,8 +37,18 @@ export function ecranAide(racine, retour) {
   const sujet = (titre) => {
     const ouvert = vue.ouvert === titre;
     return h('section.sujet-aide', { class: ouvert ? 'ouvert' : '' },
-      h('button.tete-sujet', { 'aria-expanded': String(ouvert), on: { click: () => { const y = /** @type {HTMLElement|null} */ (document.activeElement)?.getBoundingClientRect().top ?? 0; vue.ouvert = ouvert ? '' : titre; dessiner(); const b = [...zone.querySelectorAll('.tete-sujet')].find(x => x.firstChild?.textContent === titre); if (b instanceof HTMLElement) { b.focus({ preventScroll: true }); window.scrollBy(0, b.getBoundingClientRect().top - y); } } } }, h('b', titre), h('span.fleche', { 'aria-hidden': 'true' }, ouvert ? '▾' : '▸')),
+      h('button.tete-sujet', { 'aria-expanded': String(ouvert), on: { click: () => basculer(titre) } }, h('b', titre), h('span.fleche', { 'aria-hidden': 'true' }, ouvert ? '▾' : '▸')),
       ouvert && h('div.corps-aide', ...(textes.get(titre) ?? []).map(l => h('p', l))));
+  };
+  /** 1.5.2 (R30, Red) : le titre touché vient sous le bandeau et y reste pendant la lecture ; refermé, il garde sa place. @param {string} titre */
+  const basculer = (titre) => {
+    const bouton = () => /** @type {HTMLElement|undefined} */ ([...zone.querySelectorAll('.tete-sujet')].find(x => x.firstChild?.textContent === titre));
+    const y = bouton()?.getBoundingClientRect().top ?? 0, ouvrir = vue.ouvert !== titre;
+    vue.ouvert = ouvrir ? titre : ''; dessiner();
+    const b = bouton(); if (!b) return;
+    b.focus({ preventScroll: true });
+    const bandeau = racine.querySelector('header.entete')?.getBoundingClientRect().bottom ?? 60;
+    window.scrollBy(0, (b.parentElement ?? b).getBoundingClientRect().top - (ouvrir ? bandeau : y));
   };
   const dessiner = () => {
     const q = simple(vue.cherche.trim());

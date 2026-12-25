@@ -94,7 +94,7 @@ export function ongletMoi(racine, nav) {
   const phraseSante = [cours.length ? `${M.douleursEnCours(cours.length)} (${cours.map(s => zoneCote(s.notes[0]).toLowerCase()).join(', ')})` : M.santeVide.replace('.', ''), epCours.length ? M.episodesEnCours(epCours.length) : ''].filter(Boolean).join(' · ') + '.';
   const fiches = mesExercices(), stats = affiche('stats') ? resumeStats() : null, doigts = affiche('doigts') ? resumeDoigts() : null;
   return [
-    h('header.entete.titre-au-centre', h('div.titres', h('h1.grand', M.titre), mois >= 0 && h('span.sous-titre', M.grimpeDepuis(mois))), h('button.icone', { 'aria-label': M.outils, 'data-nom': 'outils', on: { click: outils } }, '⋯')),
+    h('header.entete', h('div.titres', h('h1.grand', M.titre), mois >= 0 && h('span.sous-titre', M.grimpeDepuis(mois))), h('button.icone', { 'aria-label': M.outils, 'data-nom': 'outils', on: { click: outils } }, '⋯')),
     h('div.contenu',
       // 1.5.1 (N5) : la carte ouvre les infos ; le rond met ou change une photo, qui reste dans le coffre
       h('section.carte-nuit-moi', h('button.fond-moi', { 'aria-label': M.infos, 'data-nom': 'infos', on: { click: infos } }),
