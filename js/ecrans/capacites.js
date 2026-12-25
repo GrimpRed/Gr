@@ -127,14 +127,14 @@ export function ficheTest(racine, cle, retour) {
         vs.length > 1 ? courbe(vs.map(x => ({ t: x.date, v: x.v })), { min: auto ? 1 : Math.min(...l), max: auto ? 5 : Math.max(...l), classe: 'tests', haut: 90, aria: `${nom} : ${vs.map(x => ec(x.v)).join(', ')}` }) : null,
         !vs.length && h('span.petit', C.aucuneValeur),
         h('button.btn.tonal', { 'data-nom': 'noter-valeur', on: { click: noter } }, C.noter)),
-      t && t.protocole && h('section.carte', h('b', C.protocole), h('span', { style: 'line-height:1.5' }, t.protocole), h('span.petit', t.sens === 'bas' ? B.moins : B.plus)),
+      t && t.protocole && h('section.carte', h('h2', C.protocole), h('span', { style: 'line-height:1.5' }, t.protocole), h('span.petit', t.sens === 'bas' ? B.moins : B.plus)),
       t?.doigts && h('div.rappel', { style: 'padding:10px 12px' }, h('span', B.doigtsAide)),
-      vs.length > 0 && h('section.carte', { style: 'gap:2px' }, h('b', C.valeursTitre), h('div.lignes.lignes-plates', ...[...vs].reverse().map(x => {
+      vs.length > 0 && h('section.carte', { style: 'gap:2px' }, h('h2', C.valeursTitre), h('div.lignes.lignes-plates', ...[...vs].reverse().map(x => {
         const calcul = x.id.startsWith('calcul-');
         return calcul ? h('div.ligne', h('span.lib', jma(x.date), h('span.petit', C.deMonJour)), h('b', ec(x.v)))
           : h('button.ligne', { on: { click: () => panneau(`${ec(x.v)} · ${jma(x.date)}`, fermer => [h('button.btn.danger', { on: { click: async () => { const m = coffre.trouver(x.id); fermer(); if (!m) return; const r = await supprimer([m]); ici(); message(C.supprimee, { annuler: async () => { await r(); ici(); } }); } } }, C.supprimer)]) } }, h('span.lib', jma(x.date)), h('b', ec(x.v)), h('span.val', '›'));
       }))),
-      fiches.length > 0 && h('section.carte', { style: 'gap:2px' }, h('b', C.exercices), h('div.lignes.lignes-plates', ...fiches.map(f => ligneFiche(f, racine, ici)))))));
+      fiches.length > 0 && h('section.carte', { style: 'gap:2px' }, h('h2', C.exercices), h('div.lignes.lignes-plates', ...fiches.map(f => ligneFiche(f, racine, ici)))))));
 }
 
 /** La batterie (Out2). @param {HTMLElement} racine @param {() => void} retour */

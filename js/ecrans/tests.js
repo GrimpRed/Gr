@@ -168,7 +168,7 @@ export function ecranTests(racine, id, nav) {
 /** Les résultats d'une journée tests (séance passée, bilan). @param {string} idSeance */
 export function carteResultats(idSeance) {
   const l = mesuresDe(idSeance);
-  return h('section.carte', { 'data-nom': 'resultats', style: 'gap:6px' }, h('b', X.resultats),
+  return h('section.carte', { 'data-nom': 'resultats', style: 'gap:6px' }, h('h2', X.resultats),
     ...(l.length ? l.map(m => h('div.ligne-resultat', h('span', String(lire(m, 'test', ''))), h('b', ecrire(Number(lire(m, 'valeur', 0)), String(lire(m, 'unite', '')))))) : [h('span.petit', X.sansResultat)]));
 }
 

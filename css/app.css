@@ -1750,4 +1750,62 @@ button.coche::before { z-index: -1; }
 .seances-sps { display: flex; flex-direction: column; padding: 0 0 8px 8px; }
 .seance-sps { min-height: 44px; border: 0; background: none; color: var(--encre); font: 500 calc(14.5px*var(--t))/1.3 Inter, sans-serif; text-align: left; display: flex; align-items: center; gap: 9px; padding: 3px 0; } .seance-sps .lib { flex: 1; min-width: 0; } .seance-sps .petit { flex: none; }
 /* R30 : le titre du sujet ouvert reste sous le bandeau pendant qu'on lit */
-.sujet-aide.ouvert .tete-sujet { position: sticky; top: calc(60px + env(safe-area-inset-top)); z-index: 3; }
+.sujet-aide.ouvert .tete-sujet { position: sticky; top: var(--haut-entete, 60px); z-index: 3; }
+
+/* ===== Gᴿ 1.5.3 (toile page 31) =====
+   Une couleur = un sens : sarcelle = la page où je suis ; prune = le titre d'une carte ; violet = objectifs et
+   programme ; orange = ce qui agit ; nuit = le filtre choisi. */
+:root { --page: #167A76; --page-pale: #CFE3DC; --page-txt: #0F5F5C; --titre: #7A2E5A; }
+:root[data-theme="sombre"] { --page-pale: #1D4644; --page-txt: #9ADBD5; --titre: #9C4676; }
+/* R39 : la barre des pages, claire, à cheval sur le bas du bandeau ; elle reste en haut quand on descend */
+.entete.avec-barre { height: auto; min-height: calc(60px + env(safe-area-inset-top)); padding-bottom: 28px; margin-bottom: 30px; }
+.entete.avec-barre > .titres { min-height: 58px; justify-content: center; }
+.entete.avec-barre > .titres:first-child { padding-left: 52px; }
+.entete.avec-barre:has(> .icone ~ .icone) > .titres:first-child { padding-left: 104px; }
+.entete.avec-barre > .icone:first-child + .titres { padding: 0 52px 0 0; }
+.barre-pages { position: absolute; left: 12px; right: 12px; bottom: -26px; display: flex; gap: 2px; padding: 4px; border-radius: 18px; background: var(--carte); box-shadow: 0 0 0 1px var(--sep), 0 6px 16px rgba(20,12,8,.22); }
+.barre-pages > button { flex: 1 1 auto; min-width: 0; min-height: 44px; border: 0; border-radius: 14px; background: none; color: var(--gris); font: 700 calc(15px*var(--t))/1.1 Inter, sans-serif; padding: 0 6px; }
+.barre-pages > button[aria-pressed="true"] { background: var(--page); color: #fff; font-weight: 800; }
+.barre-pages > button:focus-visible { outline: 3px solid var(--action-texte); outline-offset: 1px; }
+/* R37 : les 7 étapes, dans la même barre */
+.barre-etapes { gap: 0; padding: 6px 4px 5px; isolation: isolate; }
+.barre-etapes > .point-etape { flex: 1 1 0; position: relative; border-radius: 12px; padding: 0; gap: 4px; color: var(--gris); }
+.barre-etapes > .point-etape + .point-etape::before { content: ''; position: absolute; z-index: -1; top: 13px; right: 50%; width: 100%; height: 2px; background: var(--trait); }
+.barre-etapes .point-etape b { background: var(--carte); }
+.barre-etapes .point-etape.fait b { background: var(--page-pale); color: var(--page-txt); }
+.barre-etapes .point-etape.actif b { background: var(--page); color: #fff; }
+.barre-etapes .point-etape.actif span { color: var(--page-txt); font-weight: 800; }
+.barre-etapes .point-etape span { max-width: 100%; font-size: calc(12px*min(var(--t), 1.05)); letter-spacing: -.3px; }
+.entete.avec-barre:has(> .barre-etapes) { margin-bottom: 42px; } .barre-etapes { bottom: -36px; }
+/* R35 : le chemin au-dessus du titre */
+.chemin { display: block; font-size: calc(12px*var(--t)); font-weight: 600; line-height: 1.2; color: var(--barre-txt2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.entete:has(> .titres > .chemin) { height: auto; min-height: calc(60px + env(safe-area-inset-top)); padding-bottom: 5px; } .entete:has(> .titres > .chemin) > .titres { padding-top: 5px; } .entete.avec-barre:has(> .titres > .chemin) { padding-bottom: 38px; }
+.entete .titres .chemin + h1 { font-size: calc(17px*var(--t)); }
+/* R31 : un titre de carte se voit : rond prune, signe blanc, titre plus grand ; le compte à droite */
+.signe-titre { display: none; }
+.carte > h2, .carte > .ligne-titre-carte, .carte > .tete-stat { min-height: 34px; align-items: center; justify-content: flex-start; gap: 10px; }
+.carte > h2, .carte > .ligne-titre-carte > b, .carte > .tete-stat > b { font: 800 calc(18px*var(--t))/1.15 var(--chiffres); min-width: 0; overflow-wrap: anywhere; }
+.carte > .ligne-titre-carte > b, .carte > .tete-stat > b { flex: 1; }
+.carte > h2 > :not(.signe-titre):first-of-type, .carte > h2 > .signe-titre + * { margin-left: auto; }
+.carte > h2 > .petit { font: 600 calc(13px*var(--t))/1.2 Inter, sans-serif; text-align: right; }
+.carte > :is(h2, .ligne-titre-carte, .tete-stat) > .signe-titre { display: inline-flex; align-items: center; justify-content: center; flex: none; margin: 0; width: 34px; height: 34px; border-radius: 17px; background: var(--titre); color: #fff; }
+.carte-nuit-niveau > .tete-stat > .signe-titre { display: none; }
+/* R32 : filtrer */
+.barre-filtres { display: flex; align-items: center; gap: 7px; } .entonnoir { flex: none; display: inline-flex; color: var(--gris); }
+.barre-filtres .puce { flex: 1 1 auto; border-radius: 22px; padding: 0 10px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .barre-filtres .puce[aria-pressed="true"]::before { content: none; }
+.barre-filtres .puce[aria-pressed="true"] { background-color: var(--barre); color: var(--barre-txt); } :root[data-theme="sombre"] .barre-filtres .puce[aria-pressed="true"] { background-color: var(--barre-txt); color: var(--barre); }
+.menu-filtres { position: fixed; z-index: 14; min-width: 210px; max-width: calc(100% - 20px); padding: 5px; border-radius: 16px; background: var(--carte); box-shadow: 0 0 0 1px var(--trait), var(--ombre-panneau); display: flex; flex-direction: column; }
+.menu-filtres button { min-height: 46px; border: 0; border-radius: 11px; background: none; color: var(--encre); font: 600 calc(15px*var(--t))/1.2 Inter, sans-serif; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 12px; }
+.menu-filtres button[aria-checked="true"] { background: var(--barre); color: var(--barre-txt); } .menu-filtres button[aria-checked="true"] .petit { color: inherit; }
+.voile-menu { background: none; z-index: 13; }
+.rien-que { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-radius: 12px; background: var(--creux); padding: 0 6px 0 12px; font-size: calc(14px*var(--t)); line-height: 1.3; } .rien-que .btn-texte { flex: none; min-height: 44px; font-weight: 700; }
+/* R36 : la roue devant tout ce qui est ouvert */
+.voile-roue { z-index: 13; } .panneau.roue { z-index: 14; }
+/* le reste */
+[data-nom="criteres-editeur"] .rangee > .btn { flex: 1 0 100%; } [data-nom="criteres-editeur"] .ligne { flex-wrap: wrap; padding: 8px 0; } [data-nom="criteres-editeur"] .ligne > .lib { flex: 1 0 100%; }
+.btn.fiche-cycle { background: var(--barre); border: 2px solid var(--barre-txt); color: var(--barre-txt); min-height: 46px; margin-top: 4px; }
+.carte .btn.fiche-cycle, .contenu .carte-cycle-nuit .btn.fiche-cycle { color: var(--barre-txt); }
+.portee .boite { flex-direction: column; gap: 2px; min-height: 54px; padding: 6px 8px; line-height: 1.2; } .portee .boite[aria-pressed="true"] .petit { color: inherit; }
+.seance-sps .lettre-act { width: 26px; height: 26px; border-radius: 13px; font-size: calc(13px*var(--t)); }
+.debut-futur[hidden], [data-nom="dates-fausses"][hidden] { display: none; }
+.carte-brouillon { box-shadow: var(--ombre-carte), inset 0 0 0 2px var(--page); }

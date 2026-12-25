@@ -15,6 +15,8 @@ import * as PL from '../noyau/plan.js';
 import * as K from '../noyau/cap.js';
 import { detailCompetition, nomCompetition } from './competition.js';
 import { entreesReliees } from './memoire.js';
+import { barrePages, ICO } from './tuiles.js';
+import { champDate } from './champdate.js';
 import { affiche, date, jourMois, nomAct, nomPhase, mesSeances, mesReussites, mesPrevues, mesCycles, mesObjectifs, activitesProposees, mesMesures, mesTests, mesBilans, sousObjectif, bandePhases, nomCycle } from './plancommun.js';
 import { ficheCycle, assistant } from './assistant.js';
 import { seancePassee } from './journal.js';
@@ -89,14 +91,13 @@ const servis = (o) => (/** @type {string[]} */ (lire(o, 'sert', []))).map(i => c
  */
 export function ongletCap(racine, nav) {
   majObjectifs().then(c => { if (c && document.querySelector('.ecran[data-onglet="cap"]')) nav.revenir(); }).catch(() => {});
-  const vues = /** @type {const} */ ([['objectifs', K_.objectifs], ['saison', K_.saisonVue]]);
+  const vues = /** @type {Array<[string, string]>} */ ([['objectifs', K_.objectifs], ['saison', K_.saisonVue]]);
   const corps = etat.vue === 'saison' ? vueSaisons(racine, nav) : vueObjectifs(racine, nav);
   return [
-    h('header.entete', h('div.titres', h('h1.grand', K_.titre), h('span.sous-titre', K_.sousTitre)),
-      h('button.icone', { 'aria-label': K_.nouvelTitre, 'data-nom': 'nouvel-objectif', on: { click: () => editeurObjectif(racine, nav.revenir) } }, '+')),
+    h('header.entete.avec-barre', h('div.titres', h('h1.grand', K_.titre), h('span.sous-titre', K_.sousTitre)),
+      h('button.icone', { 'aria-label': K_.nouvelTitre, 'data-nom': 'nouvel-objectif', on: { click: () => editeurObjectif(racine, nav.revenir) } }, '+'),
+      barrePages(K_.vues, 'vues-cap', vues, etat.vue, k => { etat.vue = /** @type {'saison'} */ (k); nav.revenir(); })),
     h('div.contenu',
-      h('div.segments', { role: 'group', 'aria-label': K_.vues, 'data-nom': 'vues-cap' },
-        ...vues.map(([k, lib]) => h('button', { 'aria-pressed': String(etat.vue === k), on: { click: () => { etat.vue = k; nav.revenir(); } } }, lib))),
       ...corps)
   ];
 }
@@ -357,6 +358,7 @@ export function ficheObjectif(racine, id, retour) {
     await changer(coffre.trouver(id) ?? o, { criteres: l }); ici();
   };
 
+  const quand = (/** @type {number} */ t) => date(t, { day: 'numeric', month: 'short', year: 'numeric' });
   const ligneCritere = (/** @type {typeof a.criteres[number]} */ ec, /** @type {number} */ i) => {
     const c = ec.critere;
     /** @type {HTMLElement[]} */
@@ -399,6 +401,8 @@ export function ficheObjectif(racine, id, retour) {
           h('button.btn.principal', { 'data-nom': 'confirmer-atteint', on: { click: async () => { await confirmerAtteint(o); ici(); } } }, K_.confirmerAtteint)),
         sert.length > 0 && h('span.sous-jour', `${K_.sert} : ${sert.map(titreDe).join(' · ')}`),
         String(lire(o, 'note', '')) && h('span.sous-jour', { style: 'font-style:italic' }, String(lire(o, 'note', '')))),
+      h('div.lignes', h('button.ligne', { 'data-nom': 'corriger-dates', on: { click: () => corrigerDates(o, ici) } }, picto(ICO.jours, { taille: 20 }),
+        h('span.lib', debut ? K_.duAu(ech && new Date(ech).getFullYear() === new Date(debut).getFullYear() ? jourMois(debut) : quand(debut), ech ? quand(ech) : '') : ech ? K_.jusquau(quand(ech)) : K_.sansDate, debut > Date.now() && h('span.petit', K_.pasCommence)), h('span.val', K_.corriger))),
       h('section.carte', { 'data-nom': 'criteres' }, h('h2', K_.criteres, h('span.petit', a.evalue ? `${a.criteres.filter(c => c.atteint).length} / ${a.criteres.length}` : '')),
         ...(crit.length ? a.criteres.map(ligneCritere) : [h('p.aide', K_.aucunCritere)]),
         debut > 0 && crit.some(c => c.type === 'cote' && K.semainesCote(c) === 0) && h('span.petit', K_.depuisLe(date(debut, { day: 'numeric', month: 'short', year: 'numeric' }))),
@@ -482,14 +486,37 @@ export function editeurObjectif(racine, retour, existant, o = {}) {
   const noteEl = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 200, placeholder: K_.noteAide, 'aria-label': K_.note, on: { input: (/** @type {Event} */ ev) => { v.note = /** @type {HTMLInputElement} */ (ev.target).value; } } }));
   noteEl.value = v.note;
   const err = h('p.erreur', { role: 'alert' });
-
-  const dessiner = () => {
+  // 1.5.3 (R33) : les dates ne se redessinent jamais ; ce qui en dépend (horizon, avertissement, critères) se redessine à côté
+  const carteQuand = h('section.carte', { style: 'gap:8px', 'data-nom': 'quand' });
+  /** Les critères dont la fenêtre n'a pas été choisie à la main : elle suit l'échéance. @type {Set<Critere>} */
+  const deBase = new Set();
+  const changerDates = () => {
+    for (const c of deBase) if (c.type === 'cote') c.semaines = fenetreDeBase(v.echeance);
+    dessinerQuand(); if (deBase.size) dessinerCriteres();
+  };
+  const dates = deuxDates(v, changerDates), suiteQuand = h('div', { style: 'display:flex;flex-direction:column;gap:8px' });
+  carteQuand.append(h('h2', K_.quand), dates, suiteQuand);
+  const dessinerQuand = () => {
     const hz = /** @type {K.Horizon} */ (K.HORIZONS.includes(/** @type {any} */ (v.horizon)) ? v.horizon : K.horizonDeduit(v.echeance));
+    suiteQuand.replaceChildren(
+      h('div.lignes.lignes-plates', h('button.ligne', { 'data-nom': 'horizon', on: { click: () => roue(K_.horizon, [{ valeurs: [{ v: '', t: K_.horizonAuto }, ...K.HORIZONS.map(x => ({ v: x, t: K_.horizons[x] }))], choix: v.horizon }], ([x]) => { v.horizon = String(x); dessinerQuand(); }) } },
+        h('span.lib', K_.horizon), h('span.val', v.horizon ? K_.horizonChoisi(K_.horizonsCourt[hz]) : K_.horizonDeduit(K_.horizonsCourt[hz])), h('span.val', '›'))),
+      h('p.petit', { style: 'margin:0' }, K_.horizonAide));
+  };
+  const zoneCriteres = h('section.carte', { style: 'gap:8px', 'data-nom': 'criteres-editeur' });
+
+  const dessinerCriteres = () => {
     const permis = /** @type {readonly string[]} */ (K.CRITERES_DE[v.sorte]);
-    const echEl = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: v.echeance ? iso(v.echeance) : '', 'aria-label': K_.echeance, 'data-nom': 'echeance',
-      on: { change: (/** @type {Event} */ ev) => { const s = /** @type {HTMLInputElement} */ (ev.target).value; v.echeance = s ? depuisIso(s) : 0; dessiner(); } } }));
-    const debEl = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: v.debut ? iso(v.debut) : '', 'aria-label': K_.commence,
-      on: { change: (/** @type {Event} */ ev) => { const s = /** @type {HTMLInputElement} */ (ev.target).value; v.debut = s ? depuisIso(s) : PL.minuit(Date.now()); } } }));
+    zoneCriteres.replaceChildren(h('h2', `${K_.critere} · ${K_.sorteCourt[v.sorte]}`),
+        v.criteres.length ? h('div.lignes.lignes-plates', ...v.criteres.map((c, i) => h('div.ligne', h('span.lib', phraseCritere(c)),
+          c.type === 'cote' && h('button.btn.petit-btn', { style: 'border-width:1px', 'data-nom': 'fenetre-critere', 'aria-label': `${CR.fenetre} : ${CR.fenetreVal(K.semainesCote(c))}`,
+            on: { click: () => choisirFenetre(K.semainesCote(c), n => { deBase.delete(c); v.criteres[i] = { ...c, semaines: n }; dessinerCriteres(); }) } }, CR.fenetreCourt(K.semainesCote(c))),
+          h('button.btn.petit-btn', { style: 'border-width:1px', on: { click: () => { deBase.delete(c); v.criteres.splice(i, 1); dessinerCriteres(); } } }, K_.retirer)))) : '',
+        h('div.rangee', { style: 'flex-wrap:wrap' }, ...permis.filter(t => t !== 'classement' || affiche('competition')).map(t => h('button.btn.tonal', { 'data-critere': t, on: { click: () => editeurCritere(/** @type {Critere['type']} */ (t), (c, deLApp) => { v.criteres.push(c); if (deLApp) deBase.add(c); dessinerCriteres(); }, v.debut, v.echeance) } },
+          `+ ${(/** @type {Record<string, string>} */ (/** @type {unknown} */ (CR)))[t === 'cote' ? 'typeCote' : t]}`))));
+  };
+  const dessiner = () => {
+    dessinerCriteres(); dessinerQuand();
     zone.replaceChildren(
       h('label.champ', K_.enMots, titreEl),
       h('section.carte', { style: 'gap:8px' }, h('h2', K_.sorte),
@@ -497,20 +524,8 @@ export function editeurObjectif(racine, retour, existant, o = {}) {
           ...K.SORTES.map(s => h('button.boite.sorte', { 'aria-pressed': String(v.sorte === s), 'data-sorte': s, on: { click: () => {
             v.sorte = s; v.criteres = v.criteres.filter(c => (/** @type {readonly string[]} */ (K.CRITERES_DE[s])).includes(c.type)); dessiner(); } } },
             h('b', K_.sortes[s][0]), h('span.petit', K_.sortes[s][1]))))),
-      h('section.carte', { style: 'gap:8px', 'data-nom': 'criteres-editeur' }, h('h2', `${K_.critere} · ${K_.sorteCourt[v.sorte]}`),
-        v.criteres.length ? h('div.lignes.lignes-plates', ...v.criteres.map((c, i) => h('div.ligne', h('span.lib', phraseCritere(c)),
-          c.type === 'cote' && h('button.btn.petit-btn', { style: 'border-width:1px', 'data-nom': 'fenetre-critere', 'aria-label': `${CR.fenetre} : ${CR.fenetreVal(K.semainesCote(c))}`,
-            on: { click: () => choisirFenetre(K.semainesCote(c), n => { v.criteres[i] = { ...c, semaines: n }; dessiner(); }) } }, CR.fenetreCourt(K.semainesCote(c))),
-          h('button.btn.petit-btn', { style: 'border-width:1px', on: { click: () => { v.criteres.splice(i, 1); dessiner(); } } }, K_.retirer)))) : null,
-        h('div.rangee', { style: 'flex-wrap:wrap' }, ...permis.filter(t => t !== 'classement' || affiche('competition')).map(t => h('button.btn.tonal', { 'data-critere': t, on: { click: () => editeurCritere(/** @type {Critere['type']} */ (t), c => { v.criteres.push(c); dessiner(); }, v.debut) } },
-          `+ ${(/** @type {Record<string, string>} */ (/** @type {unknown} */ (CR)))[t === 'cote' ? 'typeCote' : t]}`)))),
-      h('section.carte', { style: 'gap:8px' }, h('h2', K_.quand),
-        h('label.champ', K_.echeance, echEl),
-        v.echeance > 0 && h('button.btn.petit-btn', { style: 'align-self:flex-start;border-width:1px', on: { click: () => { v.echeance = 0; dessiner(); } } }, K_.sansEcheance),
-        h('div.lignes', h('button.ligne', { 'data-nom': 'horizon', on: { click: () => roue(K_.horizon, [{ valeurs: [{ v: '', t: K_.horizonAuto }, ...K.HORIZONS.map(x => ({ v: x, t: K_.horizons[x] }))], choix: v.horizon }], ([x]) => { v.horizon = String(x); dessiner(); }) } },
-          h('span.lib', K_.horizon), h('span.val', v.horizon ? K_.horizonChoisi(K_.horizonsCourt[hz]) : K_.horizonDeduit(K_.horizonsCourt[hz])), h('span.val', '›'))),
-        h('p.petit', { style: 'margin:0' }, K_.horizonAide),
-        h('label.champ', K_.commence, debEl), h('p.petit', { style: 'margin:0' }, K_.commenceAide)),
+      zoneCriteres,
+      carteQuand,
       h('section.carte', { style: 'gap:6px' }, h('h2', K_.ilSert),
         autres.length ? h('div.lignes.lignes-plates', ...autres.map(x => {
           const lie = v.sert.includes(x.id);
@@ -525,6 +540,7 @@ export function editeurObjectif(racine, retour, existant, o = {}) {
 
   const enregistrer = async () => {
     if (!v.titre.trim()) { err.textContent = K_.titreManque; titreEl.focus(); return; }
+    if (v.echeance && v.echeance < v.debut) { carteQuand.scrollIntoView({ block: 'center' }); return; }
     const champs = { titre: v.titre.trim(), sorte: v.sorte, criteres: v.criteres, echeance: v.echeance, horizon: v.horizon, debut: v.debut, sert: v.sert, note: v.note.trim() };
     if (existant) await changer(coffre.trouver(existant.id) ?? existant, champs);
     else await ajouter('objectif', { ...champs, atteintLe: 0, abandonne: false, auto: 0, acquis: false });
@@ -536,7 +552,35 @@ export function editeurObjectif(racine, retour, existant, o = {}) {
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'),
       h('div.titres', h('h1', existant ? K_.modifierTitre : K_.nouvelTitre), h('span.sous-titre', K_.toutFacultatif))),
     zone,
-    h('div.bas', h('button.btn', { on: { click: retour } }, K_.annuler), h('button.btn.principal', { 'data-nom': 'enregistrer-objectif', on: { click: enregistrer } }, T.enregistrer))));
+    h('div.bas.rangee', h('button.btn', { on: { click: retour } }, K_.annuler), h('button.btn.principal', { 'data-nom': 'enregistrer-objectif', on: { click: enregistrer } }, T.enregistrer))));
+}
+
+/** 1.5.3 (change Q306, Red) : avec une échéance, un critère compte depuis le début de l'objectif ; sans, sur 4 semaines. @param {number} echeance */
+const fenetreDeBase = (echeance) => echeance > 0 ? 0 : K.SEMAINES_RESULTAT;
+
+/**
+ * « Du … Au … » côte à côte (1.5.3, R34) : « Réinitialiser » remet aujourd'hui dans « Du » et vide « Au » (sans échéance).
+ * @param {{debut: number, echeance: number}} v @param {() => void} apres
+ */
+function deuxDates(v, apres) {
+  const futur = h('div.rappel.meme-temps', { role: 'status', 'data-nom': 'debut-futur' }), faux = h('p.erreur', { role: 'status', 'data-nom': 'dates-fausses' });
+  const dire = () => {
+    futur.hidden = !(v.debut > PL.minuit(Date.now())); futur.textContent = futur.hidden ? '' : K_.debutFutur(date(v.debut, { day: 'numeric', month: 'long', year: 'numeric' }));
+    faux.hidden = !(v.echeance > 0 && v.echeance < v.debut); faux.textContent = faux.hidden ? '' : K_.datesFausses;
+  };
+  const du = champDate({ valeur: v.debut, aria: K_.commence, nom: 'debut-objectif', repos: () => PL.minuit(Date.now()), change: t => { v.debut = t; dire(); apres(); } });
+  const au = champDate({ valeur: v.echeance, aria: K_.echeance, nom: 'echeance', change: t => { v.echeance = t; dire(); apres(); } });
+  dire();
+  return h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('div.rangee.deux-dates', h('label.champ', K_.du, du), h('label.champ', K_.au, au)), futur, faux, h('p.petit', { style: 'margin:0' }, K_.datesAide));
+}
+
+/** Corriger les dates d'un objectif sans ouvrir tout l'éditeur (1.5.3, R34). @param {Element} o @param {() => void} apres */
+function corrigerDates(o, apres) {
+  const v = { debut: Number(lire(o, 'debut', 0)) || PL.minuit(Date.now()), echeance: Number(lire(o, 'echeance', 0)) };
+  panneau(K_.corrigerDates, fermer => [deuxDates(v, () => {}), h('button.btn.principal', { 'data-nom': 'enregistrer-dates', on: { click: async () => {
+    if (v.echeance && v.echeance < v.debut) return;
+    await changer(coffre.trouver(o.id) ?? o, { debut: v.debut, echeance: v.echeance }); fermer(); message(K_.enregistre); apres();
+  } } }, T.enregistrer)]);
 }
 
 /** La fenêtre d'un critère de résultat (1.0, Q306). @param {number} choix @param {(n: number) => void} fini */
@@ -546,16 +590,18 @@ function choisirFenetre(choix, fini) {
 
 /**
  * Régler un critère (Q264), puis le rendre.
- * @param {Critere['type']} type @param {(c: Critere) => void} fini @param {number} debut d'où compte l'objectif
+ * @param {Critere['type']} type @param {(c: Critere, deLApp?: boolean) => void} fini deLApp : sa fenêtre est celle proposée
+ * @param {number} debut d'où compte l'objectif @param {number} echeance
  */
-function editeurCritere(type, fini, debut) {
+function editeurCritere(type, fini, debut, echeance) {
   if (type === 'acquis') { fini({ type: 'acquis' }); return; }
   const titre = (/** @type {Record<string, string>} */ (/** @type {unknown} */ (CR)))[type === 'cote' ? 'typeCote' : type];
   panneau(titre, fermer => {
     const zone = h('div', { style: 'display:flex;flex-direction:column;gap:10px' });
-    const ok = (/** @type {Critere} */ c) => { fermer(); fini(c); };
+    const ok = (/** @type {Critere} */ c, deLApp = false) => { fermer(); fini(c, deLApp); };
     if (type === 'cote') {
-      const c = { discipline: /** @type {'bloc'|'voie'} */ ('bloc'), cote: '6A', n: 3, inclinaison: '', semaines: K.SEMAINES_RESULTAT, lieu: /** @type {'salle'|'falaise'} */ ('salle'), taux: 0 };
+      const c = { discipline: /** @type {'bloc'|'voie'} */ ('bloc'), cote: '6A', n: 3, inclinaison: '', semaines: fenetreDeBase(echeance), lieu: /** @type {'salle'|'falaise'} */ ('salle'), taux: 0 };
+      let deLApp = true;
       const d = () => zone.replaceChildren(
         h('div.segments', { role: 'group', 'aria-label': CR.discipline }, ...(/** @type {const} */ (['bloc', 'voie'])).map(x => h('button', { 'aria-pressed': String(c.discipline === x), on: { click: () => { c.discipline = x; c.cote = coteDepart(x, c.cote); d(); } } }, CR[x]))),
         segLieu(c.lieu, l => { c.lieu = l; d(); }),
@@ -563,13 +609,13 @@ function editeurCritere(type, fini, debut) {
           h('button.ligne', { on: { click: () => roue(CR.cote, [{ valeurs: COMMUNE[c.discipline].map(k => ({ v: k, t: k })), choix: c.cote }], ([k]) => { c.cote = String(k); d(); }) } }, h('span.lib', CR.cote), h('span.val', c.cote), h('span.val', '›')),
           h('button.ligne', { on: { click: () => roue(CR.combien, [{ valeurs: nombres(1, 50), choix: c.n }], ([k]) => { c.n = Number(k); d(); }) } }, h('span.lib', CR.combien), h('span.val', String(c.n)), h('span.val', '›')),
           h('button.ligne', { 'data-nom': 'taux', on: { click: () => roue(T.stats.tauxTitre, [colonneTaux(c.taux)], ([v]) => { c.taux = Number(v); d(); }, { aide: T.stats.tauxAide }) } }, h('span.lib', T.stats.tauxTitre), h('span.val', c.taux ? `${c.taux} %` : T.stats.tauxSans), h('span.val', '›')),
-          h('button.ligne', { 'data-nom': 'fenetre', on: { click: () => choisirFenetre(c.semaines, n => { c.semaines = n; d(); }) } }, h('span.lib', CR.fenetre, h('span.petit', CR.fenetreAide)), h('span.val', CR.fenetreVal(c.semaines)), h('span.val', '›'))),
+          h('button.ligne', { 'data-nom': 'fenetre', on: { click: () => choisirFenetre(c.semaines, n => { c.semaines = n; deLApp = false; d(); }) } }, h('span.lib', CR.fenetre, h('span.petit', CR.fenetreAide)), h('span.val', CR.fenetreVal(c.semaines)), h('span.val', '›'))),
         h('span.petit', CR.inclinaison),
         h('div.boites', { style: 'grid-template-columns:repeat(5,1fr)', role: 'group', 'aria-label': CR.inclinaison },
           h('button.boite', { 'aria-pressed': String(!c.inclinaison), on: { click: () => { c.inclinaison = ''; d(); } } }, CR.toute),
           ...Object.entries(INCLINAISONS).map(([k, i]) => h('button.boite', { 'aria-pressed': String(c.inclinaison === k), on: { click: () => { c.inclinaison = k; d(); } } }, i.nom))),
         h('p.petit', { style: 'margin:0' }, phraseCritere({ type: 'cote', ...c })),
-        h('button.btn.principal', { 'data-nom': 'ok-critere', on: { click: () => ok({ type: 'cote', discipline: c.discipline, cote: c.cote, n: c.n, ...(c.lieu === 'falaise' ? { lieu: c.lieu } : {}), ...(c.inclinaison ? { inclinaison: c.inclinaison } : {}), ...(c.taux ? { taux: c.taux } : {}), semaines: c.semaines }) } }, T.enregistrer));
+        h('button.btn.principal', { 'data-nom': 'ok-critere', on: { click: () => ok({ type: 'cote', discipline: c.discipline, cote: coteDepart(c.discipline, c.cote), n: c.n, ...(c.lieu === 'falaise' ? { lieu: c.lieu } : {}), ...(c.inclinaison ? { inclinaison: c.inclinaison } : {}), ...(c.taux ? { taux: c.taux } : {}), semaines: c.semaines }, deLApp) } }, T.enregistrer));
       d();
     } else if (type === 'classement') {
       // 1.4.1 (Ac5) : celles qui viennent, et celles faites depuis le début de l'objectif

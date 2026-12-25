@@ -16,7 +16,8 @@ import { contexte, ficheObjectif } from './cap.js';
 import { ficheCycle } from './assistant.js';
 import { date, mesCoachs, mesCycles, mesEpisodes, mesMesures, mesObjectifs, mesPrevues, mesSeances, mesTests, nomCycle, prevuesDu, sousObjectif, touteLaCarriere } from './plancommun.js';
 import { analyse, info, jma, monProfil, un } from './stats.js';
-import { iso, depuisIso } from './prevue.js';
+import { depuisIso } from './prevue.js';
+import { champDate } from './champdate.js';
 import { ICO } from './tuiles.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
@@ -52,7 +53,7 @@ export function ecranCoachs(racine, retour) {
     h('div.contenu',
       !l.length && h('section.vide', h('b', C.vide), h('span', C.videAide), h('button.btn.principal', { on: { click: () => panneauPeriode({}, ici) } }, C.ajouterPeriode)),
       l.length > 0 && frise(l), ...(l.length ? cartesComparaison(l, ici) : []),
-      coachs.length > 0 && h('section.carte', { 'data-nom': 'mes-coachs' }, h('b.titre-stat', C.mesCoachs), h('div.lignes.lignes-plates', ...[...coachs].sort((a, b) => dernier(b.id, l) - dernier(a.id, l)).map(c => {
+      coachs.length > 0 && h('section.carte', { 'data-nom': 'mes-coachs' }, h('h2', C.mesCoachs), h('div.lignes.lignes-plates', ...[...coachs].sort((a, b) => dernier(b.id, l) - dernier(a.id, l)).map(c => {
         const ps = l.filter(p => p.coach === c.id), p = ps.at(-1), n = K.programmesDe(mesCycles(), c.id).length;
         return h('button.ligne', { 'data-coach': String(lire(c, 'nom', '')), on: { click: () => ficheCoach(racine, c.id, ici) } }, rond(c.id), h('span.lib', nomDe(c.id), h('span.petit', [p ? C.cadres[/** @type {'club'} */ (p.cadre)] ?? '' : '', p ? duAu(p) : C.aPreciser, n ? C.nProgrammes(n) : ''].filter(Boolean).join(' · '))), h('span.val', '›'));
       }))))));
@@ -72,7 +73,7 @@ function frise(l) {
     return h('span', { class: teinteDe(p.coach), title: nom, style: `left:${Math.min(x(p.de), 96).toFixed(2)}%;width:calc(${w.toFixed(2)}% - 2px)` }, tient ? nom : '');
   })));
   const avec = (/** @type {Periode} */ p) => { const q = K.chevauchent(p, l)[0]; return [nomPeriode(p), `${C.cadres[/** @type {'club'} */ (p.cadre)]}, ${duAu(p)}`, q ? C.memeTemps(nomPeriode(q)) : ''].filter(Boolean).join(' · '); };
-  return h('section.carte', { 'data-nom': 'frise' }, h('b.titre-stat', C.mesPeriodes), h('div.frise-coachs', { role: 'img', 'aria-label': l.map(p => `${nomPeriode(p)}, ${duAu(p)}`).join(' ; ') }, ...rs),
+  return h('section.carte', { 'data-nom': 'frise' }, h('h2', C.mesPeriodes), h('div.frise-coachs', { role: 'img', 'aria-label': l.map(p => `${nomPeriode(p)}, ${duAu(p)}`).join(' ; ') }, ...rs),
     h('div.axe-stat', { 'aria-hidden': 'true' }, h('span', moisAn(de)), h('span', a > Date.now() ? C.aujourdhui : moisAn(a - JOUR))),
     sansNom.length > 0 && h('div.legende-stat.en-lignes', ...sansNom.map(p => h('span', h('span.carre', { class: teinteDe(p.coach) }), avec(p)))));
 }
@@ -110,7 +111,7 @@ function cartesComparaison(l, ici) {
   const fausses = fs.filter(y => y.f.fausse.length);
   return [h('section.carte', { 'data-nom': 'cote-a-cote' }, h('div.tete-stat', h('b', C.coteACote), info(C.coteACote, C.aide)),
     parties.length > 1 && h('button.ligne.choix-comparer', { 'data-nom': 'choisir-periodes', on: { click: () => choisirPeriodes(parties, ps.map(p => p.id), ici) } }, h('span.lib', C.comparees), h('span.val', C.nSur(ps.length, parties.length)), h('span.val', '›')), table),
-  ...(fausses.length ? [h('section.carte.carte-fausse', { 'data-nom': 'fausse' }, h('b.titre-stat', C.fausseTitre), ...fausses.map(y => h('span', h('b', nomPeriode(y.p)), ` : ${y.f.fausse.map(phrase).join(', ')}.`)), h('span.petit', C.pasUnJugement))] : [])];
+  ...(fausses.length ? [h('section.carte.carte-fausse', { 'data-nom': 'fausse' }, h('h2', C.fausseTitre), ...fausses.map(y => h('span', h('b', nomPeriode(y.p)), ` : ${y.f.fausse.map(phrase).join(', ')}.`)), h('span.petit', C.pasUnJugement))] : [])];
 }
 
 /** Choisir jusqu'à trois périodes. @param {Periode[]} l @param {string[]} ids @param {() => void} ici */
@@ -136,7 +137,7 @@ function panneauPeriode(o, apres) {
     const err = h('p.erreur', { role: 'alert' });
     const nom = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 60, autocomplete: 'off', 'aria-label': C.sonNom, on: { input: () => { v.nom = nom.value; } } }));
     const champNom = h('label.champ', C.sonNom, nom), puces = h('div.filtres', { role: 'group', 'aria-label': C.coach }), cadres = h('div.segments', { role: 'group', 'aria-label': C.cadre }), temps = h('div.rappel.meme-temps', { role: 'status' }), cases = h('div.lignes.lignes-plates');
-    const jour = (/** @type {'debut'|'fin'} */ k, /** @type {string} */ lib) => { const c = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: v[k] ? iso(v[k]) : '', 'aria-label': lib, on: { change: () => { v[k] = c.value ? depuisIso(c.value) : 0; meme(); } } })); return h('label.champ', { style: 'flex:1' }, lib, c); };
+    const jour = (/** @type {'debut'|'fin'} */ k, /** @type {string} */ lib) => { const c = champDate({ valeur: v[k], aria: lib, change: t => { v[k] = t; meme(); }, ...(k === 'debut' ? { repos: () => minuit(Date.now()) } : {}) }); return h('label.champ', { style: 'flex:1' }, lib, c); };
     const meme = () => { const q = v.debut ? K.chevauchent({ de: v.debut, a: v.fin ? v.fin + JOUR : Infinity, id: p?.id }, lesPeriodes()) : []; temps.hidden = !q.length; temps.textContent = q.length ? C.chevauche([...new Set(q.map(nomPeriode))].join(', ')) : ''; };
     const dessiner = () => {
       const puce = (/** @type {string} */ k, /** @type {string} */ lib) => h('button.puce', { 'aria-pressed': String(v.coach === k), on: { click: () => { v.coach = k; dessiner(); if (k === '+') nom.focus(); } } }, lib);
@@ -189,10 +190,10 @@ export function ficheCoach(racine, id, retour, vue = {}) {
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', C.coach), h('span.sous-titre', nomDe(id))), h('button.icone', { 'aria-label': C.options, 'data-nom': 'options-coach', on: { click: options } }, '⋯')),
     h('div.contenu',
       h('section.carte-coach', { class: teinteDe(id) }, h('span.initiale-coach', { 'aria-hidden': 'true' }, nomDe(id).trim().slice(0, 1).toUpperCase()), h('span.titres', h('b', nomDe(id)), h('span', tete ? `${C.cadres[/** @type {'club'} */ (tete.cadre)] ?? ''} · ${duAu(tete)}` : C.aPreciser)), enCours && h('span.mot', C.enCours)),
-      h('section.carte', { 'data-nom': 'periodes' }, h('b.titre-stat', C.periodes),
+      h('section.carte', { 'data-nom': 'periodes' }, h('h2', C.periodes),
         l.length > 0 && h('div.lignes.lignes-plates', ...l.map(p => { const q = K.chevauchent(p, toutes)[0]; return h('button.ligne', { on: { click: () => { const e = coffre.trouver(p.id); if (e) panneauPeriode({ periode: e }, ici); } } }, h('span.lib', jj(p), h('span.petit', [C.cadres[/** @type {'club'} */ (p.cadre)], q ? C.memeTemps(nomPeriode(q)) : ''].filter(Boolean).join(' · '))), h('span.val', '›')); })),
         !l.length && h('p.phrase-stat', C.preciserAide(jma(depuis || Date.now()))), h('button.btn.tonal', { 'data-nom': 'autre-periode', on: { click: nouvelle } }, l.length ? C.autrePeriode : C.preciser)),
-      h('section.carte', { 'data-nom': 'objectifs' }, h('b.titre-stat', C.objectifs), objectifs.length ? h('div.lignes.lignes-plates', ...objectifs.map(o => { const e = /** @type {Element} */ (o); return h('button.ligne', { on: { click: () => ficheObjectif(racine, e.id, ici) } }, h('span.losange', { 'aria-hidden': 'true' }, '◎'), h('span.lib', String(lire(e, 'titre', '')), h('span.petit', `${sousObjectif(e)} · ${T.cap.etats[etatObjectif(e, x)]}`)), h('span.val', '›')); })) : h('p.phrase-stat', C.aucunObjectif)),
+      h('section.carte', { 'data-nom': 'objectifs' }, h('h2', C.objectifs), objectifs.length ? h('div.lignes.lignes-plates', ...objectifs.map(o => { const e = /** @type {Element} */ (o); return h('button.ligne', { on: { click: () => ficheObjectif(racine, e.id, ici) } }, h('span.losange', { 'aria-hidden': 'true' }, '◎'), h('span.lib', String(lire(e, 'titre', '')), h('span.petit', `${sousObjectif(e)} · ${T.cap.etats[etatObjectif(e, x)]}`)), h('span.val', '›')); })) : h('p.phrase-stat', C.aucunObjectif)),
       h('section.carte', { 'data-nom': 'programmes' }, h('div.ligne-titre-carte', h('b.titre-stat', C.programmes), cycles.length > 0 && h('span.mot', String(cycles.length))),
         cycles.length ? h('div.lignes.lignes-plates', ...montres.map(y => { const e = etatCycle(y, prevuesDu(y), seances); return h('button.ligne', { on: { click: () => ficheCycle(racine, y.id, ici) } }, h('span.lib', nomCycle(y), h('span.petit', `${T.stats.dates(jma(Number(lire(y, 'debut', 0))), jma(finCycle(y) - JOUR / 2))} · ${C.seancesSur(e.faites, e.total)}`)), h('span.val', '›')); }),
           cycles.length > montres.length && h('button.ligne', { on: { click: () => ficheCoach(racine, id, retour, { tous: true }) } }, h('span.lib', C.plusAnciens(cycles.length - montres.length)), h('span.val', '▾'))) : h('p.phrase-stat', C.aucunProgramme)),

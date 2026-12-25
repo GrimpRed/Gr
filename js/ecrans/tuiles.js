@@ -69,6 +69,14 @@ export function segPeriode(semaines, choisir) {
     ...(/** @type {Array<[number, string]>} */ ([[4, '4 sem.'], [8, '8 sem.'], [26, '6 mois']])).map(([n, l]) => h('button', { 'aria-pressed': String(semaines === n), on: { click: () => choisir(n) } }, l)));
 }
 
+/**
+ * 1.5.3 (R39, toile page 31, V1) : changer de page. Une barre claire posée au bas du bandeau, la page choisie en sarcelle ;
+ * elle reste en haut quand on descend. À mettre en dernier dans l'en-tête, avec la classe « avec-barre ».
+ * @param {string} aria @param {string} nom @param {Array<[string, string]>} pages @param {string} choisie @param {(k: string) => void} aller
+ */
+export const barrePages = (aria, nom, pages, choisie, aller) => h('div.barre-pages', { role: 'group', 'aria-label': aria, 'data-nom': nom },
+  ...pages.map(([k, lib]) => h('button', { 'aria-pressed': String(k === choisie), on: { click: () => aller(k) } }, lib)));
+
 /** Sections ouvertes (G1), gardées tant que l'app tourne. */
 const OUVERTES = new Set(['infos:moi']);
 /**

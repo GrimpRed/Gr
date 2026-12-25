@@ -25,6 +25,7 @@ import { assistant, ficheCycle, ecranModeles, recevoirProgramme, texteAlerte } f
 import { choisirFichier } from '../adaptateurs/fichiers.js';
 import { majObjectifs, contexte as contexteCap, ficheObjectif } from './cap.js';
 import { aConfirmer } from '../noyau/cap.js';
+import { barrePages } from './tuiles.js';
 import { mesObjectifs, mesReussites, signaux } from './plancommun.js';
 import { prevoirTests } from './tests.js';
 import { detailCompetition, nomCompetition, panneauCompetition } from './competition.js';
@@ -95,16 +96,27 @@ const moisDe = (t) => { const a = new Date(t), n = new Date(); return (a.getFull
  */
 export function ongletPlan(racine, nav) {
   majObjectifs().catch(() => {});   // 0.3 : objectifs atteints (feux verts reliés à Cap)
-  const vues = /** @type {const} */ ([['semaine', P.semaine], ['mois', P.mois], ['cycle', P.cycle]]);
+  const vues = /** @type {Array<[string, string]>} */ ([['semaine', P.semaine], ['mois', P.mois], ['cycle', P.cycle]]);
+  const brouillon = etat.vue === 'mois' ? null : carteBrouillon(racine, nav);
   const corps = etat.vue === 'mois' ? vueMois(racine, nav) : etat.vue === 'cycle' ? vueCycle(racine, nav) : vueSemaine2(racine, nav);
   return [
-    h('header.entete', h('div.titres', h('h1.grand', P.titre), h('span.sous-titre', P.sousTitre)),
-      h('button.icone', { 'aria-label': P.ajouter, 'data-nom': 'ajouter', on: { click: () => panneauAjouter(racine, nav) } }, '+')),
-    h('div.contenu',
-      h('div.segments', { role: 'group', 'aria-label': P.vues, 'data-nom': 'vues' },
-        ...vues.map(([k, lib]) => h('button', { 'aria-pressed': String(etat.vue === k), on: { click: () => { etat.vue = k; etat.deplacer = ''; nav.revenir(); } } }, lib))),
-      ...corps)
+    h('header.entete.avec-barre', h('div.titres', h('h1.grand', P.titre), h('span.sous-titre', P.sousTitre)),
+      h('button.icone', { 'aria-label': P.ajouter, 'data-nom': 'ajouter', on: { click: () => panneauAjouter(racine, nav) } }, '+'),
+      barrePages(P.vues, 'vues', vues, etat.vue, k => { etat.vue = /** @type {'mois'} */ (k); etat.deplacer = ''; nav.revenir(); })),
+    h('div.contenu', brouillon, ...corps)
   ];
+}
+
+/** 1.5.3 (R37) : un cycle commencé et pas enregistré ne se perd plus. @param {HTMLElement} racine @param {Nav} nav */
+function carteBrouillon(racine, nav) {
+  const [id, x] = Object.entries(coffre.lesBrouillons()).sort((a, b) => b[1].date - a[1].date)[0] ?? [];
+  if (id === undefined) return null;
+  const cycle = id ? coffre.trouver(id) : undefined;
+  if (id && (!cycle || lire(cycle, 'supprime', false))) { void coffre.garderBrouillon(id, null); return null; }
+  return h('section.carte.carte-brouillon', { 'data-nom': 'brouillon' }, h('h2', cycle ? P.brouillonModifie : P.brouillon),
+    h('span.petit', P.brouillonAide(String(x.b.nom || (cycle ? nomCycle(cycle) : C.sansNom)), x.etape + 1, C.etapes[x.etape])),
+    h('div.rangee', h('button.btn', { 'data-nom': 'jeter', on: { click: async () => { await coffre.garderBrouillon(id, null); nav.revenir(); message(P.brouillonJete, { annuler: async () => { await coffre.garderBrouillon(id, x); nav.revenir(); } }); } } }, P.jeter),
+      h('button.btn.principal', { 'data-nom': 'reprendre-brouillon', on: { click: () => assistant(racine, nav.revenir, { ...(cycle ? { cycle } : {}), reprendre: true }) } }, C.reprendre)));
 }
 
 /**
@@ -156,7 +168,7 @@ function ligneSeance(racine, nav, s) {
     (act === 'bloc' || act === 'voie') && r.passages ? T.journal.nbPassages(r.passages, r.ok) : '', lire(s, 'effort', 0) ? P.effort(Number(lire(s, 'effort', 0))) : ''].filter(Boolean);
   return h('button.ligne-fil', { on: { click: () => fin ? seancePassee(racine, s.id, nav.revenir) : nav.ouvrirSeance(s.id) } },
     lettreAct(act),
-    h('span.corps-fil', h('b', titre ? `${nomAct(act)} · ${titre}` : nomAct(act)), h('span.petit', infos.join(' · '))),
+    h('span.corps-fil', h('b', titre || nomAct(act)), h('span.petit', infos.join(' · '))),
     prevue && rondSource(prevue),
     h('span.etat-fil', { class: fin ? 'fait' : 'en-cours' }, fin ? (lire(s, 'bilanFait', false) ? P.fait : P.aCompleter) : P.enCours),
     h('span.fleche', '›'));
@@ -427,7 +439,9 @@ function vueCycle(racine, nav) {
       h('span.stats-bloc',
         h('span', h('b', `${e.faites}/${e.total}`), h('span.petit', P.seances)),
         h('span', h('b', feux.length ? `${verts} / ${feux.length}` : '—'), h('span.petit', P.feux)),
-        h('span', h('b', effort), h('span.petit', P.effortMoyen)))),
+        h('span', h('b', effort), h('span.petit', P.effortMoyen))),
+      // 1.5.3 (Red : « la fiche du cycle est un peu perdue là en bas »)
+      h('button.btn.fiche-cycle', { 'data-nom': 'fiche-cycle', on: { click: () => ficheCycle(racine, c.id, ici) } }, picto('M5 4h14v16H5zM8 8h8M8 12h8M8 16h5', { taille: 18 }), P.ficheEtReglages, h('span', { 'aria-hidden': 'true' }, '›'))),
     semaineParSemaine(racine, nav, c, e, ps, seances),
     feux.length > 0 && h('section.carte', { 'data-nom': 'feux' }, h('div.ligne-titre-carte', h('b', C.etapes[5]), h('span.petit', `${verts} / ${feux.length}`)),
       ...feux.map((f, i) => {
@@ -439,9 +453,8 @@ function vueCycle(racine, nav) {
           : h('div.ligne-feu', h('span.feu', { class: x.atteint ? 'vert' : '' }, x.atteint ? '✓' : ''), h('span.lib', texte), h('b', x.compte));
       })),
     h('div.lignes',
-      h('button.ligne', { 'data-nom': 'fiche-cycle', on: { click: () => ficheCycle(racine, c.id, ici) } }, picto('M5 4h14v16H5zM8 8h8M8 12h8M8 16h5', { taille: 20 }), h('span.lib', P.ficheCycle, h('span.petit', P.ficheCycleAide)), h('span.val', '›')),
       h('button.ligne', { on: { click: () => prevoirTests(ici) } }, h('span.lettre-act.tests', { 'aria-hidden': 'true' }, 'T'), h('span.lib', T.capacites.prevoir, h('span.petit', T.tests.prevueAide)), h('span.val', '›'))),
-    autres.length > 0 && h('section.carte', h('b', P.autresCycles),
+    autres.length > 0 && h('section.carte', h('h2', P.autresCycles),
       h('div.lignes.lignes-plates', ...autres.slice().reverse().map(x => h('button.ligne', { on: { click: () => { etat.cycle = x.id; ici(); } } }, rondSource(x),
         h('span.lib', nomCycle(x), h('span.petit', `${P.du(jourMois(Number(lire(x, 'debut', 0))), jourMois(PL.finCycle(x) - JOUR))} · ${{ encours: P.cycleEnCours, avenir: P.cycleAVenir, passe: P.cycleFini }[PL.genreCycle(x)]}`)), h('span.val', '›'))))),
     h('button.carte-lien.pointilles', { on: { click: () => assistant(racine, ici) } }, h('b', { style: 'flex:1' }, P.construireCycle), h('span.fleche', '›'))
@@ -459,8 +472,6 @@ function semaineParSemaine(racine, nav, c, e, ps, seances) {
   const zone = h('div.semaines-sps');
   const point = (/** @type {Element} */ p) => { const st = PL.statut(p, seances), act = String(lire(p, 'activite', 'bloc')); return h('span.point-sps', { class: `${classeAct(act)} ${st === 'faite' ? 'fait' : st === 'sautee' || st === 'passee' ? 'saute' : 'prevu'}` }); };
   const mot = (/** @type {Element} */ p) => { const st = PL.statut(p, seances); return st === 'faite' ? `✓ ${P.faiteMot}` : st === 'sautee' ? P.sautee : st === 'passee' ? P.passee : ''; };
-  // « Bloc volume » suffit ; « Voie, Dalle technique » quand le titre ne dit pas l'activité
-  const quoi = (/** @type {Element} */ p) => { const a = nomAct(String(lire(p, 'activite', 'bloc'))), t = titrePrevue(p); return t.startsWith(a) ? t : `${a}, ${t}`; };
   const dessiner = () => zone.replaceChildren(...Array.from({ length: e.semaines }, (_, k) => {
     const l = PL.plusJours(debut, 7 * k), ph = e.phases[k] ?? '', ouverte = etat.semaine === k;
     const pl = ps.filter(p => Number(lire(p, 'semaine', -1)) === k || (lire(p, 'semaine', -1) === -1 && lundi(Number(lire(p, 'jour', 0))) === l)).sort((a, b) => Number(lire(a, 'jour', 0)) - Number(lire(b, 'jour', 0)));
@@ -472,8 +483,9 @@ function semaineParSemaine(racine, nav, c, e, ps, seances) {
         /** @type {HTMLElement|null} */ (zone.querySelector(`[data-semaine="${k}"]`))?.focus({ preventScroll: true });
       } } }, h('b', `S${k + 1}`), h('span.phase-sps', { class: ph }, nomPhase(ph)), h('span.points-sps', ...pl.map(point)), h('b.compte', !pl.length ? '' : l <= l0 ? `${f}/${pl.length}` : String(pl.length)), h('span.chevron-sps', { 'aria-hidden': 'true' }, ouverte ? '▾' : '▸')),
       ouverte && h('div.seances-sps', pl.length ? pl.map(p => h('button.seance-sps', { on: { click: () => fichePrevue(racine, p.id, nav.revenir, nav.ouvrirSeance) } },
-        point(p), h('span.lib', h('b', date(Number(lire(p, 'jour', 0)), { weekday: 'short', day: 'numeric' })), ` · ${quoi(p)}`), h('span.petit', mot(p)), h('span.fleche', '›'))) : h('span.petit', P.rienCetteSemaine)));
+        // 1.5.3 : la pastille dit l'activité, le titre dit la séance (la même forme partout)
+        lettreAct(String(lire(p, 'activite', 'bloc'))), h('span.lib', h('b', date(Number(lire(p, 'jour', 0)), { weekday: 'short', day: 'numeric' })), ` · ${titrePrevue(p)}`), h('span.petit', mot(p)), h('span.fleche', '›'))) : h('span.petit', P.rienCetteSemaine)));
   }));
   dessiner();
-  return h('section.carte.semaine-par-semaine', h('div.ligne-titre-carte', h('b', P.semaineParSemaine), h('span.petit', P.prevuFait)), zone, h('span.petit', P.legendeSemaines));
+  return h('section.carte.semaine-par-semaine', h('div.ligne-titre-carte', h('b', P.semaineParSemaine)), zone, h('span.petit', P.legendeSemaines));
 }

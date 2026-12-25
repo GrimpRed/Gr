@@ -155,7 +155,7 @@ function corpsTour(s, cle, o) {
   if (f === 'autre') {
     const zone = /** @type {HTMLTextAreaElement} */ (h('textarea.texte', { rows: 6, maxlength: 4000, placeholder: X.texteTour, 'aria-label': X.texteTour, on: { change: () => { const x = zone.value; void enFile(() => garder(s.id, cle, u => ({ ...u, texte: x }), o.direct)); } } }));
     zone.value = t.texte ?? '';
-    return [h('section.carte', h('b', X.mes.autre), zone)];
+    return [h('section.carte', h('h2', X.mes.autre), zone)];
   }
   const c = K.compteTour(t, f);
   const nomL = f === 'voie' ? X.uneVoie : X.unBloc;
@@ -189,7 +189,7 @@ function corpsTour(s, cle, o) {
       })),
       h('div.rangee', { style: 'gap:8px;padding-top:6px' }, h('button.btn.ajout.petit-btn', { on: { click: () => maj(u => ({ ...u, lignes: [...u.lignes, {}] })) } }, f === 'voie' ? X.plusVoie : X.plusBloc),
         vides && h('button.btn.petit-btn.discret', { on: { click: () => { sessionStorage.removeItem(cleLigne(s.id, cle)); void maj(u => ({ ...u, lignes: K.ligneVide(u.lignes[u.lignes.length - 1]) ? u.lignes.slice(0, -1) : u.lignes })); } } }, X.retirerDernier))),
-    l && h('section.carte', { 'data-nom': 'noter-comp' }, h('b', f === 'voie' ? X.noterVoie(nomL(i + 1)) : X.noterEssai(nomL(i + 1))),
+    l && h('section.carte', { 'data-nom': 'noter-comp' }, h('h2', f === 'voie' ? X.noterVoie(nomL(i + 1)) : X.noterEssai(nomL(i + 1))),
       f === 'bloc'
         ? (n.top ? h('span.petit', X.dejaTop) : h('div.rangee', { style: 'flex-wrap:nowrap;gap:8px' },
           h('button.btn.resultat.ok', { on: { click: () => essai('top') } }, X.top), h('button.btn.resultat.zone', { on: { click: () => essai('zone') } }, X.zone), h('button.btn.resultat.echec', { on: { click: () => essai('rate') } }, X.rate)))
@@ -345,5 +345,5 @@ export function ficheCompetition(racine, id, retour) {
 export function carteResultatsComp(id) {
   const s = coffre.trouver(id);
   const l = s ? K.toursDe(s).filter(K.tourRempli).map(t => [X.tours[t.cle], phraseTour(t, K.formatDe(s))]).filter(x => x[1]) : [];
-  return h('section.carte', { 'data-nom': 'resultats-comp', style: 'gap:6px' }, h('b', X.resultats), ...(l.length ? l.map(([a, b]) => h('div', { style: 'font-size:calc(14.5px*var(--t));line-height:1.4' }, h('b', `${a} : `), b)) : [h('span.petit', X.aucunResultat)]));
+  return h('section.carte', { 'data-nom': 'resultats-comp', style: 'gap:6px' }, h('h2', X.resultats), ...(l.length ? l.map(([a, b]) => h('div', { style: 'font-size:calc(14.5px*var(--t));line-height:1.4' }, h('b', `${a} : `), b)) : [h('span.petit', X.aucunResultat)]));
 }

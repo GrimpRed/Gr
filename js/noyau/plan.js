@@ -445,3 +445,30 @@ export function lireProgramme(texte) {
   return { nom: txt(m.nom, 80) || 'Programme reçu', semaines, phases: ajusterPhases(phases, semaines), jours, seances: gabs(m.seances), exceptions: gabs(m.exceptions), feux,
     objectif: txt(m.objectif, 300), filRouge: txt(m.filRouge, 200), texteCoach: txt(m.texteCoach, TEXTE_MAX), auteur: txt(d.auteur, 60), recu: true, ...(Object.keys(recues).length ? { activitesRecues: recues } : {}) };
 }
+
+// ---- Terminer et rouvrir un cycle (1.5.3, R38) ----
+
+/** Les séances qui partent du plan quand on arrête un cycle : celles d'aujourd'hui et après, pas encore faites. @param {Element[]} prevues celles du cycle @param {Element[]} seances @param {number} [t] */
+export function quiPartent(prevues, seances, t = Date.now()) {
+  const auj = minuit(t);
+  return prevues.filter(p => Number(lire(p, 'jour', 0)) >= auj && !['faite', 'en-cours'].includes(statut(p, seances, t))).sort((a, b) => Number(lire(a, 'jour', 0)) - Number(lire(b, 'jour', 0)));
+}
+
+/** Une séance retirée par la fin d'un cycle l'est dans les secondes qui suivent ; celles que l'athlète a supprimées lui-même ne reviennent pas. */
+const MARGE_FIN = 15_000;
+
+/**
+ * Rouvrir un cycle terminé avant sa fin : null si ce n'est pas possible (pas terminé, ou ses semaines sont passées).
+ * Reviennent les séances parties avec lui, d'aujourd'hui et après, et rien d'autre. Marche aussi pour un cycle terminé avant la 1.5.3.
+ * @param {Element} c @param {Element[]} tous tous les éléments, supprimés compris @param {number} [t]
+ * @returns {{valeurs: Record<string, unknown>, reviennent: Element[]}|null}
+ */
+export function rouvrirCycle(c, tous, t = Date.now()) {
+  const fin = Number(lire(c, 'termine', 0));
+  if (!fin || t >= finCycle(c)) return null;
+  const auj = minuit(t), siennes = tous.filter(e => e.type === 'prevue' && lire(e, 'cycle', '') === c.id);
+  const vivantes = new Set(siennes.filter(p => !lire(p, 'supprime', false)).map(p => String(lire(p, 'cle', ''))).filter(Boolean));
+  const reviennent = siennes.filter(p => { const s = p.champs.supprime; return s?.v === true && s.t >= fin && s.t < fin + MARGE_FIN && Number(lire(p, 'jour', 0)) >= auj && !vivantes.has(String(lire(p, 'cle', ''))); });
+  const decisions = /** @type {Array<{date: number}>} */ (lire(c, 'decisions', []));
+  return { valeurs: { termine: 0, ...(Array.isArray(decisions) ? { decisions: decisions.filter(d => Math.abs(d.date - fin) > MARGE_FIN) } : {}) }, reviennent };
+}

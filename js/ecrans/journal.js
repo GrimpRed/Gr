@@ -101,11 +101,11 @@ export function seancePassee(racine, id, retour, o = {}) {
       act === 'tests' && carteResultats(id),
       // En bref
       (act === 'maison' || coffre.liste('suspension').some(e => lire(e, 'seance', '') === id)) && carteDoigts(racine, s, ici, affiche('doigts')),
-      grimpe && h('section.carte', h('b', J.enBref),
+      grimpe && h('section.carte', h('h2', J.enBref),
         h('div.chiffres-bref',
           chiffre(`${r.ok}/${r.passages}`, T.bilan.reussisEssayes),
           chiffre(r.meilleure?.eq ?? '—', falaise && act === 'voie' ? T.falaise.meilleure : J.coteMax))),
-      falaise && phrasesJournee(s).length > 0 && h('section.carte', { style: 'gap:4px' }, h('b', T.falaise.journee), ...phrasesJournee(s).map(x => h('span', { style: 'font-size:calc(14px*var(--t))' }, x))),
+      falaise && phrasesJournee(s).length > 0 && h('section.carte', { style: 'gap:4px' }, h('h2', T.falaise.journee), ...phrasesJournee(s).map(x => h('span', { style: 'font-size:calc(14px*var(--t))' }, x))),
       // Q62 : « + » à droite du titre
       grimpe && h('section.carte', { style: 'gap:0' },
         h('div.ligne-titre-carte', h('b', J.passages), h('button.btn.ajout.petit-btn', { 'data-nom': 'en-gros', on: { click: () => panneauEnGros(s, ici) } }, T.enGros.titre), salle && h('button.btn.ajout.petit-btn', { 'aria-label': J.plusPassage, on: { click: passageOublie } }, '+')),

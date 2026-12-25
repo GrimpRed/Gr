@@ -3,7 +3,7 @@
 // Semaine : un en-tête par jour avec Mon jour en petits signes (nuit, forme, douleur), puis les
 // entrées du jour : séances, compétitions, tests, douleurs, épisodes, journal de vie, moments forts.
 // Moments forts : repérés par l'app (un toucher sur ★ les retire) ou marqués par l'athlète (Q262, Q381).
-// Filtres : Tout · ★ · Séances · Corps · Tests · Vie. ⌕ cherche dans tout le Carnet ; + ajoute (J4).
+// Filtres (1.5.3) : Tout · Séances, et derrière « Plus » : ★ Moments forts · Corps · Tests · Vie. ⌕ cherche dans tout le Carnet ; + ajoute (J4).
 
 import { h, panneau, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
@@ -14,7 +14,8 @@ import { duree, hm, lundi, JOUR, resume } from '../noyau/calculs.js';
 import { passagesDe } from './seance.js';
 import { seancePassee, nouvelleSeancePassee } from './journal.js';
 import { zoneCote, signesDuJour, cleDuJour, jourDe, FORME, panneauNuit, panneauForme } from './monjour.js';
-import { ICO } from './tuiles.js';
+import { ICO, barrePages } from './tuiles.js';
+import { barreFiltres, rienQue } from './filtres.js';
 import { mesuresDe } from './tests.js';
 import { ecranCapacites } from './capacites.js';
 import { editeurEpisode, ficheEpisode } from './sante.js';
@@ -30,8 +31,10 @@ import { affiche, mesCycles, mesEntrees, touteLaCarriere } from './plancommun.js
 /** @typedef {'tout'|'etoile'|'seances'|'corps'|'tests'|'vie'} Filtre */
 
 const C = T.carnet;
+/** @type {Filtre[]} */
+const FILTRES_CARNET = ['tout', 'etoile', 'seances', 'corps', 'tests', 'vie'];
 /** La semaine affichée (décalage en semaines depuis celle-ci) et le filtre, gardés tant que l'app tourne. */
-const vue = { zoom: /** @type {'semaine'|'saison'|'annee'|'carriere'} */ ('semaine'), decalage: 0, /** @type {Filtre} */ filtre: 'tout' };
+const vue = { zoom: /** @type {'semaine'|'saison'|'annee'|'carriere'} */ ('semaine'), decalage: 0, filtre: /** @type {Filtre} */ ('tout') };
 
 /** @param {number} t @param {Intl.DateTimeFormatOptions} o */
 const date = (t, o) => new Date(t).toLocaleDateString('fr-BE', o);
@@ -57,11 +60,11 @@ export function ongletCarnet(racine, nav) {
       h('span.petit', C.ajouterAide)];
   });
   const vues = /** @type {const} */ (['semaine', 'saison', 'annee', 'carriere']);
-  const tete = (/** @type {string} */ sous) => h('header.entete', h('div.titres', h('h1.grand', C.titre), h('span.sous-titre', sous)),
+  const tete = (/** @type {string} */ sous) => h('header.entete.avec-barre', h('div.titres', h('h1.grand', C.titre), h('span.sous-titre', sous)),
     h('button.icone', { 'aria-label': X.chercher, 'data-nom': 'chercher', on: { click: () => ecranChercher(racine, nav.revenir) } }, picto('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.2 16.2L21 21', { taille: 20, trait: 2.4 })),
-    h('button.icone', { 'aria-label': C.ajouter, on: { click: ajouter } }, '+'));
-  const zoom = h('div.segments.zoom', { role: 'group', 'aria-label': X.vuesTitre, 'data-nom': 'vues-carnet' }, ...vues.map(k => h('button', { 'aria-pressed': String(vue.zoom === k), on: { click: () => { vue.zoom = k; vueMemoire.saison = 0; vueMemoire.annee = 0; nav.revenir(); } } }, X.vues[k])));
-  if (vue.zoom !== 'semaine') return [tete(C.sousTitre), h('div.contenu', zoom, ...vueResume(vue.zoom, racine, {
+    h('button.icone', { 'aria-label': C.ajouter, on: { click: ajouter } }, '+'),
+    barrePages(X.vuesTitre, 'vues-carnet', vues.map(k => [k, X.vues[k]]), vue.zoom, k => { vue.zoom = /** @type {'semaine'} */ (k); vueMemoire.saison = 0; vueMemoire.annee = 0; nav.revenir(); }));
+  if (vue.zoom !== 'semaine') return [tete(C.sousTitre), h('div.contenu', ...vueResume(vue.zoom, racine, {
     revenir: nav.revenir,
     versSemaine: l => { vue.zoom = 'semaine'; vue.decalage = Math.round((l - lundi(maintenant)) / (7 * JOUR)); nav.revenir(); },
     versAnnee: a => { vue.zoom = 'annee'; vueMemoire.annee = a; nav.revenir(); }
@@ -70,7 +73,7 @@ export function ongletCarnet(racine, nav) {
   const annees = [new Date(debut).getFullYear(), new Date(debut + 6 * JOUR).getFullYear()];
   if (annees.some(a => !coffre.anneeOuverte(a))) {
     Promise.all(annees.map(a => coffre.ouvrirAnnee(a))).then(nav.revenir);
-    return [tete(C.sousTitre), h('div.contenu', zoom, h('p.aide', { role: 'status' }, T.attente))];
+    return [tete(C.sousTitre), h('div.contenu', h('p.aide', { role: 'status' }, T.attente))];
   }
   const fin = lundi(debut + 8 * JOUR);
   // les moments repérés par l'app regardent toute la carrière : ils arrivent dès que toutes les années sont ouvertes
@@ -119,22 +122,32 @@ export function ongletCarnet(racine, nav) {
   const vie = mesEntrees().filter(e => dans(Number(lire(e, 'date', 0))));
   const minuitDe = (/** @type {number} */ i) => { const d = new Date(debut); d.setDate(d.getDate() + i); return d.getTime(); };
   const jours = Array.from({ length: 7 }, (_, i) => minuitDe(6 - i)).filter(d0 => d0 <= maintenant);
+  if (vue.filtre === 'vie' && !affiche('journal')) vue.filtre = 'tout';
+  /** @type {Record<Filtre, number>} */
+  const combien = { tout: 0, etoile: 0, seances: 0, corps: 0, tests: 0, vie: 0 };
   const blocs = jours.map(d0 => {
     const cle = cleDuJour(d0);
     const dsJour = douleurs.filter(d => { const t = Number(lire(d, 'heure', 0)); return t >= d0 && t < d0 + JOUR; });
-    let ss = seances.filter(s => { const t = Number(lire(s, 'debut', 0)); return t >= d0 && t < d0 + JOUR; }).sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)));
-    let ds = dsJour.filter(d => !lire(d, 'seance', ''));
-    if (vue.filtre === 'etoile') { ss = ss.filter(s => String(lire(s, 'activite', '')) === 'competition' ? Boolean(lire(s, 'fin', 0)) && !estRetire(`competition:${s.id}`) : lire(s, 'etoile', false)); ds = []; }
-    if (vue.filtre === 'vie') { ss = []; ds = []; }
-    if (vue.filtre === 'seances') ds = [];
-    if (vue.filtre === 'corps' || vue.filtre === 'tests') ss = ss.filter(s => vue.filtre === 'tests' && String(lire(s, 'activite', '')) === 'tests');
-    if (vue.filtre === 'tests') ds = [];
-    // 1.1 : valeurs de tests notées hors d'une journée tests, et étapes des épisodes de blessure
-    const ms = ['tout', 'tests'].includes(vue.filtre) ? mesures.filter(m => memeJour(Number(lire(m, 'date', 0)), d0)) : [];
-    const es = ['tout', 'corps'].includes(vue.filtre) ? evenements.filter(e => memeJour(e.t, d0)) : [];
-    // 1.3 : le journal de vie et les moments forts repérés par l'app
-    const vs = ['tout', 'vie', 'etoile'].includes(vue.filtre) ? vie.filter(e => memeJour(Number(lire(e, 'date', 0)), d0) && (vue.filtre !== 'etoile' || lire(e, 'etoile', false))) : [];
-    const fs = ['tout', 'etoile'].includes(vue.filtre) ? moments.filter(m => memeJour(m.t, d0)) : [];
+    const tousSs = seances.filter(s => { const t = Number(lire(s, 'debut', 0)); return t >= d0 && t < d0 + JOUR; }).sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)));
+    /** Ce qu'un filtre garde de ce jour. @param {Filtre} f */
+    const garde = (f) => {
+      let ss = tousSs, ds = dsJour.filter(d => !lire(d, 'seance', ''));
+      if (f === 'etoile') { ss = ss.filter(s => String(lire(s, 'activite', '')) === 'competition' ? Boolean(lire(s, 'fin', 0)) && !estRetire(`competition:${s.id}`) : lire(s, 'etoile', false)); ds = []; }
+      if (f === 'vie') { ss = []; ds = []; }
+      if (f === 'seances') ds = [];
+      if (f === 'corps' || f === 'tests') ss = ss.filter(s => f === 'tests' && String(lire(s, 'activite', '')) === 'tests');
+      if (f === 'tests') ds = [];
+      // 1.1 : valeurs de tests notées hors d'une journée tests, et étapes des épisodes de blessure
+      const ms = ['tout', 'tests'].includes(f) ? mesures.filter(m => memeJour(Number(lire(m, 'date', 0)), d0)) : [];
+      const es = ['tout', 'corps'].includes(f) ? evenements.filter(e => memeJour(e.t, d0)) : [];
+      // 1.3 : le journal de vie et les moments forts repérés par l'app
+      const vs = ['tout', 'vie', 'etoile'].includes(f) ? vie.filter(e => memeJour(Number(lire(e, 'date', 0)), d0) && (f !== 'etoile' || lire(e, 'etoile', false))) : [];
+      const fs = ['tout', 'etoile'].includes(f) ? moments.filter(m => memeJour(m.t, d0)) : [];
+      return { ss, ds, ms, es, vs, fs };
+    };
+    // 1.5.3 : combien de lignes chaque filtre montre (les valeurs de tests d'un jour font une ligne)
+    for (const f of FILTRES_CARNET) { const g = garde(f); if (f === 'tout' && !g.ss.length && !g.ms.length && !g.es.length && !g.vs.length && !g.fs.length) continue; combien[f] += g.ss.length + g.ds.length + (g.ms.length ? 1 : 0) + g.es.length + g.vs.length + g.fs.length; }
+    const { ss, ds, ms, es, vs, fs } = garde(vue.filtre);
     const j = jourDe(cle);
     const aJour = !!j && (Number(lire(j, 'nuit', 0)) > 0 || Number(lire(j, 'forme', 0)) > 0);
     // 1.5.1 (Red) : un jour sans séance ni entrée n'apparaît pas ; sa nuit, sa forme et ses douleurs se lisent avec « Corps »
@@ -152,17 +165,18 @@ export function ongletCarnet(racine, nav) {
 
   const nbSeances = seances.filter(s => lire(s, 'fin', 0)).length;
   const temps = seances.filter(s => lire(s, 'fin', 0)).reduce((n, s) => n + duree(s), 0);
-  const filtres = /** @type {Array<[Filtre, string]>} */ ([['tout', C.tout], ['etoile', '★'], ['seances', C.seances], ['corps', C.corps], ['tests', C.tests], ...(affiche('journal') ? [['vie', C.vie]] : [])]);
-  if (vue.filtre === 'vie' && !affiche('journal')) vue.filtre = 'tout';
+  const noms = { tout: C.tout, etoile: `★ ${C.momentsForts}`, seances: C.seances, corps: C.corps, tests: C.tests, vie: C.vie };
+  const filtrer = (/** @type {string} */ k) => { vue.filtre = /** @type {Filtre} */ (k); nav.revenir(); };
+  const choix = (/** @type {Filtre} */ k) => ({ k, lib: noms[k], n: combien[k] });
   return [
     tete(C.sousTitre),
-    h('div.contenu', zoom,
+    h('div.contenu',
       h('div.nav-semaine',
         h('button.btn.petit-btn.fleche-nav', { 'aria-label': C.semainePrecedente, on: { click: () => { vue.decalage--; nav.revenir(); } } }, '‹'),
         h('span.resume-semaine', h('b', vue.decalage === 0 ? C.cetteSemaine : C.semaineDu(date(debut, { day: 'numeric', month: 'short' }))), h('span.petit', C.resume(nbSeances, hm(temps)))),
         vue.decalage < 0 ? h('button.btn.petit-btn.fleche-nav', { 'aria-label': C.semaineSuivante, on: { click: () => { vue.decalage++; nav.revenir(); } } }, '›') : h('span', { style: 'width:44px' })),
-      h('div.filtres.une-ligne', { role: 'group', 'aria-label': C.filtrer },
-        ...filtres.map(([k, lib]) => h('button.puce', { 'aria-pressed': String(vue.filtre === k), 'aria-label': k === 'etoile' ? C.momentsForts : undefined, on: { click: () => { vue.filtre = k; nav.revenir(); } } }, lib))),
+      barreFiltres({ aria: C.filtrer, visibles: [choix('tout'), choix('seances')], plus: FILTRES_CARNET.filter(k => !['tout', 'seances'].includes(k) && (k !== 'vie' || affiche('journal'))).map(choix), choisi: vue.filtre, choisir: filtrer }),
+      vue.filtre !== 'tout' && rienQue(noms[vue.filtre], combien.tout - combien[vue.filtre], () => filtrer('tout')),
       ...(blocs.length ? blocs : [h('div.vide', picto(PICTOS.carnet, { taille: 28 }), h('strong', C.videTitre), h('span', vue.filtre === 'etoile' ? C.videEtoiles : C.vide))]),
       vue.filtre === 'etoile' && mem && mem.otes.length > 0 && h('button.btn.petit-btn.discret', { 'data-nom': 'retires', on: { click: () => panneauRetires(nav.revenir) } }, X.retires(mem.otes.length)),
       vue.decalage < 0 && h('button.btn.moyen', { on: { click: () => { vue.decalage = 0; nav.revenir(); } } }, C.revenirCetteSemaine),

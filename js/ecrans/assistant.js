@@ -17,13 +17,14 @@ import { RESSENTIS, ressentiDe } from '../noyau/coachs.js';
 import { gabaritParDefaut, REPERES, MODELES_APP } from '../noyau/modeles.js';
 import { rapprocher, traduire } from '../noyau/activites.js';
 import { activitesProposees, classeAct, couleurAct, initialeAct, lettreAct, mesActivites, sousObjectif, C, P, date, jourMois, nomAct, nomPhase, mesSeances, mesReussites, mesPrevues, mesCycles, mesCoachs, mesModeles, prevuesDu, sourceDe, rondSource, bandePhases, nomCycle } from './plancommun.js';
-import { iso, depuisIso } from './prevue.js';
+import { iso } from './prevue.js';
 import { coteDepart, segLieu } from './falaise.js';
 import { colonneTaux, roue, nombres } from './roue.js';
 import { panneauDecaler } from './decaler.js';
 import { septJours, ICO } from './tuiles.js';
 import { partager } from '../adaptateurs/fichiers.js';
-import { ecranFinCycle } from './fincycle.js';
+import { ecranFinCycle, rouvrir } from './fincycle.js';
+import { champDate } from './champdate.js';
 import { decisionsDe } from '../noyau/recos.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
@@ -82,7 +83,8 @@ function valeursModele(id) {
  * L'assistant. Sans `cycle`, il crée un cycle ; avec, il le modifie (Q51 : les séances à venir
  * suivent, celles déjà faites ne bougent pas).
  * @param {HTMLElement} racine @param {() => void} retour
- * @param {{cycle?: Element, etape?: number, depart?: Brouillon['depart'], modele?: string, regler?: (b: Brouillon) => void, apres?: () => Promise<void>}} [o]
+ * @param {{cycle?: Element, etape?: number, depart?: Brouillon['depart'], modele?: string, regler?: (b: Brouillon) => void, apres?: () => Promise<void>, reprendre?: boolean}} [o]
+ *   1.5.3 : `reprendre` rouvre ce qui était commencé
  *   1.5 : `regler` préremplit (une recommandation), `apres` n'est appelé que si on enregistre
  */
 export function assistant(racine, retour, o = {}) {
@@ -99,6 +101,8 @@ export function assistant(racine, retour, o = {}) {
   if (!existant && o.modele) appliquerModele(o.modele);
   if (!existant && o.depart === 'coach' && !b.coach) b.coach = mesCoachs().at(-1)?.id ?? '';
   o.regler?.(b);
+  // 1.5.3 (R37) : ce qui est commencé se garde à chaque changement ; pas pour une recommandation, qui se rouvre toute seule
+  const cleB = existant?.id ?? '', gardable = !o.regler && !o.apres, commence = gardable ? coffre.lesBrouillons()[cleB] : undefined;
   const etat = { etape: o.etape ?? 0, vues: new Set(existant ? [0, 1, 2, 3, 4, 5] : []), pinceau: /** @type {string} */ ('construction'), semaine: 0, aussiModele: false, change: Boolean(o.regler) };
 
   /** Ce que garde un cycle à construire, quel que soit le départ (Q311) : dates, phases, objectifs, nom, feux. */
@@ -119,13 +123,26 @@ export function assistant(racine, retour, o = {}) {
   };
 
   const ici = () => dessiner();
+  const reprendre = () => {
+    if (!commence) return;
+    b = structuredClone(commence.b); etat.etape = commence.etape; etat.vues = new Set(commence.vues); etat.aussiModele = Boolean(commence.aussiModele); etat.change = true;
+  };
+  let prevu = false, quitte = false;
+  /** Après le geste en cours : le brouillon part avec ce qu'on vient de changer. */
+  const garder = () => {
+    if (!gardable || prevu || !etat.change) return;
+    prevu = true;
+    queueMicrotask(() => { prevu = false; if (!quitte) void coffre.garderBrouillon(cleB, { v: 1, b, etape: etat.etape, vues: [...etat.vues], aussiModele: etat.aussiModele, date: Date.now() }); });
+  };
+  const oublier = () => { quitte = true; return gardable ? coffre.garderBrouillon(cleB, null) : Promise.resolve(); };
   const quitter = () => {
     if (!etat.change) { retour(); return; }
-    panneau(C.abandonner, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, C.abandonnerAide),
-      h('div.rangee', h('button.btn', { on: { click: fermer } }, C.continuer), h('button.btn.danger', { on: { click: () => { fermer(); retour(); } } }, C.abandonnerOui))]);
+    panneau(C.abandonner, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, gardable ? C.quitterAide : C.abandonnerAide),
+      gardable && h('button.btn.principal', { 'data-nom': 'garder-brouillon', on: { click: () => { fermer(); retour(); } } }, C.garderBrouillon),
+      h('div.rangee', h('button.btn', { on: { click: fermer } }, C.continuer), h('button.btn.danger', { 'data-nom': 'jeter-brouillon', on: { click: async () => { fermer(); await oublier(); retour(); } } }, C.abandonnerOui))]);
   };
   const aller = (/** @type {number} */ n) => { etat.etape = Math.max(0, Math.min(6, n)); ici(); };
-  const marquer = () => { etat.change = true; };
+  const marquer = () => { etat.change = true; garder(); };
 
   // ---- les étapes ----
   const champTexte = (/** @type {'nom'|'objectif'|'filRouge'} */ k, /** @type {string} */ lib, /** @type {string} */ aide, max = 120) => {
@@ -136,7 +153,10 @@ export function assistant(racine, retour, o = {}) {
 
   const etapeDepart = () => {
     const coach = coffre.trouver(b.coach);
-    const debutEl = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: iso(b.debut), 'aria-label': C.debut, on: { change: (/** @type {Event} */ e) => { const v = /** @type {HTMLInputElement} */ (e.target).value; if (v) { b.debut = lundi(depuisIso(v)); marquer(); ici(); } } } }));
+    // 1.5.3 (R33) : le calendrier reste ouvert ; à sa fermeture, le champ montre le lundi retenu
+    const quandDebut = h('span.petit', { role: 'status' }), direDebut = () => { quandDebut.textContent = C.lundiRetenu(date(b.debut, { day: 'numeric', month: 'long', year: 'numeric' })); };
+    const debutEl = champDate({ valeur: b.debut, aria: C.debut, nom: 'debut-cycle', repos: PL.prochainLundi, change: t => { b.debut = lundi(t); marquer(); direDebut(); }, fini: el => { el.value = iso(b.debut); } });
+    direDebut();
     const texte = /** @type {HTMLTextAreaElement} */ (h('textarea.texte', { rows: 5, maxlength: 4000, 'aria-label': C.texteCoach, on: { input: (/** @type {Event} */ e) => { b.texteCoach = /** @type {HTMLTextAreaElement} */ (e.target).value; marquer(); } } }));
     texte.value = b.texteCoach;
     const choisirDepart = (/** @type {Brouillon['depart']} */ d) => {
@@ -161,7 +181,7 @@ export function assistant(racine, retour, o = {}) {
         h('label.champ', C.texteCoach, texte), h('p.petit', { style: 'margin:0' }, C.texteCoachAide)),
       h('div', { style: 'display:flex;flex-direction:column;gap:10px' },
         champTexte('nom', C.nom, C.nomAide, 60),
-        h('label.champ', C.debut, debutEl),
+        h('label.champ', C.debut, debutEl), quandDebut,
         h('div.lignes', h('button.ligne', { on: { click: () => roue(C.duree, [{ valeurs: nombres(1, 16, 1, C.semaines), choix: b.semaines }], ([n]) => { b.semaines = Number(n); b.phases = PL.ajusterPhases(b.phases, b.semaines); etat.semaine = Math.min(etat.semaine, b.semaines - 1); marquer(); ici(); }) } },
           h('span.lib', C.duree), h('span.val', C.semaines(b.semaines)), h('span.val', '›')))),
       pourquoi(C.pourquoiDepart)
@@ -216,7 +236,7 @@ export function assistant(racine, retour, o = {}) {
       duJour.length
         ? h('div.lignes', ...duJour.map(x => h('button.ligne', { on: { click: () => editerGabarit(w, x.j, x.a) } },
             lettreAct(x.a),
-            h('span.lib', `${JOURS3[x.j]} · ${nomAct(x.a)} · ${x.g.titre || nomAct(x.a)}`, h('span.petit', [C.nEtapes(PL.etapesDe(x.g).length), x.g.duree ? P.environ(x.g.duree) : '', x.g.planB ? C.planBCourt : '', b.exceptions[PL.cleException(w, x.j, x.a)] ? C.pourCetteSemaine(w + 1).toLowerCase() : ''].filter(Boolean).join(' · '))),
+            h('span.lib', h('b', JOURS3[x.j]), ` · ${x.g.titre || nomAct(x.a)}`, h('span.petit', [C.nEtapes(PL.etapesDe(x.g).length), x.g.duree ? P.environ(x.g.duree) : '', x.g.planB ? C.planBCourt : '', b.exceptions[PL.cleException(w, x.j, x.a)] ? C.pourCetteSemaine(w + 1) : ''].filter(Boolean).join(' · '))),
             h('span.val', '›'))))
         : h('p.aide', C.sansJour),
       h('p.petit', { style: 'margin:0' }, C.seancesAide),
@@ -236,10 +256,11 @@ export function assistant(racine, retour, o = {}) {
         el.value = v[k];
         return h('label.champ', lib, el);
       };
-      const portee = h('div.segments', { role: 'group', 'aria-label': C.etapes[4] });
+      const memes = b.phases.map((p, i) => p === ph ? i + 1 : 0).filter(Boolean);
+      const portee = h('div.boites.portee', { style: 'grid-template-columns:1fr 1fr', role: 'group', 'aria-label': C.etapes[4] });
       const dessinerPortee = () => portee.replaceChildren(
-        h('button', { 'aria-pressed': String(!v.seule), on: { click: () => { v.seule = false; dessinerPortee(); } } }, C.pourToute(nomPhase(ph))),
-        h('button', { 'aria-pressed': String(v.seule), on: { click: () => { v.seule = true; dessinerPortee(); } } }, C.pourCetteSemaine(w + 1)));
+        h('button.boite.boite-fin', { 'aria-pressed': String(!v.seule), on: { click: () => { v.seule = false; dessinerPortee(); } } }, h('b', C.pourToute(nomPhase(ph))), h('span.petit', memes.map(k => `S${k}`).join(', '))),
+        h('button.boite.boite-fin', { 'aria-pressed': String(v.seule), on: { click: () => { v.seule = true; dessinerPortee(); } } }, h('b', C.pourCetteSemaine(w + 1)), h('span.petit', C.pourCetteSemaineAide)));
       dessinerPortee();
       const dureeEl = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'number', min: 0, max: 600, inputmode: 'numeric', value: v.duree ? String(v.duree) : '', 'aria-label': C.dureeMin }));
       return [ch('titre', C.titreSeance), ch('etapes', C.etapesUneParLigne, true), ch('consigne', C.consigne, true), ch('planB', C.planB), h('label.champ', C.dureeMin, dureeEl), portee,
@@ -266,7 +287,7 @@ export function assistant(racine, retour, o = {}) {
             h('button.ligne', { on: { click: () => roue(C.combien, [{ valeurs: nombres(1, 20), choix: f.blocs }], ([n]) => { f.blocs = Number(n); d(); }) } }, h('span.lib', C.combien), h('span.val', String(f.blocs)), h('span.val', '›')),
             h('button.ligne', { 'data-nom': 'taux', on: { click: () => roue(T.stats.tauxTitre, [colonneTaux(f.taux)], ([v]) => { f.taux = Number(v); d(); }, { aide: T.stats.tauxAide }) } }, h('span.lib', T.stats.tauxTitre), h('span.val', f.taux ? `${f.taux} %` : T.stats.tauxSans), h('span.val', '›'))),
           h('p.petit', { style: 'margin:0' }, C.feuCoteTexte(f.blocs, f.cote, f.discipline, f.lieu, f.taux)),
-          h('button.btn.principal', { on: { click: () => { b.feux.push({ type: 'cote', ...f }); marquer(); fermer(); ici(); } } }, T.enregistrer));
+          h('button.btn.principal', { on: { click: () => { b.feux.push({ type: 'cote', ...f, cote: coteDepart(f.discipline, f.cote) }); marquer(); fermer(); ici(); } } }, T.enregistrer));
         d();
         return [zone];
       });
@@ -315,7 +336,7 @@ export function assistant(racine, retour, o = {}) {
           ? [...alertes.map(a => h('span.alerte-ligne', picto('M12 3l10 18H2zM12 10v5M12 18v.5', { taille: 16 }), texteAlerte(a))),
             ...chevauche.map(c => h('span.alerte-ligne.info', C.seChevauche(nomCycle(c))))]
           : [h('span.petit', C.aucuneAlerte)])),
-      !existant && h('div.lignes', h('button.ligne', { role: 'switch', 'aria-checked': String(etat.aussiModele), on: { click: () => { etat.aussiModele = !etat.aussiModele; ici(); } } },
+      !existant && h('div.lignes', h('button.ligne', { role: 'switch', 'aria-checked': String(etat.aussiModele), on: { click: () => { etat.aussiModele = !etat.aussiModele; garder(); ici(); } } },
         h('span.lib', C.aussiModele), h('span.interrupteur', { 'aria-hidden': 'true' }))),
       h('p.petit', { style: 'margin:0' }, C.recapAide)
     ];
@@ -331,11 +352,13 @@ export function assistant(racine, retour, o = {}) {
     if (existant) c = await changer(coffre.trouver(existant.id) ?? existant, champs);
     else c = await ajouter('cycle', { ...champs, termine: 0 });
     const r = PL.planifier(b, existant ? prevuesDu(c) : [], mesSeances(), Date.now(), gabaritParDefaut, avant);
-    for (const v of r.creer) await ajouter('prevue', { ...v, cycle: c.id });
+    // 1.5.3 (R38) : un cycle terminé qu'on corrige ne reprend pas ses séances ; « Rouvrir le cycle » les fait revenir
+    if (!Number(lire(c, 'termine', 0))) for (const v of r.creer) await ajouter('prevue', { ...v, cycle: c.id });
     for (const x of r.changer) await changer(coffre.trouver(x.el.id) ?? x.el, x.valeurs);
     if (r.retirer.length) await supprimer(r.retirer);
     if (etat.aussiModele) await ajouter('modele', PL.modeleDe(b));
     await o.apres?.();
+    await oublier();
     message(existant ? C.modifie : C.cree);
     retour();
   };
@@ -346,18 +369,23 @@ export function assistant(racine, retour, o = {}) {
     const sous = [b.source === 'coach' ? C.duCoach(coach ? String(lire(coach, 'nom', '')) : P.sansNomCoach) : '', C.toutFacultatif].filter(Boolean).join(' · ');
     const derniere = etat.etape === 6;
     afficher(racine, h('section.ecran.assistant', { 'data-ecran': `assistant|${etat.etape}` },
-      h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: quitter } }, '‹'),
-        h('div.titres', h('h1', remplir ? C.titreRemplir : existant ? C.titreModifier : C.titre), h('span.sous-titre', sous))),
-      h('nav.points-etapes', { 'aria-label': C.titre },
-        ...C.etapes.map((nom, i) => h('button.point-etape', { class: [i === etat.etape ? 'actif' : '', etat.vues.has(i) && i !== etat.etape ? 'fait' : ''].filter(Boolean).join(' '), 'aria-current': i === etat.etape ? 'step' : undefined, 'aria-label': C.etapeN(i + 1, nom),
-          on: { click: () => { etat.vues.add(etat.etape); aller(i); } } }, h('b', etat.vues.has(i) && i !== etat.etape ? '✓' : String(i + 1)), h('span', nom)))),
+      h('header.entete.avec-barre', h('button.icone', { 'aria-label': T.retour, on: { click: quitter } }, '‹'),
+        h('div.titres', h('h1', remplir ? C.titreRemplir : existant ? C.titreModifier : C.titre), h('span.sous-titre', sous)),
+        // 1.5.3 (R37) : les 7 étapes restent en haut, comme la barre des pages
+        h('nav.barre-pages.barre-etapes', { 'aria-label': C.titre },
+          ...C.etapes.map((nom, i) => h('button.point-etape', { class: [i === etat.etape ? 'actif' : '', etat.vues.has(i) && i !== etat.etape ? 'fait' : ''].filter(Boolean).join(' '), 'aria-current': i === etat.etape ? 'step' : undefined, 'aria-label': C.etapeN(i + 1, nom),
+            on: { click: () => { etat.vues.add(etat.etape); aller(i); } } }, h('b', etat.vues.has(i) && i !== etat.etape ? '✓' : String(i + 1)), h('span', nom))))),
       h('div.contenu', h('h2.titre-etape', C.etapes[etat.etape]), ...ETAPES[etat.etape]()),
       h('div.bas.rangee',
         derniere ? h('button.btn', { on: { click: () => aller(5) } }, C.precedent) : h('button.btn', { on: { click: () => aller(etat.etape + 1) } }, C.passer),
         derniere ? h('button.btn.principal', { on: { click: creer } }, existant ? C.enregistrer : C.creer)
           : h('button.btn.principal', { on: { click: () => { etat.vues.add(etat.etape); aller(etat.etape + 1); } } }, C.suivant))));
+    garder();
   }
+  if (commence && o.reprendre) reprendre();
   dessiner();
+  if (commence && !o.reprendre) panneau(C.brouillonTitre, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, C.brouillonAide(date(Number(commence.date), { weekday: 'long', day: 'numeric', month: 'long' }))),
+    h('div.rangee', h('button.btn', { 'data-nom': 'recommencer', on: { click: () => { fermer(); void coffre.garderBrouillon(cleB, null); } } }, C.recommencer), h('button.btn.principal', { 'data-nom': 'reprendre', on: { click: () => { fermer(); reprendre(); ici(); } } }, C.reprendre))]);
 }
 
 /** Le texte d'un feu vert (cote, critère écrit ou objectif de Cap). @param {Feu} f */
@@ -416,7 +444,7 @@ export function ficheCycle(racine, id, retour) {
       section(0, h('span.ligne-source', rondSource(c), h('span', { style: 'font-size:calc(14px*var(--t))' }, [src.long, P.du(jourMois(b.debut), date(fin - JOUR, { day: 'numeric', month: 'short', year: 'numeric' })), P.nSemaines(b.semaines)].join(' · '))),
         b.texteCoach && h('button.ligne-rappels', { on: { click: (/** @type {Event} */ ev) => { texte.hidden = !texte.hidden; /** @type {HTMLElement} */ (ev.currentTarget).querySelector('.fleche')?.replaceChildren(texte.hidden ? '›' : '▾'); } } }, h('b', { style: 'flex:1' }, C.sonTexte), h('span.fleche', '›')),
         texte),
-      lire(c, 'aConstruire', false) && h('section.carte.rappel-construire', { 'data-nom': 'a-construire' }, h('b', C.aConstruire), h('span.petit', C.aConstruireAide),
+      lire(c, 'aConstruire', false) && h('section.carte.rappel-construire', { 'data-nom': 'a-construire' }, h('h2', C.aConstruire), h('span.petit', C.aConstruireAide),
         h('button.btn.principal', { 'data-nom': 'remplir', on: { click: () => modifier(0) } }, C.remplir)),
       section(1, ...b.objectifs.map(i => coffre.trouver(i)).filter(x => x && !lire(x, 'supprime', false)).map(x => h('span.ligne-sert', h('span.losange', '◎'), String(lire(/** @type {Element} */ (x), 'titre', '')))),
         h('span', { style: 'font-size:calc(14px*var(--t))' }, b.objectif || (b.objectifs.length ? '' : C.aucunObjectif)), h('span.petit', b.filRouge ? `${C.filRouge} : ${b.filRouge}` : C.aucunFil)),
@@ -434,6 +462,7 @@ export function ficheCycle(racine, id, retour) {
       h('div.lignes',
         h('button.ligne', { on: { click: () => enregistrerModele(b, ici) } }, picto(ICO.livres, { taille: 20 }), h('span.lib', C.commeModele), h('span.val', '›')),
         h('button.ligne', { on: { click: () => partagerProgramme(b) } }, picto(ICO.sauve, { taille: 20 }), h('span.lib', C.partager, h('span.petit', C.partagerAide)), h('span.val', '›')),
+        PL.rouvrirCycle(c, []) && h('button.ligne', { 'data-nom': 'rouvrir-cycle', on: { click: async () => { const n = await rouvrir(id); ici(); message(C.rouvert(n)); } } }, picto('M5 12a7 7 0 1 0 2.2-5.1M7 3v4h4', { taille: 20 }), h('span.lib', C.rouvrir, h('span.petit', C.rouvrirAide(jourMois(Number(lire(c, 'termine', 0)))))), h('span.val', '›')),
         genre !== 'passe' && h('button.ligne', { 'data-nom': 'decaler-cycle', on: { click: () => panneauDecaler(id, ici) } }, picto('M4 12h13M12 6l6 6-6 6', { taille: 20 }), h('span.lib', T.decaler.titre, h('span.petit', T.decaler.sous)), h('span.val', '›')),
         genre !== 'passe' && h('button.ligne', { 'data-nom': 'fin-cycle', on: { click: () => ecranFinCycle(racine, id, ici) } }, picto('M6 6h12v12H6z', { taille: 20 }), h('span.lib', C.terminer, h('span.petit', C.terminerAide)), h('span.val', '›')),
         h('button.ligne', { on: { click: supprimerCycle } }, h('span.lib', { style: 'color:var(--echec-texte)' }, C.supprimer))))));

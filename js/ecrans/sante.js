@@ -75,10 +75,10 @@ export function ecranSante(racine, retour) {
             ep ? h('button.ligne', { on: { click: () => ficheEpisode(racine, ep.id, ici) } }, h('span.lib', String(lire(ep, 'titre', '')), h('span.petit', `${S.episode} · ${S.enCoursMot}`)), h('span.val', '›'))
               : h('button.ligne', { 'data-nom': 'ouvrir-episode', on: { click: () => editeurEpisode(racine, ici, { douleur: s.notes[0] }) } }, h('span.lib', S.ouvrirEpisode, h('span.petit', S.depuisDouleur)), h('span.val', '›')));
         })),
-      h('section.carte', { 'data-nom': 'episodes', style: 'gap:2px' }, h('b', S.episodes), !episodes.length ? h('span.petit', S.aucunEpisode)
+      h('section.carte', { 'data-nom': 'episodes', style: 'gap:2px' }, h('h2', S.episodes), !episodes.length ? h('span.petit', S.aucunEpisode)
         : h('div.lignes.lignes-plates', ...episodes.map(e => { const deb = Number(lire(e, 'debut', 0)), fin = Number(lire(e, 'fin', 0)); return h('button.ligne', { on: { click: () => ficheEpisode(racine, e.id, ici) } },
           h('span.lib', String(lire(e, 'titre', '')), h('span.petit', `${jma(deb)} · ${S.dureeJours(Math.max(1, Math.round(((fin || Date.now()) - deb) / JOUR)))}`)), h('span.mot', { class: fin ? 'stable' : 'surveiller' }, fin ? S.termine : S.enCoursMot), h('span.val', '›')); }))),
-      zones.length > 0 && h('section.carte', h('b', S.parZone), ...zones.map(z => h('div.ligne-zone', h('span', T.seance.zones[/** @type {'doigts'} */ (z.zone)] ?? z.zone), h('span.barre-obj.douleur', h('span', { style: `width:${Math.round((z.n + z.episodes) / max * 100)}%` })), h('span.petit', S.nFois(z.n, z.episodes))))),
+      zones.length > 0 && h('section.carte', h('h2', S.parZone), ...zones.map(z => h('div.ligne-zone', h('span', T.seance.zones[/** @type {'doigts'} */ (z.zone)] ?? z.zone), h('span.barre-obj.douleur', h('span', { style: `width:${Math.round((z.n + z.episodes) / max * 100)}%` })), h('span.petit', S.nFois(z.n, z.episodes))))),
       h('p.petit.prive', picto(PICTOS.cadenas, { taille: 13 }), S.prive))));
 }
 
@@ -145,7 +145,7 @@ export function ficheEpisode(racine, id, retour) {
           ...lignes.map((l, i) => point(S.sortes[l.sorte] ?? l.sorte, [jma(l.date), l.texte].filter(Boolean).join(' · '), () => etape(i))),
           fin > 0 && point(S.fin, [jma(fin), S.dureeJours(Math.max(1, Math.round((fin - deb) / JOUR)))].join(' · '), null)),
         h('button.btn.tonal', { 'data-nom': 'plus-etape', on: { click: () => etape() } }, S.plusEtape)),
-      h('section.carte', { style: 'gap:4px' }, h('b', S.exercices), h('span.petit', S.exercicesAide),
+      h('section.carte', { style: 'gap:4px' }, h('h2', S.exercices), h('span.petit', S.exercicesAide),
         h('div.lignes.lignes-plates', ...fiches.map(f => h('div.ligne-batterie', h('button.ligne', { on: { click: () => ecranFiche(racine, f.id, ici) } }, h('span.lib', f.nom, h('span.petit', S.fois(f.dates.filter(x => x >= isoJour(deb) && (!fin || x <= isoJour(fin))).length))), h('span.val', '›')),
           h('button.btn.petit-btn.discret', { 'aria-label': S.retirerExercice(f.nom), on: { click: async () => { await changer(coffre.trouver(id) ?? e, { exercices: exos.filter(x => x !== f.id) }); ici(); } } }, '✕')))),
         h('button.btn.ajout.petit-btn', { style: 'align-self:flex-start', on: { click: () => choisirExercice(async (_, idf) => { await changer(coffre.trouver(id) ?? e, { exercices: [...new Set([...exos, idf])] }); ici(); }) } }, S.plusExercice)),
@@ -186,6 +186,6 @@ export function ecranEtat(racine, retour) {
       pointsJour('heures', jours).length > 0 && carte('heures', E.heures, 'nuit', null, dec(' h')),
       opts.includes('fc') && carte('fc', T.jour.opts.fc[0], 'tests', null, dec(' bpm')), opts.includes('poids') && carte('poids', T.jour.opts.poids[0], 'tests', null, dec(' kg')),
       opts.includes('motivation') && carte('motivation', T.jour.opts.motivation[0], 'forme', [1, 5], dec(' / 5')), opts.includes('stress') && carte('stress', T.jour.opts.stress[0], 'nuit', [1, 5], dec(' / 5')),
-      cycle > 0 && h('section.carte', h('b', E.cycle), h('span', E.jourDuCycle(cycle))),
+      cycle > 0 && h('section.carte', h('h2', E.cycle), h('span', E.jourDuCycle(cycle))),
       h('div.lignes', h('button.ligne', { 'data-nom': 'options-jour', on: { click: () => panneauOptions(ici) } }, h('span.lib', E.options, h('span.petit', E.optionsAide)), h('span.val', '›'))))));
 }

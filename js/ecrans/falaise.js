@@ -587,6 +587,6 @@ export function carteStyles(ps, styles) {
 }
 
 /** Les cotes proposées dans un critère, avec une cote de départ raisonnable. @param {Sorte} d @param {string} cote */
-export const coteDepart = (d, cote) => COMMUNE[d].includes(cote) ? cote : d === 'bloc' ? '6A' : '6a';
+export const coteDepart = (d, cote) => COMMUNE[d].find(c => c === cote) ?? COMMUNE[d].find(c => c.toLowerCase() === cote.toLowerCase()) ?? (d === 'bloc' ? '6A' : '6a');
 /** En salle ou en falaise (critère de Cap, feu vert ; Q352). @param {'salle'|'falaise'} lieu @param {(l: 'salle'|'falaise') => void} f */
 export const segLieu = (lieu, f) => lieu !== 'falaise' && !affiche('falaise') ? h('span', { hidden: true }) : h('div.segments', { role: 'group', 'aria-label': F.ou }, ...(/** @type {const} */ ([['salle', F.enSalle], ['falaise', F.enFalaise]])).map(([k, t]) => h('button', { 'aria-pressed': String(lieu === k), on: { click: () => f(k) } }, t)));

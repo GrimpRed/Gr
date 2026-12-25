@@ -209,7 +209,7 @@ export function lignePrevue(p, seances, f) {
   const lib = { aujourdhui: P.aujourdhuiCourt, avenir: P.prevu, sautee: P.sautee, passee: P.passee, 'en-cours': P.enCours, faite: P.fait }[st];
   return h('button.ligne-fil.prevue', { class: st, on: { click: f } },
     lettreAct(act),
-    h('span.corps-fil', h('b', `${nomAct(act)} · ${titrePrevue(p)}`), h('span.petit', infos.join(' · '))),
+    h('span.corps-fil', h('b', titrePrevue(p)), h('span.petit', infos.join(' · '))),
     rondSource(p),
     h('span.etat-fil', { class: st }, lib),
     h('span.fleche', '›'));

@@ -2,6 +2,8 @@
 // Le texte passe toujours par textContent (jamais innerHTML) : aucun risque
 // d'injection, même avec un nom de salle bizarre.
 
+import { signeDe } from './signes.js';
+
 /**
  * @typedef {Record<string, unknown> & {class?: string, style?: string, on?: Record<string, (e: any) => void>}} Attributs
  * @typedef {Node|string|number|null|undefined|false} Enfant
@@ -30,7 +32,14 @@ export function h(balise, attrs, ...enfants) {
     enfants.unshift(/** @type {Enfant} */ (attrs));
   }
   ajouter(el, enfants);
+  if (nom === 'h2' || classes.includes('ligne-titre-carte') || classes.includes('tete-stat')) poserSigne(el);
   return el;
+}
+
+/** 1.5.3 (R31) : le signe du titre d'une carte ; la feuille de style ne le montre que dans une carte. @param {HTMLElement} el */
+function poserSigne(el) {
+  const titre = el.tagName === 'H2' ? el.firstChild?.textContent : el.querySelector(':scope > b')?.textContent;
+  if (titre) el.prepend(h('span.signe-titre', { 'aria-hidden': 'true' }, picto(signeDe(titre), { taille: 17, trait: 2.2 })));
 }
 
 /**
@@ -95,7 +104,8 @@ export const PICTOS = {
 /**
  * B26 (1.0.3, Red) : les écrans ouverts l'un sur l'autre, avec leur défilement. Le même écran
  * redessiné ne bouge pas ; un écran neuf s'ouvre en haut (R5) ; un retour retrouve sa place.
- * @type {Array<{cle: string, y: number}>}
+ * 1.5.3 (R35) : chacun garde aussi son nom, pour écrire le chemin (« Plan › Cycle ») au-dessus du titre.
+ * @type {Array<{cle: string, y: number, noms: string[]}>}
  */
 const pile = [];
 
@@ -110,6 +120,7 @@ const laisses = new Map();
 export function changerOnglet(enHaut = false) {
   const haut = pile[pile.length - 1];
   if (haut) laisses.set(haut.cle, window.scrollY);
+  if (haut && pile[0] !== haut) laisses.set(pile[0].cle, pile[0].y);   // 1.5.3 : on quitte une fiche par la barre du bas
   pile.length = 0;
   versLeHaut = enHaut;
 }
@@ -124,26 +135,61 @@ function cleEcran(racine) {
   const e = /** @type {HTMLElement|null} */ (racine.querySelector('.ecran'));
   if (!e) return '';
   if (e.dataset.ecran) return e.dataset.ecran;
-  if (e.dataset.onglet) return `${e.dataset.onglet}|${e.querySelector('.segments[data-nom^="vues"] [aria-pressed="true"]')?.textContent ?? ''}`;
+  if (e.dataset.onglet) return `${e.dataset.onglet}|${e.querySelector('[data-nom^="vues"] [aria-pressed="true"]')?.textContent ?? ''}`;
   return e.querySelector('h1')?.textContent ?? '';
 }
 
+/** Le nom d'un écran dans le chemin : son titre ; pour un onglet, sa page aussi. @param {HTMLElement} racine @returns {string[]} */
+function nomsEcran(racine) {
+  const e = /** @type {HTMLElement|null} */ (racine.querySelector('.ecran'));
+  const titre = e?.dataset.nomChemin ?? e?.querySelector('h1')?.textContent ?? '';
+  return [titre, e?.dataset.onglet ? e.querySelector('[data-nom^="vues"] [aria-pressed="true"]')?.textContent ?? '' : ''].filter(Boolean);
+}
+
+/**
+ * 1.5.3 (R35, Red : « on ne sait pas très bien où on est ») : le chemin au-dessus du titre, et la barre du bas qui reste
+ * quand la page n'a pas ses propres boutons en bas.
+ * @param {HTMLElement} racine
+ */
+function situer(racine) {
+  const e = /** @type {HTMLElement|null} */ (racine.querySelector('.ecran')), tete = /** @type {HTMLElement|null} */ (e?.querySelector(':scope > header.entete') ?? null);
+  if (!e || e.dataset.onglet || e.matches('.nuit, .seance, .en-marche')) return;
+  const titre = tete?.querySelector(':scope > h1, :scope > .titres'), retour = tete?.querySelector(':scope > button.icone')?.textContent?.trim() === '‹';
+  if (!tete || !titre || !retour) return;
+  const avant = pile.slice(0, -1).flatMap(x => x.noms);
+  if (avant.length && !tete.querySelector('.chemin')) {
+    const court = (/** @type {string} */ t) => t.length > 24 ? `${t.slice(0, 23).trimEnd()}…` : t;
+    const noms = avant.length > 2 ? [avant[0], '…', avant[avant.length - 1]] : avant;
+    const chemin = h('span.chemin', noms.map(court).join(' › '));
+    if (titre.matches('h1')) { const boite = h('div.titres'); titre.replaceWith(boite); boite.append(chemin, titre); } else titre.prepend(chemin);
+    // le bouton dit où il ramène (lu par VoiceOver)
+    const b = tete.querySelector(':scope > button.icone'); b?.setAttribute('aria-label', `${b.getAttribute('aria-label') ?? ''} : ${avant[avant.length - 1]}`);
+  }
+  // une page où l'on écrit garde ses propres boutons : la barre du bas ferait partir sans enregistrer
+  if (barreDuBas && avant.length && !e.querySelector('.bas, .onglets, .btn.principal, textarea, select, input:not([type="search"])')) e.append(barreDuBas());
+}
+/** @type {(() => HTMLElement)|null} */
+let barreDuBas = null;
+/** Donnée par l'écran principal, retirée au verrouillage. @param {(() => HTMLElement)|null} f */
+export function fixerBarre(f) { barreDuBas = f; }
+
 /**
  * Où placer l'écran qui vient d'être dessiné. @param {string} cle @param {number} avant défilement de l'écran quitté
+ * @param {string[]} noms
  * @returns {number}
  */
-function position(cle, avant) {
+function position(cle, avant, noms) {
   const haut = pile[pile.length - 1];
   if (haut) haut.y = avant;
   if (!cle) return 0;   // attente, verrou : rien à retenir
   const i = pile.findIndex(x => x.cle === cle);
-  if (i >= 0) { pile.length = i + 1; return pile[i].y; }
+  if (i >= 0) { pile.length = i + 1; pile[i].noms = noms; return pile[i].y; }
   // une autre vue ou étape du même écran s'ouvre en haut
   if (haut && haut.cle.split('|')[0] === cle.split('|')[0]) pile.pop();
   const y = !haut && !versLeHaut ? laisses.get(cle) ?? 0 : 0;
   versLeHaut = false;
   laisses.delete(cle);
-  pile.push({ cle, y });
+  pile.push({ cle, y, noms });
   return y;
 }
 
@@ -156,7 +202,11 @@ export function afficher(racine, ...contenu) {
   const avant = window.scrollY;
   racine.replaceChildren();
   ajouter(racine, contenu);
-  window.scrollTo(0, position(cleEcran(racine), avant));
+  const y = position(cleEcran(racine), avant, nomsEcran(racine));
+  if (racine.querySelector('.ecran.nuit, .verrou')) barreDuBas = null;
+  situer(racine);
+  document.documentElement.style.setProperty('--haut-entete', `${/** @type {HTMLElement|null} */ (racine.querySelector('.ecran > header.entete'))?.offsetHeight ?? 60}px`);
+  window.scrollTo(0, y);
   // retour de Red (14/12) : un écran sur fond nuit le garde jusque sous l'heure et la batterie (H8)
   const nuit = !!racine.querySelector('.ecran.nuit');
   document.documentElement.classList.toggle('fond-nuit', nuit);
@@ -170,7 +220,7 @@ const ouverts = new Set();
 /** Retient de quoi fermer ; renvoie la même fermeture, qui s'oublie toute seule. @param {() => void} f */
 export function retenir(f) { const fermer = () => { ouverts.delete(fermer); f(); }; ouverts.add(fermer); return fermer; }
 /** 1.5.1 (AU2) : au verrouillage, rien de privé ne reste affiché par-dessus l'écran du code. */
-export function fermerTout() { for (const f of [...ouverts]) f(); document.querySelectorAll('body > .voile, body > .panneau, body > .message').forEach(x => x.remove()); }
+export function fermerTout() { for (const f of [...ouverts]) f(); document.querySelectorAll('body > .voile, body > .panneau, body > .menu-filtres, body > .message').forEach(x => x.remove()); }
 
 /**
  * Petit message en bas de l'écran (3 s ; 5 s avec « Annuler » ; 8 s s'il est important ; jamais après un passage en séance).

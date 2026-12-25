@@ -59,7 +59,7 @@ export function ecranBibliotheque(racine, retour, o = {}) {
     zone.replaceChildren(...[
       h('div.segments', { role: 'group', 'aria-label': B.discipline }, ...Object.entries(B.disciplines).map(([k, x]) => h('button', { 'aria-pressed': String(filtre.discipline === k), on: { click: bascule({ discipline: filtre.discipline === k ? '' : k }) } }, x))),
       h('div.segments', { role: 'group', 'aria-label': B.niveau }, ...B.niveaux.map((x, i) => h('button', { 'aria-pressed': String(filtre.niveau === i + 1), on: { click: bascule({ niveau: filtre.niveau === i + 1 ? 0 : i + 1 }) } }, x))),
-      h('section.carte', { style: 'gap:8px' }, h('b', B.monSuivi), h('div.boites', { style: 'grid-template-columns:1fr 1fr' }, ...ETATS.map(e => h('button.boite', { 'aria-pressed': String(filtre.etat === e), style: 'min-height:44px', on: { click: bascule({ etat: filtre.etat === e ? '' : e }) } }, `${B.etats[e]} ${nb[e]}`))),
+      h('section.carte', { style: 'gap:8px' }, h('h2', B.monSuivi), h('div.boites', { style: 'grid-template-columns:1fr 1fr' }, ...ETATS.map(e => h('button.boite', { 'aria-pressed': String(filtre.etat === e), style: 'min-height:44px', on: { click: bascule({ etat: filtre.etat === e ? '' : e }) } }, `${B.etats[e]} ${nb[e]}`))),
         h('div.boites', { style: 'grid-template-columns:1fr 1fr' }, h('button.boite', { 'aria-pressed': String(filtre.favori), style: 'min-height:44px', on: { click: bascule({ favori: !filtre.favori }) } }, `★ ${B.favoris} ${toutes.filter(x => x.favori).length}`),
           h('button.boite', { 'aria-pressed': String(!!filtre.qualite), style: 'min-height:44px', on: { click: () => roue(B.qualites, [{ valeurs: [{ v: '', t: '—' }, ...QUALITES.map(q => ({ v: q, t: T.capacites.qualites[q] }))], choix: filtre.qualite }], ([q]) => { filtre = { ...filtre, qualite: String(q) }; dessiner(); }) } }, filtre.qualite ? T.capacites.qualites[/** @type {'doigts'} */ (filtre.qualite)] : B.qualites.split(' ')[0] + '…'))),
       actif() && h('div.ligne-titre-carte', h('span.petit', B.nFiches(l.length)), h('button.btn.petit-btn', { on: { click: () => { filtre = f0(); champ.value = ''; dessiner(); } } }, B.toutEffacer)),
@@ -88,7 +88,7 @@ export function ecranFiche(racine, id, retour) {
   const ici = () => ecranFiche(racine, id, retour);
   const auj = isoJour(Date.now());
   const faitAuj = f.dates.includes(auj);
-  const bloc = (/** @type {string} */ titre, /** @type {string} */ texte) => texte ? h('section.carte', { style: 'gap:4px' }, h('b', titre), h('span', { style: 'white-space:pre-line;line-height:1.5' }, texte)) : null;
+  const bloc = (/** @type {string} */ titre, /** @type {string} */ texte) => texte ? h('section.carte', { style: 'gap:4px' }, h('h2', titre), h('span', { style: 'white-space:pre-line;line-height:1.5' }, texte)) : null;
   const suite = f.ensuite ? toutes.find(x => normal(x.nom) === normal(f.ensuite)) : undefined;
   const faire = async () => {
     /** @type {string[]} */
@@ -112,8 +112,8 @@ export function ecranFiche(racine, id, retour) {
         h('div.boites', { style: 'grid-template-columns:1fr 1fr', role: 'group', 'aria-label': B.monSuivi }, ...ETATS.map(e => h('button.boite', { 'aria-pressed': String(f.etat === e), style: 'min-height:44px', on: { click: async () => { await suivre(f, { etat: e }); ici(); } } }, B.etats[e]))),
         h('button.btn.tonal', { 'data-nom': 'fait-aujourdhui', 'aria-pressed': String(faitAuj), on: { click: faire } }, faitAuj ? B.dejaAujourdhui : B.faitAujourdhui)),
       bloc(B.dose, f.dose), bloc(B.reussi, f.reussi), bloc(B.but, f.but), bloc(B.comment, f.comment), bloc(B.securite, f.securite), bloc(B.erreurs, f.erreurs), bloc(B.facile, f.facile), bloc(B.difficile, f.difficile),
-      f.depuis ? h('section.carte', { style: 'gap:4px' }, h('b', B.depuis), h('span', f.depuis), h('span.petit', B.depuisAide)) : null,
-      f.qualites.length > 0 && h('section.carte', { style: 'gap:8px' }, h('b', B.qualites), h('div.rangee', { style: 'gap:6px' }, ...f.qualites.map(q => h('span.mot.stable', T.capacites.qualites[/** @type {'doigts'} */ (q)] ?? q))), f.tests.length > 0 && h('span.petit', `${B.tests} : ${f.tests.join(', ')}`)),
+      f.depuis ? h('section.carte', { style: 'gap:4px' }, h('h2', B.depuis), h('span', f.depuis), h('span.petit', B.depuisAide)) : null,
+      f.qualites.length > 0 && h('section.carte', { style: 'gap:8px' }, h('h2', B.qualites), h('div.rangee', { style: 'gap:6px' }, ...f.qualites.map(q => h('span.mot.stable', T.capacites.qualites[/** @type {'doigts'} */ (q)] ?? q))), f.tests.length > 0 && h('span.petit', `${B.tests} : ${f.tests.join(', ')}`)),
       suite && h('div.lignes', h('button.ligne', { on: { click: () => ecranFiche(racine, suite.id, ici) } }, h('span.lib', h('span.petit', B.ensuite), suite.nom), h('span.val', '›'))))));
 }
 

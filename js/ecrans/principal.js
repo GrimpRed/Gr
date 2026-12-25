@@ -3,7 +3,7 @@
 // commencer une séance ; pendant une séance, il montre le chrono et y ramène.
 // 0.3 : Cap (objectifs, saisons). 1.1 : Moi (état, capacités, santé, exercices ; Outils dans son ⋯).
 
-import { h, afficher, picto, PICTOS, changerOnglet } from './dom.js';
+import { h, afficher, picto, PICTOS, changerOnglet, fixerBarre } from './dom.js';
 import { T } from '../textes.js';
 import { demarrerSeance, ecranSeance } from './seance.js';
 import { ecranBilan } from './bilan.js';
@@ -39,8 +39,10 @@ export function afficherPrincipal(racine, onglet = 'plan', actions) {
     moi: () => ongletMoi(racine, { revenir: () => aller('moi'), effacer, ouvrirSeance })
   };
 
+  /** 1.5.3 (R35) : la même barre sous les fiches ; un toucher y ramène à l'onglet, là où on l'avait laissé. @param {boolean} [fiche] */
+  const barre = (fiche = false) => {
   /** @param {Onglet} o @param {string} lib @param {string} ico */
-  const bouton = (o, lib, ico) => h('button', { 'aria-current': o === onglet ? 'page' : undefined, 'data-onglet': o, on: { click: () => { changerOnglet(o === onglet); aller(o); } } },
+  const bouton = (o, lib, ico) => h('button', { 'aria-current': o === onglet ? 'page' : undefined, 'data-onglet': o, on: { click: () => { changerOnglet(!fiche && o === onglet); aller(o); } } },
     h('span.pastille', picto(ico, { taille: 22 })), lib);
 
   const enCours = seanceEnCours();
@@ -57,11 +59,14 @@ export function afficherPrincipal(racine, onglet = 'plan', actions) {
     on: { click: () => { if (enCours) { ouvrirSeance(enCours.id); return; } demarrerSeance(s => ouvrirSeance(s.id)); } }
   }, enCours ? chrono : picto(PICTOS.lancer, { taille: 28, plein: true, trait: 1.5 }));
 
-  afficher(racine, h('section.ecran', { 'data-onglet': onglet }, ...vues[onglet](),
-    h('nav.onglets', { 'aria-label': T.onglets.titre },
-      bouton('cap', T.onglets.cap, PICTOS.cap),
-      bouton('plan', T.onglets.plan, PICTOS.plan),
-      h('span.place-centre', centre),
-      bouton('carnet', T.onglets.carnet, PICTOS.carnet),
-      bouton('moi', T.onglets.moi, PICTOS.moi))));
+  return h('nav.onglets', { 'aria-label': T.onglets.titre },
+    bouton('cap', T.onglets.cap, PICTOS.cap),
+    bouton('plan', T.onglets.plan, PICTOS.plan),
+    h('span.place-centre', centre),
+    bouton('carnet', T.onglets.carnet, PICTOS.carnet),
+    bouton('moi', T.onglets.moi, PICTOS.moi));
+  };
+
+  fixerBarre(() => barre(true));
+  afficher(racine, h('section.ecran', { 'data-onglet': onglet }, ...vues[onglet](), barre()));
 }

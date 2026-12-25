@@ -1,6 +1,6 @@
 // Écrit par outils/construire.mjs : ne pas modifier à la main.
 // Garde l'app hors ligne. Aucune donnée personnelle ne passe ici : seulement les fichiers de l'app.
-const CACHE = 'gr-1.5.2';
+const CACHE = 'gr-1.5.3';
 const FICHIERS = [
   "./",
   "./css/app.css",
@@ -27,6 +27,7 @@ const FICHIERS = [
   "./js/ecrans/cap.js",
   "./js/ecrans/capacites.js",
   "./js/ecrans/carnet.js",
+  "./js/ecrans/champdate.js",
   "./js/ecrans/coachs.js",
   "./js/ecrans/code.js",
   "./js/ecrans/competition.js",
@@ -36,6 +37,7 @@ const FICHIERS = [
   "./js/ecrans/encours.js",
   "./js/ecrans/engros.js",
   "./js/ecrans/falaise.js",
+  "./js/ecrans/filtres.js",
   "./js/ecrans/fincycle.js",
   "./js/ecrans/grandevoie.js",
   "./js/ecrans/graphes.js",
@@ -61,6 +63,7 @@ const FICHIERS = [
   "./js/ecrans/sauvegarde.js",
   "./js/ecrans/seance.js",
   "./js/ecrans/secours.js",
+  "./js/ecrans/signes.js",
   "./js/ecrans/stats.js",
   "./js/ecrans/tests.js",
   "./js/ecrans/tuile.js",

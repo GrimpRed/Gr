@@ -52,7 +52,7 @@ export function ecranNoterDoigts(racine, retour, o = {}) {
     suitesEnCours(mesDouleurs()).some(x => x.zone === 'doigts') && h('div.rappel', { 'data-nom': 'douleur-doigts', style: 'padding:10px 12px' }, h('b', D.douleurEnCours)),
     h('section.carte', { style: 'gap:2px' }, h('div.ligne-titre-carte', h('b', D.suspensions), h('span.petit', o.existante ? '' : avant ? D.commeAvant : D.regler)), ...(/** @type {const} */ (['prise', 'duree', 'series', 'poids'])).map(reglage)),
     !o.existante && h('button.btn.contour', { 'data-nom': 'minuteur-doigts', on: { click: () => { preparerIntervalles({ travail: v.duree, pause: 120, series: v.series }); ecranMinuteur(racine, () => { afficherEcran(); }); } } }, D.minuteur(v.series, v.duree)),
-    h('section.carte', { style: 'gap:8px' }, h('b', D.mal), h('div.segments', { role: 'group', 'aria-label': D.mal }, h('button', { 'aria-pressed': String(!mal), on: { click: () => { mal = false; dessiner(); } } }, D.non),
+    h('section.carte', { style: 'gap:8px' }, h('h2', D.mal), h('div.segments', { role: 'group', 'aria-label': D.mal }, h('button', { 'aria-pressed': String(!mal), on: { click: () => { mal = false; dessiner(); } } }, D.non),
       h('button', { 'aria-pressed': String(mal), on: { click: () => panneauDouleur(s?.id ?? '', () => { mal = true; dessiner(); }, enCours || !s ? undefined : heure(), 'doigts') } }, D.oui)), h('span.petit', D.malAide)),
     o.existante && h('button.btn.danger.moyen', { on: { click: async () => { const r = await supprimer([/** @type {Element} */ (o.existante)]); retour(); message(D.supprimee, { annuler: async () => { await r(); retour(); } }); } } }, D.supprimer)
   ].filter(x => x instanceof Node));
@@ -88,7 +88,7 @@ export function ecranDoigts(racine, retour) {
     h('div.contenu',
       h('section.carte', { 'data-nom': 'doigts-semaine', style: 'gap:4px' }, h('div.ligne-titre-carte', h('b', D.cetteSemaine), pastilleMot(e.mot)), h('b.grand-chiffre', D.s(e.s)),
         h('span', `${e.jours ? D.enSeances(e.jours) : D.rien}${e.pct !== null && e.s ? D.compare(e.pct) : ''}`), h('span.petit', e.enCours ? D.enCours : e.pct === null ? D.tropTot : D.seuil)),
-      l.length > 0 && h('section.carte', { style: 'gap:8px' }, h('b', D.parSemaine), h('div.barres-doigts', { role: 'img', 'aria-label': D.aria(sem.map(x => `${D.semaineN(x.num)} : ${x.s}`).join(', ')) }, ...sem.map((x, i) => h('span', { class: i === sem.length - 1 ? 'cette' : '' }, h('b', String(x.s)), h('i', { style: `height:${Math.max(2, Math.round(x.s / max * 84))}px` }), h('span.petit', D.semaineN(x.num))))), h('span.petit', D.legende)),
+      l.length > 0 && h('section.carte', { style: 'gap:8px' }, h('h2', D.parSemaine), h('div.barres-doigts', { role: 'img', 'aria-label': D.aria(sem.map(x => `${D.semaineN(x.num)} : ${x.s}`).join(', ')) }, ...sem.map((x, i) => h('span', { class: i === sem.length - 1 ? 'cette' : '' }, h('b', String(x.s)), h('i', { style: `height:${Math.max(2, Math.round(x.s / max * 84))}px` }), h('span.petit', D.semaineN(x.num))))), h('span.petit', D.legende)),
       h('div.lignes', ...jours.map(j => h('button.ligne', { on: { click: () => ouvrir(j) } }, h('span.lib', dateCourte(j.jour), h('span.petit', j.notes.map(phraseSuspension).join(D.puis))), h('span.val', '›'))), !jours.length && h('div.ligne', h('span.lib', D.vide)),
         h('button.ligne', { on: { click: () => ecranSante(racine, ici) } }, h('span.lib', D.douleurs, h('span.petit', maux ? D.nDouleurs(maux) : D.aucuneDouleur)), h('span.val', '›'))),
       h('section.carte.creuse', h('span.petit', D.aPart)),

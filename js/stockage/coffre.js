@@ -202,6 +202,7 @@ export async function retirerFaceId() {
 /** Ferme : oublie la clé et les données déchiffrées. */
 export function fermer() {
   cle = null;
+  brouillons = {};
   rev++;
   elements.clear();
   ouvertes.clear();
@@ -225,6 +226,7 @@ async function charger() {
   // 0.2 : l'année suivante aussi, pour les séances prévues d'un cycle qui passe le 1er janvier
   // (presque vide d'habitude : il n'y a que du prévu)
   for (const n of debut ? [0, a - 1, a, a + 1] : [0, a, a + 1]) await ouvrirAnnee(n);
+  await lireBrouillons();
 }
 
 /**
@@ -327,6 +329,28 @@ export async function importer(recus) {
 export async function garderResumes(resumes) {
   if (!cle) return;
   await B.ecrireMeta('resumes', await C.chiffrerObjet(cle, 'meta:resumes', resumes));
+}
+
+/**
+ * 1.5.3 (R37) : les cycles commencés dans l'assistant et pas encore enregistrés, chiffrés comme le reste. Ils survivent au
+ * verrouillage ; ni dans la sauvegarde, ni dans l'export : ce n'est pas encore du plan. Clé : l'id du cycle modifié, '' pour un nouveau.
+ * @type {Record<string, any>}
+ */
+let brouillons = {};
+export const lesBrouillons = () => brouillons;
+/** Une écriture après l'autre : la dernière l'emporte. */
+let ecriture = Promise.resolve();
+/** @param {string} id @param {unknown} valeur null : l'oublier */
+export function garderBrouillon(id, valeur) {
+  if (!cle) return Promise.resolve();
+  const k = cle, { [id]: _, ...reste } = brouillons;
+  brouillons = valeur ? { ...reste, [id]: structuredClone(valeur) } : reste;
+  const tous = brouillons;
+  ecriture = ecriture.then(async () => { await B.ecrireMeta('brouillons', await C.chiffrerObjet(k, 'meta:brouillons', tous)); }).catch(() => {});
+  return ecriture;
+}
+async function lireBrouillons() {
+  try { const m = await B.lireMeta('brouillons'); brouillons = m && cle ? /** @type {any} */ (await C.dechiffrerObjet(cle, 'meta:brouillons', m)) ?? {} : {}; } catch { brouillons = {}; }
 }
 
 /** @returns {Promise<any>} */

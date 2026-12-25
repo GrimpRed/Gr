@@ -1,7 +1,7 @@
 // La fin d'un cycle (Gᴿ 1.5, Q426.2, toile page 29, Rec5) : ce qui s'est passé, une proposition s'il y en a une, et le
 // choix de l'athlète (continuer, prolonger, terminer, pause), daté et gardé dans le cycle. Rien n'est coché d'avance.
 
-import { h, afficher, message } from './dom.js';
+import { h, afficher, message, panneau } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, supprimer } from '../session.js';
@@ -13,7 +13,7 @@ import { COMMUNE } from '../noyau/echelles.js';
 import { lundi } from '../noyau/calculs.js';
 import { suites, suitesEnCours } from '../noyau/surveiller.js';
 import { gabaritParDefaut } from '../noyau/modeles.js';
-import { affiche, date, mesCycles, mesDouleurs, mesReussites, mesSeances, nomCycle, pastilleMot, prevuesDu, signaux, sourceDe } from './plancommun.js';
+import { affiche, date, dateCourte, mesCycles, mesDouleurs, mesReussites, mesSeances, nomCycle, pastilleMot, prevuesDu, signaux, sourceDe } from './plancommun.js';
 import { assistant, ecrireBilanCycle, ficheCycle } from './assistant.js';
 import { analyse } from './stats.js';
 
@@ -25,6 +25,15 @@ const feuxDe = (c) => { const ps = mesReussites(); return (/** @type {import('..
 const tousVerts = (/** @type {Element} */ c) => { const f = feuxDe(c); return f.length > 0 && f.every(Boolean); };
 /** Les cycles dont la suite attend un choix. */
 export const finsADecider = () => mesCycles().map(c => ({ c, verts: tousVerts(c) })).filter(x => R.finADecider(x.c, x.verts));
+
+/** 1.5.3 (R38) : rouvre un cycle terminé trop tôt ; ses séances reviennent. @param {string} id @returns {Promise<number>} combien reviennent, -1 si ce n'est pas possible */
+export async function rouvrir(id) {
+  const c = coffre.trouver(id), r = c && PL.rouvrirCycle(c, coffre.tous());
+  if (!c || !r) return -1;
+  await changer(c, r.valeurs);
+  for (const p of r.reviennent) await changer(p, { supprime: false });
+  return r.reviennent.length;
+}
 
 /** Le jour, écrit. @param {number} t */
 const jour = (t) => date(t, { day: 'numeric', month: 'long' });
@@ -49,12 +58,23 @@ export function ecranFinCycle(racine, id, retour, etat = { semaines: 1, raison: 
   /** Arrêter là : le cycle est daté, et ce qui restait prévu part du plan. */
   const arreter = async () => {
     await changer(coffre.trouver(id) ?? c, { termine: Date.now() });
-    const auj = PL.minuit(Date.now()), reste = prevuesDu(c).filter(p => Number(lire(p, 'jour', 0)) >= auj && !['faite', 'en-cours'].includes(PL.statut(p, mesSeances())));
+    const reste = PL.quiPartent(prevuesDu(c), mesSeances());
     if (reste.length) await supprimer(reste);
   };
+  const arrete = () => etat.choix === 'terminer' || etat.choix === 'pause' || (etat.choix === 'continuer' && Date.now() < PL.plusJours(fin, -7));
+  // 1.5.3 (R38) : dire combien de séances partent, et lesquelles, avant qu'elles partent
+  const demander = () => {
+    if (!etat.choix) { err.textContent = F.choisir; return; }
+    const reste = arrete() ? PL.quiPartent(prevuesDu(c), mesSeances()) : [];
+    if (!reste.length) { void enregistrer(); return; }
+    const jours = reste.map(p => dateCourte(Number(lire(p, 'jour', 0))));
+    panneau(F.confirmer, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, h('b', F.partent(reste.length)), ` ${jours.length > 6 ? F.etAutres(jours.slice(0, 5).join(', '), jours.length - 5) : jours.join(', ')}.`), h('span.petit', F.rouvrirAide),
+      h('div.rangee', h('button.btn', { on: { click: fermer } }, T.cycle.annuler), h('button.btn.principal', { 'data-nom': 'confirmer-fin', on: { click: () => { fermer(); void enregistrer(); } } }, F.choix[/** @type {'terminer'} */ (etat.choix)][0]))]);
+  };
+  const annuler = async () => { await rouvrir(id); retour(); };
   const enregistrer = async () => {
     const k = etat.choix;
-    if (!k) { err.textContent = F.choisir; return; }
+    if (!k) return;
     /** @type {import('../noyau/recos.js').Decision} */
     const d = { choix: k, semaines: avecDuree ? etat.semaines : 0, raison: etat.raison.trim(), date: Date.now() };
     await changer(coffre.trouver(id) ?? c, { decisions: [...R.decisionsDe(c), d] });
@@ -64,8 +84,8 @@ export function ecranFinCycle(racine, id, retour, etat = { semaines: 1, raison: 
       for (const v of r.creer) await ajouter('prevue', { ...v, cycle: id });
       message(F.prolonge(jour(PL.plusJours(debut, 7 * semainesApres - 1)))); retour(); return;
     }
-    if (k === 'pause') { await arreter(); message(F.pauseOk(jour(PL.plusJours(d.date, 7 * d.semaines)))); retour(); return; }
-    if (k === 'terminer') { await arreter(); message(F.termine); retour(); return; }
+    if (k === 'pause') { await arreter(); retour(); message(F.pauseOk(jour(PL.plusJours(d.date, 7 * d.semaines))), { annuler }); return; }
+    if (k === 'terminer') { await arreter(); retour(); message(F.termine, { annuler }); return; }
     // continuer : la dernière semaine va au bout ; avant, le cycle s'arrête aujourd'hui
     if (Date.now() < PL.plusJours(fin, -7)) await arreter();
     const suivant = mesCycles().find(y => y.id !== id && PL.genreCycle(y) !== 'passe' && Number(lire(y, 'debut', 0)) >= debut);
@@ -89,5 +109,5 @@ export function ecranFinCycle(racine, id, retour, etat = { semaines: 1, raison: 
         h('label.champ', F.pourquoi, raison)),
       h('div.lignes', src.coach && h('button.ligne', { 'data-nom': 'fin-ressenti', on: { click: () => ecrireBilanCycle(c, ici, 'ressenti') } }, h('span.lib', F.avec(src.nom), h('span.petit', F.avecAide)), h('span.val', '›')),
         h('button.ligne', { 'data-nom': 'fin-bilan', on: { click: () => ecrireBilanCycle(c, ici, 'bilan') } }, h('span.lib', F.bilan, h('span.petit', F.bilanAide)), h('span.val', '›')))),
-    h('div.bas', err, h('div.rangee', h('button.btn', { on: { click: retour } }, F.plusTard), h('button.btn.principal', { 'data-nom': 'enregistrer-fin', on: { click: enregistrer } }, T.enregistrer)))));
+    h('div.bas', err, h('div.rangee', h('button.btn', { on: { click: retour } }, F.plusTard), h('button.btn.principal', { 'data-nom': 'enregistrer-fin', on: { click: demander } }, T.enregistrer)))));
 }

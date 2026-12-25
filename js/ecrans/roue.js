@@ -14,7 +14,8 @@ const HAUT = 40;
  *   entetes : un petit titre au-dessus de chaque colonne (DU · AU) ; raccourcis : choix tout faits sous la roue (0.7.2)
  */
 export function roue(titre, colonnes, ok, o = {}) {
-  const voile = h('div.voile', { on: { click: () => fermer() } });
+  // 1.5.3 (R36) : la roue passe devant le panneau déjà ouvert ; rien derrière elle ne se touche avant OK ou Annuler
+  const voile = h('div.voile.voile-roue', { on: { click: () => fermer() } });
   const fermer = retenir(() => { voile.remove(); boite.remove(); });
   const { index, cols, placer } = colonnesDe(titre, colonnes);
   const boite = h('section.panneau.roue', { role: 'dialog', 'aria-modal': 'true', 'aria-label': titre },

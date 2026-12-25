@@ -7,6 +7,7 @@
 // « En gros », fin de séance → bilan. Jamais de message après un passage.
 
 import { ICO } from './tuiles.js';
+import { barreFiltres, rienQue } from './filtres.js';
 import { h, afficher, picto, PICTOS, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
@@ -366,6 +367,9 @@ export function ecranSeance(racine, id, nav, vue = {}) {
     retenter: b => { const e = essaisDe(b); return e.some(p => lire(p, 'resultat') === 'echec') && !e.some(p => lire(p, 'resultat') === 'ok'); }
   };
   const filtre = vue.filtre && FILTRES[vue.filtre] && (vue.filtre !== 'macote' || iNiveau >= 0) ? FILTRES[vue.filtre] : null;
+  /** @type {Record<string, string>} */
+  const nomsFiltres = { macote: X.filtreMaCote, projets: X.filtreProjets, jamais: X.filtreJamais, retenter: X.filtreRetenter };
+  const choixFiltre = (/** @type {string} */ k) => ({ k, lib: nomsFiltres[k], n: tousBlocs.filter(FILTRES[k]).length });
   const rang = (/** @type {Element} */ b) => projets.has(b.id) ? 2 : etoiles.has(b.id) ? 1 : 0;
   const tousBlocs = salle ? blocsDe(salle.id).filter(b => lire(b, 'discipline', 'bloc') === act && !lire(b, 'archive', false)) : [];
   const blocs = tousBlocs.filter(b => !filtre || filtre(b))
@@ -455,10 +459,11 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       act === 'maison' && affiche('doigts') && carteDoigts(racine, seance, () => ici({})),
       act === 'voie' && h('span.petit', X.assurageDuJour(X.assurages[/** @type {keyof typeof X.assurages} */ (lire(seance, 'assurage', 'moulinette'))] ?? '')),
       grimpe && unParUn.length > 0 && fil,
-      grimpe && salle && h('div.ligne-filtres', h('div.filtres.une-ligne', { role: 'group', 'aria-label': X.filtres },
-        ...(/** @type {[string, string][]} */ ([['', T.salles.tout], ...(iNiveau >= 0 ? [['macote', X.filtreMaCote]] : []), ['projets', X.filtreProjets], ['jamais', X.filtreJamais], ['retenter', X.filtreRetenter]]))
-          .map(([k, lib]) => h('button.puce', { 'aria-pressed': String((vue.filtre ?? '') === k), on: { click: () => ici({ filtre: k }) } }, lib))),
-        h('button.btn.petit-btn.ranger-blocs', { 'aria-label': `${X.ranger} : ${X.rangements[rangement]}`, 'data-nom': 'ranger-blocs', on: { click: ranger } }, picto('M4 6h16M4 12h11M4 18h6', { taille: 20, trait: 2.4 }))),
+      grimpe && salle && barreFiltres({ aria: X.filtres, choisi: filtre ? String(vue.filtre) : '', choisir: k => ici({ filtre: k }),
+        visibles: [{ k: '', lib: T.salles.tout }, iNiveau >= 0 ? choixFiltre('macote') : choixFiltre('projets')],
+        plus: [...(iNiveau >= 0 ? ['projets'] : []), 'jamais', 'retenter'].map(choixFiltre),
+        fin: h('button.btn.petit-btn.ranger-blocs', { 'aria-label': `${X.ranger} : ${X.rangements[rangement]}`, 'data-nom': 'ranger-blocs', on: { click: ranger } }, picto('M4 6h16M4 12h11M4 18h6', { taille: 20, trait: 2.4 })) }),
+      grimpe && salle && filtre && rienQue(nomsFiltres[String(vue.filtre)], tousBlocs.length - blocs.length, () => ici({ filtre: '' })),
       grimpe && salle && filtre && blocs.length === 0 && h('p.aide', X.filtreVide),
       grimpe && salle && groupes.length > 1 && groupes.map(groupe),
       grimpe && salle && groupes.length <= 1 && h('div.grille.grande',
