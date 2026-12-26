@@ -22,6 +22,7 @@ import { panneauEnGros } from './engros.js';
 import { bande, carteAuProgramme, panneauDouleur, passagesDe, reposAuto, reposParDefaut } from './seance.js';
 import { garderEveille } from '../adaptateurs/eveil.js';
 import { preparerSon } from '../adaptateurs/son.js';
+import { arreterComptes } from './programmeseance.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {'voie'|'bloc'} Sorte */
@@ -512,7 +513,7 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
       h('div.rangee', { style: 'flex-wrap:nowrap' }, ...Object.entries(X.ressentis).map(([k, lib]) => h('button.btn.moyen', { on: { click: async () => { await changer(p, { ressenti: k }); ici({}); } } }, lib))), barre5s());
     return h('div.bas.rangee.bas-seance', b.repos, h('button.btn.douleur', { on: { click: () => panneauDouleur(id) } }, picto(ICO.eclair, { taille: 16, plein: true, trait: 1.5 }), X.douleur),
       h('button.btn', { 'data-nom': 'en-gros', on: { click: () => panneauEnGros(coffre.trouver(id) ?? seance, () => ici({})) } }, T.enGros.titre),
-      h('button.btn.principal', { on: { click: async () => { b.arreter(); await changer(coffre.trouver(id) ?? seance, { fin: Date.now() }); nav.bilan(id); } } }, X.fin));
+      h('button.btn.principal', { on: { click: async () => { b.arreter(); await arreterComptes(id); await changer(coffre.trouver(id) ?? seance, { fin: Date.now() }); nav.bilan(id); } } }, X.fin));
   };
 
   const liste = (/** @type {Element[]} */ l) => l.map(x => boutonLigne(x, psDe(x), choisir(x), { choisie: vue.choisi === x.id, secteur: nomSecteur(x) }));

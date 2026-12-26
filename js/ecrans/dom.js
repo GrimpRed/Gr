@@ -42,6 +42,9 @@ function poserSigne(el) {
   if (titre) el.prepend(h('span.signe-titre', { 'aria-hidden': 'true' }, picto(signeDe(titre), { taille: 17, trait: 2.2 })));
 }
 
+/** « mot » ne se coupe pas à la fin d'une ligne (1.6) : une espace insécable à côté des guillemets. @param {string} t */
+const guillemets = (t) => t.includes('«') || t.includes('»') ? t.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»') : t;
+
 /**
  * @param {Node} parent
  * @param {Array<Enfant|Enfant[]>} enfants
@@ -50,7 +53,7 @@ function ajouter(parent, enfants) {
   for (const e of enfants) {
     if (Array.isArray(e)) ajouter(parent, e);
     else if (e === null || e === undefined || e === false) continue;
-    else parent.appendChild(e instanceof Node ? e : document.createTextNode(String(e)));
+    else parent.appendChild(e instanceof Node ? e : document.createTextNode(guillemets(String(e))));
   }
 }
 

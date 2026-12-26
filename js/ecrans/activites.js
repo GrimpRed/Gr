@@ -48,7 +48,7 @@ export function ecranActivites(racine, retour) {
   const ouvrir = (/** @type {Activite} */ a) => a.amoi ? editeur(racine, ici, a) : panneau(a.nom, fermer => [h('p.petit', { style: 'margin:0' }, resume(a)),
     h('div.lignes', h('button.ligne', { 'data-nom': 'masquer', on: { click: async () => { fermer(); await masquer(a, true); ici(); } } }, h('span.lib', A.masquer, h('span.petit', A.masquerAide))))]);
   afficher(racine, h('section.ecran', { 'data-ecran': 'activites' },
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', A.titre), h('span.sous-titre', A.sousTitre(l.filter(a => a.amoi).length))),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', A.titre)),
       h('button.icone', { 'aria-label': A.nouvelle, 'data-nom': 'nouvelle-activite', on: { click: () => editeur(racine, ici) } }, '+')),
     h('div.contenu',
       visibles.length > 1 && h('div.ligne-titre-carte', h('span.petit', ranger ? A.rangerAide : ''), h('button.btn.petit-btn', { 'data-nom': 'ranger', 'aria-pressed': String(ranger), on: { click: () => { ranger = !ranger; ici(); } } }, ranger ? A.rangerFini : A.ranger)),
@@ -109,7 +109,7 @@ function editeur(racine, retour, a) {
     retour(); message(A.supprimee, { annuler: async () => { await r(); retour(); } });
   };
   afficher(racine, h('section.ecran', { 'data-ecran': 'activite' },
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', a ? A.modifier : A.nouvelle), h('span.sous-titre', a ? a.nom : A.nouvelleSous))),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', a ? A.modifier : A.nouvelle), a && h('span.sous-titre', a.nom))),
     h('div.contenu',
       h('section.carte', { style: 'gap:10px' }, champ('nom', A.nom, 30, '', dessinerCouleur), champ('initiale', A.initiale, 2, '', dessinerCouleur), zoneCouleur),
       h('section.carte', { style: 'gap:8px' }, h('h2', A.ceQuOnNote), h('span.petit', A.ceQuOnNoteAide), zoneNote),

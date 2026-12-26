@@ -7,10 +7,13 @@
 //              semaines, phases[], jours {'0'..'6': activités[]}, objectif, filRouge,
 //              seances {'phase|jour|activité': Gabarit}, exceptions {'semaine|jour|activité': Gabarit},
 //              feux: Feu[], termine (instant ou 0),
+//              1.6 : une séance écrite pour tout le cycle a la clé 'toutes|jour|activité' (parties, une valeur par semaine) ;
+//              regle {facultatifs: n} (combien de feux facultatifs suffisent), tests {actif, debut, fin} (journées tests),
 //              0.3 : objectifs (id[] des objectifs de Cap), aConstruire (posé par « Construire la saison »), bilan (texte)}
 // - prevue  : {cycle, source, coach, jour (minuit local), activite, titre, consigne, etapes[], planB,
 //              duree (min), salle, semaine (index dans le cycle), cle ('semaine|jour|activité'),
 //              deplacee, sautee, raisonSaut,
+//              1.6 : parties (celles de cette semaine ; etapes les redit en texte),
 //              1.5 : effort (visé, 1 à 10, 0 = pas dit), allegee (changée par une recommandation : le cycle ne l'écrase plus)}
 // - modele  : {nom, semaines, phases, jours, seances, exceptions, feux, objectif, filRouge, texteCoach, recu}
 // - minuteur: {nom, travail (s), pause (s), series, son}
@@ -18,10 +21,11 @@
 // Journal et plan restent séparés (leçon de Grimpe) : effacer un plan n'efface aucune séance.
 
 import { lire, estSupprime } from './modele.js';
-import { rang } from './echelles.js';
+import { INCLINAISONS, rang } from './echelles.js';
 import { compte, coteCommune, JOUR, SEMAINES_CONSOLIDE, lundi, enPourcent, essaisParRang, lireTaux, tauxTenu } from './calculs.js';
 import { cleVoie } from './falaise.js';
 import { BASE, lireActivites, versFichier } from './activites.js';
+import { enEtapes, lireParties, pourSemaine } from './parties.js';
 
 /** La raison d'une séance retirée d'une semaine allégée (1.5) : elle ne compte pas comme une séance ratée. */
 export const ALLEGE = 'Semaine allégée';
@@ -31,11 +35,20 @@ export const ALLEGE = 'Semaine allégée';
 /** @typedef {(id: string) => Element|undefined} Trouver */
 /** La clé d'une activité : une de base, ou l'identifiant d'une activité à soi (1.4.1). @typedef {string} Activite */
 /** @typedef {'decharge'|'respiration'|'base'|'construction'|'realisation'} Phase */
-/** @typedef {{titre: string, consigne?: string, etapes: string[], planB?: string, duree?: number}} Gabarit */
+/** @typedef {{titre: string, consigne?: string, etapes: string[], planB?: string, duree?: number, parties?: import('./parties.js').Partie[]}} Gabarit */
 /**
  * Un feu vert : un critère de cote (calculé sur les 4 dernières semaines) ou un texte coché à la main.
  * 0.3 : ou un objectif de Cap atteint (Q294 : feux verts reliés aux objectifs).
- * @typedef {{type: 'cote', discipline: Discipline, cote: string, blocs: number, lieu?: 'salle'|'falaise', taux?: number}|{type: 'texte', texte: string, fait?: boolean}|{type: 'objectif', objectif: string}} Feu
+ * 1.6 : séances faites du cycle, douleur au plus, test qui atteint une valeur ; `obligatoire` : la règle du cycle ne s'en passe pas ;
+ * une cote peut se compter depuis le début du cycle, et seulement en tête.
+ * @typedef {{type: 'cote', discipline: Discipline, cote: string, blocs: number, lieu?: 'salle'|'falaise', taux?: number, inclinaison?: string, assurage?: 'tete', depuis?: 'cycle', obligatoire?: boolean}
+ *  |{type: 'texte', texte: string, fait?: boolean, obligatoire?: boolean}|{type: 'objectif', objectif: string, obligatoire?: boolean}
+ *  |{type: 'seances', n: number, obligatoire?: boolean}|{type: 'douleur', zone: string, max: number, semaines: number, obligatoire?: boolean}
+ *  |{type: 'test', test: string, cible: number, unite?: string, sens: 'haut'|'bas', obligatoire?: boolean}} Feu
+ */
+/**
+ * Ce que regardent les feux d'un cycle (1.6). Sans lui, une cote se compte sur les 4 dernières semaines, comme avant.
+ * @typedef {{debut: number, fin: number, prevues: Element[], seances: Element[], douleurs: Element[], mesures: Element[]}} DuCycle
  */
 /**
  * Ce que l'assistant construit (Q252b). Tout est facultatif.
@@ -56,6 +69,11 @@ export const ALLEGE = 'Semaine allégée';
  * @property {Record<string, Gabarit>} seances
  * @property {Record<string, Gabarit>} exceptions
  * @property {Feu[]} feux
+ * @property {boolean} enParties  1.6 : les séances proposées sont en parties (un cycle d'avant garde les siennes en texte)
+ * @property {string} theme  1.6 : le frein travaillé, ou ''
+ * @property {Record<string, string>} roles  1.6 : le rôle de chaque séance de la semaine proposée, « jour|activité »
+ * @property {{facultatifs: number}|null} regle  1.6 : combien de feux facultatifs suffisent (null : tous)
+ * @property {{actif: boolean, debut: number, fin: number}} tests  1.6 : journées tests, jours (0 = lundi) de la première et de la dernière semaine
  */
 
 /** Phases, de la plus légère à la plus intense (sable, D11). */
@@ -174,25 +192,39 @@ export function etatCycle(c, prevues, seances, maintenant = Date.now()) {
 export const cleGabarit = (phase, j, act) => `${phase}|${j}|${act}`;
 /** Clé d'une exception (une semaine). @param {number} w @param {number} j @param {string} act */
 export const cleException = (w, j, act) => `${w}|${j}|${act}`;
+/** 1.6 : une séance écrite une seule fois, pour toutes les semaines du cycle. */
+export const TOUTES = 'toutes';
 
 /**
- * Le gabarit d'une séance d'un cycle : l'exception de la semaine, sinon celui de la phase,
+ * Le gabarit d'une séance d'un cycle : l'exception de la semaine, sinon celui de tout le cycle (1.6), sinon celui de la phase,
  * sinon un gabarit vide au nom de l'activité.
  * @param {Pick<Brouillon, 'phases'|'seances'|'exceptions'>} b @param {number} w @param {number} j @param {string} act
- * @param {(act: string, phase: string) => Gabarit} [defaut]
+ * @param {(act: string, phase: string, jour: number) => Gabarit} [defaut]
  * @returns {Gabarit}
  */
 export function gabaritDe(b, w, j, act, defaut) {
   const ex = b.exceptions?.[cleException(w, j, act)];
   if (ex) return ex;
   const ph = b.phases[w] ?? '';
-  return b.seances?.[cleGabarit(ph, j, act)] ?? (defaut ? defaut(act, ph) : { titre: '', etapes: [] });
+  return b.seances?.[cleGabarit(TOUTES, j, act)] ?? b.seances?.[cleGabarit(ph, j, act)] ?? (defaut ? defaut(act, ph, j) : { titre: '', etapes: [] });
 }
+
+/** Un gabarit tel qu'il sera la semaine `w` : ses parties avec leur nombre, redites en étapes. @param {Gabarit} g @param {number} w @returns {Gabarit} */
+export function pourLaSemaine(g, w) {
+  if (!g.parties?.length) return g;
+  const parties = pourSemaine(g.parties, w);
+  return { ...g, parties, etapes: enEtapes(parties) };
+}
+
+/** Premier jour sans séance, d'abord avant la première séance de la semaine (1.6, tests au début). @param {Record<string, string[]>} jours */
+export const jourTestsDebut = (jours) => { const l = [0, 1, 2, 3, 4, 5, 6].find(j => !(jours[String(j)] ?? []).length); return l ?? 0; };
+/** Dernier jour sans séance (1.6, tests à la fin). @param {Record<string, string[]>} jours */
+export const jourTestsFin = (jours) => { const l = [6, 5, 4, 3, 2, 1, 0].find(j => !(jours[String(j)] ?? []).length); return l ?? 6; };
 
 /**
  * Les séances prévues d'un brouillon de cycle : une par semaine, jour et activité choisis.
  * @param {Brouillon} b
- * @param {(act: string, phase: string) => Gabarit} [defaut]
+ * @param {(act: string, phase: string, jour: number) => Gabarit} [defaut]
  * @returns {Array<{semaine: number, jour: number, activite: string, cle: string, gabarit: Gabarit}>}
  */
 export function seancesDuBrouillon(b, defaut) {
@@ -200,8 +232,10 @@ export function seancesDuBrouillon(b, defaut) {
   for (let w = 0; w < b.semaines; w++) {
     for (let j = 0; j < 7; j++) {
       for (const act of b.jours[String(j)] ?? []) {
-        out.push({ semaine: w, jour: plusJours(b.debut, 7 * w + j), activite: act, cle: cleException(w, j, act), gabarit: gabaritDe(b, w, j, act, defaut) });
+        out.push({ semaine: w, jour: plusJours(b.debut, 7 * w + j), activite: act, cle: cleException(w, j, act), gabarit: pourLaSemaine(gabaritDe(b, w, j, act, defaut), w) });
       }
+      if (b.tests?.actif && ((w === 0 && j === b.tests.debut) || (b.semaines > 1 && w === b.semaines - 1 && j === b.tests.fin)))
+        out.push({ semaine: w, jour: plusJours(b.debut, 7 * w + j), activite: 'tests', cle: cleException(w, j, 'tests'), gabarit: gabaritDe({ ...b, seances: {} }, w, j, 'tests', defaut) });
     }
   }
   return out;
@@ -211,7 +245,7 @@ export function seancesDuBrouillon(b, defaut) {
  * Ce qu'il faut écrire pour (re)poser les séances prévues d'un cycle (Q51) : on ne touche
  * jamais au passé ni à ce qui est fait ou commencé ; une séance déplacée à la main garde son jour.
  * @param {Brouillon} b @param {Element[]} existantes prévues de ce cycle @param {Element[]} seances
- * @param {number} [maintenant] @param {(act: string, phase: string) => Gabarit} [defaut]
+ * @param {number} [maintenant] @param {(act: string, phase: string, jour: number) => Gabarit} [defaut]
  * @param {Pick<Brouillon, 'debut'|'semaines'|'phases'|'jours'>|null} [avant] 1.5.1 (AU4) : le cycle tel qu'il était ; une séance qu'il demandait
  *   et qui n'existe plus a été supprimée par l'athlète, elle ne revient pas
  * @returns {{creer: Array<Record<string, unknown>>, changer: Array<{el: Element, valeurs: Record<string, unknown>}>, retirer: Element[]}}
@@ -233,6 +267,8 @@ export function planifier(b, existantes, seances, maintenant = Date.now(), defau
       titre: v.gabarit.titre ?? '', consigne: v.gabarit.consigne ?? '', etapes: etapesDe(v.gabarit), planB: v.gabarit.planB ?? '', duree: v.gabarit.duree ?? 0
     };
     const deja = parCle.get(v.cle);
+    // 1.6 : une séance en texte n'a pas de parties ; le champ ne s'écrit que s'il sert, pour ne pas toucher aux autres
+    if (v.gabarit.parties?.length || (deja && (/** @type {unknown[]} */ (lire(deja, 'parties', []))).length)) Object.assign(valeurs, { parties: v.gabarit.parties ?? [] });
     if (deja) {
       if (intouchable(deja)) continue;
       const { jour, ...reste } = valeurs;
@@ -250,10 +286,12 @@ export function planifier(b, existantes, seances, maintenant = Date.now(), defau
  * Un feu vert « cote » : où on en est sur les 4 dernières semaines (blocs différents réussis
  * à cette cote commune ou plus dure). B17 (audit) : une cote inconnue n'est jamais atteinte,
  * et un passage sans bloc précis ne compte pas comme un bloc différent.
- * @param {{discipline: Discipline, cote: string, blocs: number, lieu?: 'salle'|'falaise', taux?: number}} c @param {Element[]} passages @param {Trouver} trouver @param {number} [maintenant]
+ * 1.6 : ou depuis le début du cycle, dans une inclinaison, seulement en tête.
+ * @param {{discipline: Discipline, cote: string, blocs: number, lieu?: 'salle'|'falaise', taux?: number, inclinaison?: string, assurage?: 'tete', depuis?: 'cycle'}} c @param {Element[]} passages @param {Trouver} trouver @param {number} [maintenant] @param {number} [debutCycle]
  */
-export function avancementCritere(c, passages, trouver, maintenant = Date.now()) {
-  const depuis = maintenant - SEMAINES_CONSOLIDE * 7 * JOUR;
+export function avancementCritere(c, passages, trouver, maintenant = Date.now(), debutCycle = 0) {
+  const depuis = c.depuis === 'cycle' && debutCycle ? debutCycle : maintenant - SEMAINES_CONSOLIDE * 7 * JOUR;
+  const garde = (/** @type {Element} */ p) => (!c.assurage || String(lire(p, 'assurage', '')) === c.assurage) && (!c.inclinaison || String(lire(trouver(String(lire(p, 'bloc', ''))) ?? p, 'inclinaison', '')) === c.inclinaison);
   const seuil = rang(c.discipline, c.cote);
   const reussis = new Set();
   if (seuil < 0) return { blocs: 0, requis: c.blocs, atteint: false, pct: null };
@@ -261,30 +299,57 @@ export function avancementCritere(c, passages, trouver, maintenant = Date.now())
     const t = Number(lire(p, 'heure', 0));
     if (t < depuis || t > maintenant || lire(p, 'resultat') !== 'ok') continue;
     const idBloc = cleVoie(p);
-    if (!idBloc) continue;
+    if (!idBloc || !garde(p)) continue;
     const cc = coteCommune(p, trouver);
     if (!cc || cc.discipline !== c.discipline || Boolean(cc.falaise) !== (c.lieu === 'falaise') || !compte(p, cc) || rang(c.discipline, cc.eq) < seuil) continue;
     reussis.add(idBloc);
   }
   // 1.5.1 : un taux de réussite à cette cote, si on en a demandé un
-  const e = c.taux ? essaisParRang(passages, trouver, { discipline: c.discipline, lieu: c.lieu ?? 'salle', de: depuis, a: maintenant }).get(seuil) : undefined;
+  const e = c.taux ? essaisParRang(passages, trouver, { discipline: c.discipline, lieu: c.lieu ?? 'salle', de: depuis, a: maintenant, garder: garde }).get(seuil) : undefined;
   return { blocs: reussis.size, requis: c.blocs, atteint: c.blocs > 0 && reussis.size >= c.blocs && tauxTenu(e, c.taux ?? 0), pct: c.taux ? enPourcent(e) : null };
 }
 
 /**
  * Un feu vert, calculé (cote) ou coché (texte).
- * @param {Feu} f @param {Element[]} passages @param {Trouver} trouver @param {number} [maintenant]
+ * @param {Feu} f @param {Element[]} passages @param {Trouver} trouver @param {number} [maintenant] @param {DuCycle} [cy] 1.6 : le cycle du feu
  * @returns {{atteint: boolean, texte: string, compte: string}}
  */
-export function etatFeu(f, passages, trouver, maintenant = Date.now()) {
+export function etatFeu(f, passages, trouver, maintenant = Date.now(), cy) {
+  if (f.type === 'seances') {
+    const n = cy ? vivants(cy.prevues).filter(p => String(lire(p, 'activite', '')) !== 'tests' && statut(p, cy.seances, maintenant) === 'faite').length : 0;
+    return { atteint: n >= f.n, texte: '', compte: `${Math.min(n, f.n)}/${f.n}` };
+  }
+  if (f.type === 'douleur') {
+    // la dernière partie du cycle, ou les dernières semaines s'il est en cours ; tant que rien n'est commencé, rien n'est vert
+    const a = cy ? Math.min(maintenant, cy.fin) : maintenant, de = Math.max(cy?.debut ?? 0, a - f.semaines * 7 * JOUR);
+    const pires = cy ? vivants(cy.douleurs).filter(d => (!f.zone || lire(d, 'zone', '') === f.zone) && Number(lire(d, 'heure', 0)) >= de && Number(lire(d, 'heure', 0)) <= a).map(d => Number(lire(d, 'intensite', 0))) : [];
+    const pire = pires.length ? Math.max(...pires) : 0, assez = Boolean(cy) && a - (cy?.debut ?? 0) >= Math.min(f.semaines * 7, 7) * JOUR;
+    return { atteint: assez && pire <= f.max, texte: '', compte: cy && maintenant >= cy.debut ? `${pire}/10` : '' };
+  }
+  if (f.type === 'test') {
+    const nom = f.test.trim().toLowerCase();
+    const m = cy ? vivants(cy.mesures).filter(x => String(lire(x, 'test', '')).trim().toLowerCase() === nom && Number(lire(x, 'date', 0)) >= cy.debut && Number(lire(x, 'date', 0)) <= maintenant).sort((x, y) => Number(lire(y, 'date', 0)) - Number(lire(x, 'date', 0)))[0] : undefined;
+    const v = m ? Number(lire(m, 'valeur', NaN)) : NaN;
+    return { atteint: Number.isFinite(v) && (f.sens === 'bas' ? v <= f.cible : v >= f.cible), texte: '', compte: Number.isFinite(v) ? String(v).replace('.', ',') : '—' };
+  }
   if (f.type === 'texte') return { atteint: Boolean(f.fait), texte: f.texte, compte: f.fait ? '✓' : '' };
   if (f.type === 'objectif') {
     const o = trouver(f.objectif);
     const ok = Boolean(o && !estSupprime(o) && Number(lire(o, 'atteintLe', 0)));
     return { atteint: ok, texte: o ? String(lire(o, 'titre', '')) : '', compte: ok ? '✓' : '' };
   }
-  const a = avancementCritere(f, passages, trouver, maintenant);
+  const a = avancementCritere(f, passages, trouver, maintenant, cy?.debut ?? 0);
   return { atteint: a.atteint, texte: '', compte: `${Math.min(a.blocs, a.requis)}/${a.requis}${a.pct !== null ? ` · ${a.pct} %` : ''}` };
+}
+
+/**
+ * La règle du cycle (1.6, W12) : tous les feux obligatoires, plus assez de facultatifs. Sans règle écrite, tous les feux comptent.
+ * @param {Feu[]} feux @param {boolean[]} verts @param {{facultatifs: number}|null|undefined} regle
+ */
+export function regleTenue(feux, verts, regle) {
+  if (!feux.length) return false;
+  const fac = feux.map((f, i) => f.obligatoire ? null : verts[i]).filter(x => x !== null), besoin = regle ? Math.min(fac.length, Math.max(0, regle.facultatifs)) : fac.length;
+  return feux.every((f, i) => !f.obligatoire || verts[i]) && fac.filter(Boolean).length >= besoin;
 }
 
 /**
@@ -316,6 +381,17 @@ export function alertesPlan(seances, cycle) {
   for (const [l, n] of parSemaine) if (n > 6) out.push({ code: 'semaine', jour: l, n });
   if (cycle?.phases && cycle.phases.length > 6 && !cycle.phases.includes('decharge')) out.push({ code: 'decharge' });
   return out;
+}
+
+/**
+ * Où déplacer une séance (1.6, W16) : les jours libres de la même semaine qui ont un jour de repos à côté ; sinon ceux de la
+ * semaine d'après. Des conseils : tous les jours restent permis.
+ * @param {number} jour minuit du jour où elle est @param {Set<number>} occupes minuits des autres séances @param {number} auj minuit
+ */
+export function joursConseilles(jour, occupes, auj) {
+  const l = plusJours(jour, -jourSemaine(jour)), bons = (/** @type {number} */ l0) => [0, 1, 2, 3, 4, 5, 6].map(k => plusJours(l0, k)).filter(j => j !== jour && j >= auj && !occupes.has(j) && (!occupes.has(plusJours(j, -1)) || !occupes.has(plusJours(j, 1))));
+  const ici = bons(l);
+  return ici.length ? ici : bons(plusJours(l, 7));
 }
 
 /**
@@ -385,6 +461,8 @@ export function brouillonDe(x, par = {}) {
     seances: /** @type {Record<string, Gabarit>} */ (structuredClone(v('seances', {}))),
     exceptions: /** @type {Record<string, Gabarit>} */ (structuredClone(v('exceptions', {}))),
     feux: /** @type {Feu[]} */ (structuredClone(v('feux', []))).map(f => f.type === 'texte' ? { ...f, fait: false } : f),
+    enParties: Boolean(v('enParties', false)), theme: String(v('theme', '')), roles: /** @type {Record<string, string>} */ (structuredClone(v('roles', {}))),
+    regle: /** @type {Brouillon['regle']} */ (structuredClone(v('regle', null))), tests: /** @type {Brouillon['tests']} */ ({ actif: false, debut: 0, fin: 5, .../** @type {object} */ (v('tests', {})) }),
     ...par
   };
 }
@@ -395,8 +473,8 @@ export function brouillonDe(x, par = {}) {
  */
 export function modeleDe(b) {
   // 0.3 : les feux reliés à un objectif de Cap ne quittent pas le cycle (ils pointent vers tes objectifs)
-  const feux = /** @type {Feu[]} */ (b.feux.filter(f => f.type !== 'objectif').map(f => f.type === 'texte' ? { type: 'texte', texte: f.texte } : f));
-  return { nom: b.nom, semaines: b.semaines, phases: b.phases, jours: b.jours, seances: b.seances, exceptions: b.exceptions, feux, objectif: b.objectif, filRouge: b.filRouge, texteCoach: b.texteCoach };
+  const feux = /** @type {Feu[]} */ (b.feux.filter(f => f.type !== 'objectif').map(f => f.type === 'texte' ? { type: 'texte', texte: f.texte, ...(f.obligatoire ? { obligatoire: true } : {}) } : f));
+  return { nom: b.nom, semaines: b.semaines, phases: b.phases, jours: b.jours, seances: b.seances, exceptions: b.exceptions, feux, objectif: b.objectif, filRouge: b.filRouge, texteCoach: b.texteCoach, ...(b.enParties ? { enParties: true } : {}), ...(b.theme ? { theme: b.theme } : {}), ...(b.regle ? { regle: b.regle } : {}), ...(b.tests?.actif ? { tests: b.tests } : {}) };
 }
 
 // ---- Fichier de programme (Q235 : recevoir un programme ou un modèle par fichier, en clair) ----
@@ -435,15 +513,23 @@ export function lireProgramme(texte) {
   const jours = {};
   for (let j = 0; j < 7; j++) jours[String(j)] = (Array.isArray(m.jours?.[String(j)]) ? m.jours[String(j)] : []).filter(connue).slice(0, 4);
   /** @param {any} g @returns {Gabarit} */
-  const gab = (g) => ({ titre: txt(g?.titre, 80), consigne: txt(g?.consigne, 600), etapes: (Array.isArray(g?.etapes) ? g.etapes : []).slice(0, 30).map((/** @type {unknown} */ e) => txt(e, 200)), planB: txt(g?.planB, 300), duree: Math.max(0, Math.min(600, Math.round(Number(g?.duree) || 0))) });
+  const gab = (g) => ({ titre: txt(g?.titre, 80), consigne: txt(g?.consigne, 600), etapes: (Array.isArray(g?.etapes) ? g.etapes : []).slice(0, 30).map((/** @type {unknown} */ e) => txt(e, 200)), planB: txt(g?.planB, 300), duree: Math.max(0, Math.min(600, Math.round(Number(g?.duree) || 0))), ...(lireParties(g?.parties).length ? { parties: lireParties(g.parties) } : {}) });
   /** @param {any} o */
   const gabs = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(0, 400).filter(([k]) => /^[a-z0-9]+\|\d\|[a-z]+\d{0,2}$/.test(k) && connue(k.slice(k.lastIndexOf('|') + 1))).map(([k, g]) => [k, gab(g)]));
-  /** @type {Feu[]} */
-  const feux = (Array.isArray(m.feux) ? m.feux : []).slice(0, 12).map((/** @type {any} */ f) => f?.type === 'cote' && ['bloc', 'voie'].includes(f.discipline)
-    ? { type: 'cote', discipline: f.discipline, cote: txt(f.cote, 6), blocs: Math.max(1, Math.min(20, Math.round(Number(f.blocs) || 1))), ...(f.lieu === 'falaise' ? { lieu: 'falaise' } : {}), ...(lireTaux(f.taux) ? { taux: lireTaux(f.taux) } : {}) }
-    : { type: 'texte', texte: txt(f?.texte, 200) }).filter((/** @type {Feu} */ f) => f.type === 'cote' || (f.type === 'texte' && f.texte));
+  const entier = (/** @type {unknown} */ v, /** @type {number} */ de, /** @type {number} */ a) => Math.max(de, Math.min(a, Math.round(Number(v) || 0)));
+  /** @param {any} f @returns {Feu|null} */
+  const lireFeu = (f) => {
+    const o = f?.obligatoire ? { obligatoire: true } : {};
+    if (f?.type === 'cote' && ['bloc', 'voie'].includes(f.discipline)) return { type: 'cote', discipline: f.discipline, cote: txt(f.cote, 6), blocs: entier(f.blocs || 1, 1, 20), ...(f.lieu === 'falaise' ? { lieu: 'falaise' } : {}), ...(lireTaux(f.taux) ? { taux: lireTaux(f.taux) } : {}),
+      ...(Object.hasOwn(INCLINAISONS, String(f.inclinaison)) ? { inclinaison: String(f.inclinaison) } : {}), ...(f.assurage === 'tete' ? { assurage: 'tete' } : {}), ...(f.depuis === 'cycle' ? { depuis: 'cycle' } : {}), ...o };
+    if (f?.type === 'seances') return { type: 'seances', n: entier(f.n, 1, 400), ...o };
+    if (f?.type === 'douleur') return { type: 'douleur', zone: txt(f.zone, 20), max: entier(f.max, 0, 10), semaines: entier(f.semaines, 1, 12), ...o };
+    if (f?.type === 'test' && txt(f.test, 60) && Number.isFinite(Number(f.cible))) return { type: 'test', test: txt(f.test, 60), cible: Number(f.cible), unite: txt(f.unite, 12), sens: f.sens === 'bas' ? 'bas' : 'haut', ...o };
+    return txt(f?.texte) ? { type: 'texte', texte: txt(f.texte), ...o } : null;
+  };
+  const feux = /** @type {Feu[]} */ ((Array.isArray(m.feux) ? m.feux : []).slice(0, 12).map(lireFeu).filter(Boolean));
   return { nom: txt(m.nom, 80) || 'Programme reçu', semaines, phases: ajusterPhases(phases, semaines), jours, seances: gabs(m.seances), exceptions: gabs(m.exceptions), feux,
-    objectif: txt(m.objectif, 300), filRouge: txt(m.filRouge, 200), texteCoach: txt(m.texteCoach, TEXTE_MAX), auteur: txt(d.auteur, 60), recu: true, ...(Object.keys(recues).length ? { activitesRecues: recues } : {}) };
+    objectif: txt(m.objectif, 300), filRouge: txt(m.filRouge, 200), texteCoach: txt(m.texteCoach, TEXTE_MAX), ...(m.enParties ? { enParties: true } : {}), ...(m.theme ? { theme: txt(m.theme, 20) } : {}), ...(m.regle ? { regle: { facultatifs: entier(m.regle.facultatifs, 0, 12) } } : {}), ...(m.tests?.actif ? { tests: { actif: true, debut: entier(m.tests.debut, 0, 6), fin: entier(m.tests.fin, 0, 6) } } : {}), auteur: txt(d.auteur, 60), recu: true, ...(Object.keys(recues).length ? { activitesRecues: recues } : {}) };
 }
 
 // ---- Terminer et rouvrir un cycle (1.5.3, R38) ----

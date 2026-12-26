@@ -11,6 +11,7 @@ import { JOUR } from '../noyau/calculs.js';
 import { INCLINAISONS } from '../noyau/echelles.js';
 import * as PL from '../noyau/plan.js';
 import * as R from '../noyau/recos.js';
+import { pauseEnCours } from '../noyau/reprise.js';
 import * as N from '../noyau/stats.js';
 import { etatObjectif } from '../noyau/cap.js';
 import { affiche, date, dateCourte, mesActivites, mesCycles, mesDouleurs, mesExercices, mesJours, mesMesures, mesObjectifs, mesPrevues, mesRecos, mesSeances, mesTests, nomAct, nomPhase, pastilleMot, signaux, sourceDe, titrePrevue } from './plancommun.js';
@@ -48,7 +49,7 @@ const lundiDuMoment = () => affiche('lundi') ? R.pointDuLundi({ prevues: mesPrev
  */
 export function propositions() {
   if (!affiche('recos')) return { l: /** @type {Reco[]} */ ([]), reste: 0 };
-  const lundi = Boolean(lundiDuMoment()?.alleger), tout = R.recommandations(donnees(), mesRecos()).filter(r => !lundi || r.code !== 'alleger');
+  const lundi = Boolean(lundiDuMoment()?.alleger), enPause = pauseEnCours(mesSeances()) !== null, tout = R.recommandations(donnees(), mesRecos()).filter(r => (!lundi || r.code !== 'alleger') && !(enPause && r.code === 'reprise'));   // 1.6 : pendant la pause, c'est la carte de Plan qui parle
   const max = R.MAX - (lundi ? 1 : 0);
   return { l: tout.slice(0, max), reste: Math.max(0, tout.length - max) };
 }
@@ -155,7 +156,7 @@ export function ecranJournal(racine, retour) {
   for (const e of l) { const m = majuscule(date(Number(lire(e, 'date', 0)), { month: 'long', year: 'numeric' })); mois.set(m, [...(mois.get(m) ?? []), e]); }
   const rouvrir = async (/** @type {Element} */ e) => { await changer(coffre.trouver(e.id) ?? e, { rouverte: true }); message(X.rouverte); retour(); };
   afficher(racine, h('section.ecran', { 'data-ecran': 'journal-recos' },
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', X.titre), h('span.sous-titre', X.sousTitre))),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', X.titre))),
     h('div.contenu',
       h('div.segments', { role: 'group', 'aria-label': X.journal }, ...(/** @type {const} */ ([['toutes', X.toutes(tout.length)], ['appliquee', X.appliquees(n('appliquee'))], ['repoussee', X.repoussees(n('repoussee'))]])).map(([k, t]) => h('button', { 'aria-pressed': String(filtre === k), on: { click: () => { filtre = k; ici(); } } }, t))),
       !l.length && h('p.aide', X.journalVide),
@@ -215,7 +216,9 @@ export function ecranAppliquer(racine, retour, r) {
       const v = { duree: x.duree.apres, effort: x.effort.apres, etapes: x.etapes.map(e => e.texte).filter(Boolean) };
       if (!x.p) { await ajouter('prevue', { activite: x.act, source: 'moi', coach: '', titre: x.titre, consigne: '', planB: '', salle: '', ...v, jour: x.jour.apres }); continue; }
       const p = coffre.trouver(x.p.id) ?? x.p, bouge = x.jour.apres !== x.jour.avant;
-      await changer(p, { ...(r.code === 'collees' ? {} : { ...v, allegee: true }), ...(bouge ? { jour: x.jour.apres, deplacee: true } : {}) });
+      const change = r.code !== 'collees' && JSON.stringify(v.etapes) !== JSON.stringify(PL.etapesDe(p));
+      // 1.6 : une étape changée à la main fait une séance en texte
+      await changer(p, { ...(r.code === 'collees' ? {} : { ...v, allegee: true, ...(change && /** @type {unknown[]} */ (lire(p, 'parties', [])).length ? { parties: [] } : {}) }), ...(bouge ? { jour: x.jour.apres, deplacee: true } : {}) });
     }
     await noter(r, t, 'appliquee');
     message(X.appliqueeOk); retour();

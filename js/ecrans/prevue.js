@@ -16,6 +16,9 @@ import { seancePassee } from './journal.js';
 import { disciplinesDe } from './salles.js';
 import { mesSites } from './falaise.js';
 import { roue, nombres } from './roue.js';
+import { texteEnParties, zoneParties, partirDe } from './parties.js';
+import { enEtapes, lireParties, minutesDe, partiesDe, pourSemaine } from '../noyau/parties.js';
+import { carteEtapes } from './programmeseance.js';
 import { noterPrevue, ecranTours, panneauCompetition } from './competition.js';
 import { formatDe } from '../noyau/competition.js';
 import { ficheObjectif } from './cap.js';
@@ -68,8 +71,8 @@ export function fichePrevue(racine, id, retour, ouvrirSeance) {
         st === 'aujourdhui' && h('b', { style: 'font-size:calc(13px*var(--t))' }, V.aujourdhui)),
       lire(p, 'consigne', '') && h('section.carte', h('h2', V.consigne), h('span', { style: 'font-size:calc(14px*var(--t));line-height:1.45;white-space:pre-line' }, String(lire(p, 'consigne', '')))),
       objs.length > 0 && h('div.lignes', ...objs.map(o => h('button.ligne', { on: { click: () => ficheObjectif(racine, o.id, ici) } }, h('span.losange', '◎'), h('span.lib', String(lire(o, 'titre', '')), h('span.petit', T.competition.sert.toLowerCase())), h('span.val', '›')))),
-      !comp && h('section.carte', { style: 'gap:2px' }, h('h2', V.etapes),
-        ...(etapes.length ? etapes.map(e => h('div.etape-coche', h('span.coche', { 'aria-hidden': 'true' }), h('span.lib', e), boutonFiche(e, ici))) : [h('span.petit', V.sansEtape)])),
+      !comp && (partiesDe(p).length ? carteEtapes(p, ici) : h('section.carte', { style: 'gap:2px' }, h('h2', V.etapes),
+        ...(etapes.length ? etapes.map(e => h('div.etape-coche', h('span.coche', { 'aria-hidden': 'true' }), h('span.lib', e), boutonFiche(e, ici))) : [h('span.petit', V.sansEtape)]))),
       lire(p, 'planB', '') && h('section.carte', h('h2', V.planB), h('span', { style: 'font-size:calc(14px*var(--t));line-height:1.45' }, String(lire(p, 'planB', ''))))),
     h('div.bas',
       faite
@@ -116,7 +119,7 @@ function copier(p, apres) {
     return [h('span.petit', V.copierAide), h('label.champ', V.jour, c),
       h('button.btn.principal', { on: { click: async () => {
         if (!c.value) return;
-        const garder = ['activite', 'titre', 'consigne', 'etapes', 'planB', 'duree', 'effort', 'salle', 'source', 'coach', 'lieu', 'format', 'categorie', 'objectifs'];
+        const garder = ['activite', 'titre', 'consigne', 'etapes', 'parties', 'planB', 'duree', 'effort', 'salle', 'source', 'coach', 'lieu', 'format', 'categorie', 'objectifs'];
         await ajouter('prevue', { ...Object.fromEntries(garder.map(k => [k, lire(p, k)]).filter(([, v]) => v !== undefined)), jour: depuisIso(c.value) });
         fermer(); message(V.copiee); apres();
       } } }, V.copierBtn)];
@@ -143,8 +146,11 @@ export function editeurPrevue(racine, retour, o = {}) {
   const etat = {
     jour: Number(v('jour', 0)) || o.jour || minuit(Date.now()), activite: String(v('activite', 'bloc')), source: String(v('source', 'moi')), coach: String(v('coach', '')),
     titre: String(v('titre', '')), salle: String(v('salle', '')), duree: Number(v('duree', 0)), effort: Number(v('effort', 0)), consigne: String(v('consigne', '')),
-    etapes: etapesDe(p ?? { etapes: [] }).join('\n'), planB: String(v('planB', '')), repeter: 1
+    etapes: etapesDe(p ?? { etapes: [] }).join('\n'), planB: String(v('planB', '')), repeter: 1,
+    // 1.6 : une séance neuve s'écrit en parties ; une séance en texte le reste, sauf si on la change
+    parties: p ? partiesDe(p) : [], mode: /** @type {'parties'|'texte'} */ (p && !partiesDe(p).length && etapesDe(p).length ? 'texte' : 'parties')
   };
+  const enTexte = () => etat.mode === 'texte' || etat.activite === 'tests';
   const zone = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
   const dessiner = () => {
     const salles = [...coffre.liste('salle').filter(s => disciplinesDe(s).includes(/** @type {any} */ (etat.activite))), ...(['bloc', 'voie'].includes(etat.activite) ? mesSites() : [])];
@@ -172,15 +178,21 @@ export function editeurPrevue(racine, retour, o = {}) {
           h('span.lib', V.repeter), h('span.val', V.repeterN(etat.repeter)), h('span.val', '›'))),
       entree('titre', V.titreChamp),
       entree('consigne', V.consigne, true),
-      entree('etapes', C2.etapesUneParLigne, true),
-      etat.activite !== 'tests' && h('button.btn.tonal', { on: { click: () => choisirExercice(nom => { etat.etapes = [etat.etapes.trimEnd(), `« ${nom} »`].filter(Boolean).join('\n'); dessiner(); }) } }, T.biblio.dansPlan),
+      enTexte() && entree('etapes', C2.etapesUneParLigne, true),
+      !enTexte() && zoneParties(etat.parties, { act: etat.activite, semaines: 1, phases: [] }, () => {}),
+      !enTexte() && h('div.lignes', h('button.ligne', { 'data-nom': 'partir-de', on: { click: () => partirDe(etat.activite, undefined, undefined, g => { etat.titre = g.titre ?? ''; etat.consigne = g.consigne ?? ''; etat.planB = g.planB ?? ''; etat.duree = g.duree ?? 0; etat.parties = g.parties?.length ? pourSemaine(lireParties(g.parties), 0) : texteEnParties(etapesDe({ etapes: g.etapes })); dessiner(); }) } }, h('span.lib', T.parties.partirDe, h('span.petit', T.parties.partirAide)), h('span.val', '›')),
+        h('button.ligne', { 'data-nom': 'en-texte', on: { click: () => { etat.etapes = enEtapes(etat.parties).join('\n'); etat.mode = 'texte'; dessiner(); } } }, h('span.lib', T.parties.enTexte, h('span.petit', T.parties.enTexteAide)), h('span.val', '›'))),
+      enTexte() && etat.activite !== 'tests' && h('button.btn.tonal', { 'data-nom': 'en-parties', on: { click: () => { etat.parties = texteEnParties(etat.etapes.split('\n').map(x => x.trim()).filter(Boolean)); etat.mode = 'parties'; dessiner(); } } }, T.parties.enParties),
+      enTexte() && etat.activite !== 'tests' && h('button.btn.tonal', { on: { click: () => choisirExercice(nom => { etat.etapes = [etat.etapes.trimEnd(), `« ${nom} »`].filter(Boolean).join('\n'); dessiner(); }) } }, T.biblio.dansPlan),
       entree('planB', C2.planB)
     ].filter(x => x instanceof Node));
   };
   dessiner();
   const enregistrer = async () => {
     const valeurs = { activite: etat.activite, source: etat.source, coach: etat.source === 'coach' ? etat.coach : '', titre: etat.titre.trim(), salle: etat.salle, duree: etat.duree, effort: etat.effort,
-      consigne: etat.consigne.trim(), etapes: etat.etapes.split('\n').map(x => x.trim()).filter(Boolean), planB: etat.planB.trim() };
+      consigne: etat.consigne.trim(), planB: etat.planB.trim() };
+    const parties = enTexte() ? [] : etat.parties.filter(x => x.lignes.length);
+    Object.assign(valeurs, { etapes: enTexte() ? etat.etapes.split('\n').map(x => x.trim()).filter(Boolean) : enEtapes(parties), ...(parties.length || (p && partiesDe(p).length) ? { parties } : {}), ...(!valeurs.duree && parties.length ? { duree: minutesDe(parties) } : {}) });
     if (p) {
       const el = coffre.trouver(p.id) ?? p;
       const jourChange = minuit(Number(lire(el, 'jour', 0))) !== minuit(etat.jour);

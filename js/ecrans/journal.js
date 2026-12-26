@@ -18,6 +18,7 @@ import { carteDoigts } from './doigts.js';
 import { detailsSeance } from '../noyau/activites.js';
 import { ficheCompetition } from './competition.js';
 import { resultatsPour } from './passage.js';
+import { cartePrevuFait } from './programmeseance.js';
 import { panneauEnGros } from './engros.js';
 import { lignesDe } from '../noyau/engros.js';
 import { COMMUNE } from '../noyau/echelles.js';
@@ -105,6 +106,7 @@ export function seancePassee(racine, id, retour, o = {}) {
         h('div.chiffres-bref',
           chiffre(`${r.ok}/${r.passages}`, T.bilan.reussisEssayes),
           chiffre(r.meilleure?.eq ?? '—', falaise && act === 'voie' ? T.falaise.meilleure : J.coteMax))),
+      cartePrevuFait(s),
       falaise && phrasesJournee(s).length > 0 && h('section.carte', { style: 'gap:4px' }, h('h2', T.falaise.journee), ...phrasesJournee(s).map(x => h('span', { style: 'font-size:calc(14px*var(--t))' }, x))),
       // Q62 : « + » à droite du titre
       grimpe && h('section.carte', { style: 'gap:0' },

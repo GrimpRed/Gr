@@ -3,6 +3,8 @@
 
 import { h, afficher, panneau, message } from './dom.js';
 import { T } from '../textes.js';
+import { lettreAct } from './plancommun.js';
+import { ecranProgramme } from './programme.js';
 
 const A = T.aide;
 
@@ -38,7 +40,7 @@ export function ecranAide(racine, retour) {
     const ouvert = vue.ouvert === titre;
     return h('section.sujet-aide', { class: ouvert ? 'ouvert' : '' },
       h('button.tete-sujet', { 'aria-expanded': String(ouvert), on: { click: () => basculer(titre) } }, h('b', titre), h('span.fleche', { 'aria-hidden': 'true' }, ouvert ? '▾' : '▸')),
-      ouvert && h('div.corps-aide', ...(textes.get(titre) ?? []).map(l => h('p', l))));
+      ouvert && h('div.corps-aide', ...(textes.get(titre) ?? []).map(l => h('p', l)), titre === T.programme.titre && h('button.btn', { 'data-nom': 'voir-exemple', on: { click: () => ecranExemple(racine, ici) } }, A.exemple.voir)));
   };
   /** 1.5.2 (R30, Red) : le titre touché vient sous le bandeau et y reste pendant la lecture ; refermé, il garde sa place. @param {string} titre */
   const basculer = (titre) => {
@@ -61,9 +63,25 @@ export function ecranAide(racine, retour) {
   champ.value = vue.cherche;
   dessiner();
   afficher(racine, h('section.ecran', { 'data-ecran': 'aide' },
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: quitter } }, '‹'), h('div.titres', h('h1', A.titre), h('span.sous-titre', A.sous))),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: quitter } }, '‹'), h('div.titres', h('h1', A.titre))),
     h('div.contenu', champ, zone,
       h('button.carte-lien', { on: { click: () => ecranLexique(racine, ici) } }, h('span.corps', h('b', A.lexique), h('span.petit', A.lexiqueAide)), h('span.fleche', '›')))));
+}
+
+/** Ouvrir l'Aide sur un sujet. @param {HTMLElement} racine @param {string} titre @param {() => void} retour */
+export function aideSur(racine, titre, retour) { vue.ouvert = titre; vue.cherche = ''; ecranAide(racine, retour); const t = racine.querySelector('.sujet-aide.ouvert'); if (t) window.scrollBy(0, t.getBoundingClientRect().top - (racine.querySelector('header.entete')?.getBoundingClientRect().bottom ?? 60)); }
+
+/** 1.6 (W24) : un programme inventé, du début à la fin. @param {HTMLElement} racine @param {() => void} retour */
+export function ecranExemple(racine, retour) {
+  const E = A.exemple, phases = ['base', 'base', 'construction', 'construction', 'realisation', 'decharge'];
+  const carte = (/** @type {unknown} */ titre, /** @type {Array<Node|string>} */ ...l) => h('section.carte', { style: 'gap:7px;line-height:1.45' }, h('h2', String(titre)), ...l);
+  const paires = (/** @type {any} */ l) => l.map((/** @type {[string, string]} */ [a, b]) => h('span', h('b', `${a} : `), b));
+  afficher(racine, h('section.ecran', { 'data-ecran': 'exemple' }, h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', E.titre)),
+    h('div.contenu', h('p.aide', E.avis), carte(E.ou[0], ...paires(E.ou[1])), carte(E.est[0], h('span', String(E.est[1])), ...paires(E.est[2])),
+      carte(E.semaine[0], ...(/** @type {string[][]} */ (E.semaine[1])).map(([a, j, t, d]) => h('div.jour-type', lettreAct(a), h('span.lib', h('b', j), h('span.petit', t)), h('span.petit', d)))),
+      carte(E.dosage[0], h('span', String(E.dosage[1])), h('div.cases-dosage', ...(/** @type {number[]} */ (E.dosage[2])).map((n, i) => h('span.case-exemple', h('span.num-phase', { class: phases[i] }, `S${i + 1}`), h('b', String(n))))), h('span.petit', String(E.dosage[3]))),
+      carte(E.feux[0], h('span', E.feux[1]), h('span', E.feux[2]))),
+    h('div.bas', h('button.btn.principal', { 'data-nom': 'construire-le-mien', on: { click: () => ecranProgramme(racine, retour) } }, E.construire))));
 }
 
 /* ---------- dernière erreur (pour les tests de Red) ---------- */

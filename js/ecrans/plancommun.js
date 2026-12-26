@@ -7,7 +7,7 @@ import * as coffre from '../stockage/coffre.js';
 import { monCarnet, proprietaire } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { genreCycle } from '../noyau/plan.js';
-import { horizonDe } from '../noyau/cap.js';
+import { bornes, horizonDe, lireDurees } from '../noyau/cap.js';
 import { batterie, mesuresFc } from '../noyau/capacites.js';
 import { mesFiches } from '../noyau/fiches.js';
 import { aSurveiller } from '../noyau/surveiller.js';
@@ -118,10 +118,19 @@ export const pastilleMot = (mot) => mot ? h('span.mot', { class: mot }, T.mots[/
 export const mesRecos = () => miens('reco').sort((a, b) => Number(lire(b, 'date', 0)) - Number(lire(a, 'date', 0)) || b.id.localeCompare(a.id));
 export const mesSuspensions = () => miens('suspension');
 export const mesBilans = () => miens('bilan');
-/** « saison · 31 août 2027 », « vision · sans date ». @param {Element} o */
+/** 1.6 (Q474) : les durées des groupes de Cap, réglées par l'athlète, et où elles mènent aujourd'hui. */
+export const dureesCap = () => lireDurees(lire(leProfil() ?? VIDE, 'dureesCap', null));
+/** Mois de début de saison (profil, septembre par défaut, Q267.4). */
+export const moisSaison = () => Math.max(1, Math.min(12, Number(lire(leProfil() ?? VIDE, 'debutSaison', 9)) || 9));
+export const bornesCap = () => bornes(dureesCap(), moisSaison());
+const leProfil = () => coffre.liste('profil').find(p => p.carnet === proprietaire());
+const VIDE = /** @type {Element} */ (/** @type {unknown} */ ({ id: '', type: 'profil', champs: {} }));
+/** Le groupe d'un objectif. @param {Element} o */
+export const groupeDe = (o) => horizonDe(o, Date.now(), bornesCap());
+/** « saison · 31 août 2027 », « un jour · sans date ». @param {Element} o */
 export function sousObjectif(o) {
   const e = Number(lire(o, 'echeance', 0));
-  return `${T.cap.horizonsCourt[horizonDe(o)]} · ${e ? date(e, { day: 'numeric', month: 'short', year: 'numeric' }) : T.cap.sansDate}`;
+  return `${T.cap.horizonsCourt[groupeDe(o)]} · ${e ? date(e, { day: 'numeric', month: 'short', year: 'numeric' }) : T.cap.sansDate}`;
 }
 /** Cycles, du plus ancien au plus récent. */
 export const mesCycles = () => miens('cycle').sort((a, b) => Number(lire(a, 'debut', 0)) - Number(lire(b, 'debut', 0)));

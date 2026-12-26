@@ -6,6 +6,7 @@
 
 import { lire } from './modele.js';
 import { JOUR, lundi } from './calculs.js';
+import { etendre } from './parties.js';
 import { finCycle, genreCycle, minuit, plusJours, prochainLundi, statut } from './plan.js';
 
 /** @typedef {import('./modele.js').Element} Element */
@@ -36,7 +37,11 @@ export function decalage(c, x) {
     /** @type {Record<string, unknown>} */
     const deplacees = {};
     for (const [cle, v] of Object.entries(exceptions)) { const [w, ...reste] = cle.split('|'), i = Number(w); if (i < k || (i === k && !entiere)) deplacees[cle] = v; if (i >= k) deplacees[[i + n, ...reste].join('|')] = v; }
-    changements.push({ el: c, valeurs: { semaines: taille + n, phases: nouvelles, exceptions: deplacees } });
+    // 1.6 : le dosage par semaine s'ouvre au même endroit ; les semaines vides reprennent le nombre de la semaine d'après
+    const seances = /** @type {Record<string, import('./plan.js').Gabarit>} */ (lire(c, 'seances', {})), avecParties = Object.values(seances).some(g => g.parties?.length);
+    const ouvrir = (/** @type {number[]} */ l) => { if (l.length < 2) return l; const d = etendre(l, taille), i = Math.min(k, taille - 1); return [...d.slice(0, k), ...Array(n).fill(d[i]), ...d.slice(k)]; };
+    const dosees = Object.fromEntries(Object.entries(seances).map(([cle, g]) => [cle, g.parties?.length ? { ...g, parties: g.parties.map(p => ({ ...p, lignes: p.lignes.map(l => ({ ...l, n: ouvrir(l.n) })) })) } : g]));
+    changements.push({ el: c, valeurs: { semaines: taille + n, phases: nouvelles, exceptions: deplacees, ...(avecParties ? { seances: dosees } : {}) } });
     for (const p of bougent) {
       const [w, ...reste] = String(lire(p, 'cle', '')).split('|'), s = num(p, 'semaine');
       changements.push({ el: p, valeurs: { jour: decalerJour(num(p, 'jour'), n), semaine: s + n, ...(reste.length ? { cle: [Number(w) + n, ...reste].join('|') } : {}) } });

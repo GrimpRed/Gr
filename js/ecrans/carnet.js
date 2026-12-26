@@ -60,11 +60,11 @@ export function ongletCarnet(racine, nav) {
       h('span.petit', C.ajouterAide)];
   });
   const vues = /** @type {const} */ (['semaine', 'saison', 'annee', 'carriere']);
-  const tete = (/** @type {string} */ sous) => h('header.entete.avec-barre', h('div.titres', h('h1.grand', C.titre), h('span.sous-titre', sous)),
+  const tete = () => h('header.entete.avec-barre', h('div.titres', h('h1.grand', C.titre)),
     h('button.icone', { 'aria-label': X.chercher, 'data-nom': 'chercher', on: { click: () => ecranChercher(racine, nav.revenir) } }, picto('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.2 16.2L21 21', { taille: 20, trait: 2.4 })),
     h('button.icone', { 'aria-label': C.ajouter, on: { click: ajouter } }, '+'),
     barrePages(X.vuesTitre, 'vues-carnet', vues.map(k => [k, X.vues[k]]), vue.zoom, k => { vue.zoom = /** @type {'semaine'} */ (k); vueMemoire.saison = 0; vueMemoire.annee = 0; nav.revenir(); }));
-  if (vue.zoom !== 'semaine') return [tete(C.sousTitre), h('div.contenu', ...vueResume(vue.zoom, racine, {
+  if (vue.zoom !== 'semaine') return [tete(), h('div.contenu', ...vueResume(vue.zoom, racine, {
     revenir: nav.revenir,
     versSemaine: l => { vue.zoom = 'semaine'; vue.decalage = Math.round((l - lundi(maintenant)) / (7 * JOUR)); nav.revenir(); },
     versAnnee: a => { vue.zoom = 'annee'; vueMemoire.annee = a; nav.revenir(); }
@@ -73,7 +73,7 @@ export function ongletCarnet(racine, nav) {
   const annees = [new Date(debut).getFullYear(), new Date(debut + 6 * JOUR).getFullYear()];
   if (annees.some(a => !coffre.anneeOuverte(a))) {
     Promise.all(annees.map(a => coffre.ouvrirAnnee(a))).then(nav.revenir);
-    return [tete(C.sousTitre), h('div.contenu', h('p.aide', { role: 'status' }, T.attente))];
+    return [tete(), h('div.contenu', h('p.aide', { role: 'status' }, T.attente))];
   }
   const fin = lundi(debut + 8 * JOUR);
   // les moments repérés par l'app regardent toute la carrière : ils arrivent dès que toutes les années sont ouvertes
@@ -169,7 +169,7 @@ export function ongletCarnet(racine, nav) {
   const filtrer = (/** @type {string} */ k) => { vue.filtre = /** @type {Filtre} */ (k); nav.revenir(); };
   const choix = (/** @type {Filtre} */ k) => ({ k, lib: noms[k], n: combien[k] });
   return [
-    tete(C.sousTitre),
+    tete(),
     h('div.contenu',
       h('div.nav-semaine',
         h('button.btn.petit-btn.fleche-nav', { 'aria-label': C.semainePrecedente, on: { click: () => { vue.decalage--; nav.revenir(); } } }, '‹'),

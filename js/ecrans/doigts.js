@@ -62,7 +62,7 @@ export function ecranNoterDoigts(racine, retour, o = {}) {
     message(D.note); retour();
   };
   const afficherEcran = () => { dessiner(); afficher(racine, h('section.ecran', { 'data-ecran': 'doigts-noter' },
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', D.titre), h('span.sous-titre', s && enCours ? D.seance(hm(duree(s))) : D.sousTitre))),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', D.titre), s && enCours && h('span.sous-titre', D.seance(hm(duree(s)))))),
     zone, h('div.bas.rangee', h('button.btn', { on: { click: retour } }, D.annuler), h('button.btn.principal', { on: { click: enregistrer } }, T.enregistrer)))); };
   afficherEcran();
 }
@@ -84,7 +84,7 @@ export function ecranDoigts(racine, retour) {
   const maux = suites(mesDouleurs()).filter(s => s.zone === 'doigts').flatMap(s => s.notes).filter(d => Number(lire(d, 'heure', 0)) > Date.now() - 56 * JOUR && Number(lire(d, 'intensite', 0)) > 0).length;
   const ouvrir = (/** @type {ReturnType<typeof N.parJour>[number]} */ j) => panneau(date(j.jour, { weekday: 'long', day: 'numeric', month: 'long' }), fermer => [h('div.lignes', ...j.notes.map(x => h('button.ligne', { on: { click: () => { fermer(); ecranNoterDoigts(racine, ici, { existante: x, seance: coffre.trouver(String(lire(x, 'seance', ''))) }); } } }, h('span.lib', phraseSuspension(x)), h('span.val', '›'))))]);
   afficher(racine, h('section.ecran', { 'data-ecran': 'doigts' },
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', D.titre), h('span.sous-titre', D.sousTitre)), h('button.icone', { 'aria-label': D.noter, 'data-nom': 'noter-doigts', on: { click: () => ecranNoterDoigts(racine, ici) } }, '+')),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', D.titre)), h('button.icone', { 'aria-label': D.noter, 'data-nom': 'noter-doigts', on: { click: () => ecranNoterDoigts(racine, ici) } }, '+')),
     h('div.contenu',
       h('section.carte', { 'data-nom': 'doigts-semaine', style: 'gap:4px' }, h('div.ligne-titre-carte', h('b', D.cetteSemaine), pastilleMot(e.mot)), h('b.grand-chiffre', D.s(e.s)),
         h('span', `${e.jours ? D.enSeances(e.jours) : D.rien}${e.pct !== null && e.s ? D.compare(e.pct) : ''}`), h('span.petit', e.enCours ? D.enCours : e.pct === null ? D.tropTot : D.seuil)),

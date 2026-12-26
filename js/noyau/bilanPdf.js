@@ -14,6 +14,7 @@ import { etatFeu, finCycle, plusJours } from './plan.js';
 import { ecrire, valeurs } from './capacites.js';
 import { compteLigne, compteTour, estCompetition, formatDe, tourRempli, toursDe } from './competition.js';
 import { lundiSuivant, resumer, titreEntree, titreSeance } from './memoire.js';
+import { INCLINAISONS } from './echelles.js';
 import { T } from '../textes.js';
 
 /** @typedef {import('./modele.js').Element} Element */
@@ -21,7 +22,7 @@ import { T } from '../textes.js';
 /** @typedef {'seances'|'objectifs'|'tests'|'moments'|'douleurs'|'forme'|'notes'} Partie */
 /**
  * @typedef {{prenom: string, pour: string, periode: string, de: number, a: number, parties: Set<Partie>}} Choix  a exclu
- * @typedef {import('./memoire.js').Donnees & {douleurs: Element[], episodes: Element[], jours: Element[], cycles: Element[], bilans: Element[],
+ * @typedef {import('./memoire.js').Donnees & {douleurs: Element[], episodes: Element[], jours: Element[], cycles: Element[], prevues?: Element[], bilans: Element[],
  *  reussites: import('./memoire.js').Reussite[], forts: import('./memoire.js').Moment[], contexte: import('./cap.js').Contexte,
  *  phraseCritere: (c: import('./cap.js').Critere) => string}} Matiere
  */
@@ -106,7 +107,10 @@ export function documentBilan(x, o, quand = new Date()) {
       const feux = lire(c, 'feux', []);
       out.push({ t: 'sous', texte: B.cycle(t(c, 'nom') || `${T.cycle.sansNom} ${jma(n(c, 'debut'))}`) });
       out.push({ t: 'texte', texte: `${jma(n(c, 'debut'))} - ${jma(finCycle(c) - JOUR)}` });
-      if (feux.length) out.push({ t: 'liste', lignes: feux.map(f => { const e = etatFeu(f, x.contexte.passages, x.trouver, Math.min(a, finCycle(c))); const quoi = f.type === 'cote' ? T.cycle.feuCoteTexte(f.blocs, f.cote, f.discipline, f.lieu, f.taux) : f.type === 'objectif' ? T.cycle.feuObjectifTexte(e.texte) : f.texte; return `${quoi} : ${e.atteint ? B.atteint : e.compte && e.compte !== '✓' ? e.compte : B.pasEncore}`; }) });
+      // 1.6 : un feu « douleur » suit la règle de la santé, un feu « test » celle des tests
+      const montres = feux.filter(f => (f.type !== 'douleur' || veut('douleurs')) && (f.type !== 'test' || veut('tests')));
+      const cy = { debut: n(c, 'debut'), fin: finCycle(c), prevues: vivants(x.prevues ?? []).filter(p => t(p, 'cycle') === c.id), seances: x.seances, douleurs: x.douleurs, mesures: x.mesures };
+      if (montres.length) out.push({ t: 'liste', lignes: montres.map(f => { const e = etatFeu(f, x.contexte.passages, x.trouver, Math.min(a, finCycle(c)), cy); const quoi = T.feuEcrit(f, e.texte, f.type === 'cote' && f.inclinaison ? INCLINAISONS[/** @type {'dalle'} */ (f.inclinaison)]?.nom.toLowerCase() : ''); return `${quoi} : ${e.atteint ? B.atteint : e.compte && e.compte !== '✓' ? e.compte : B.pasEncore}`; }) });
     }
     if (!objs.length && !cycles.length) out.push({ t: 'petit', texte: B.rien });
   }

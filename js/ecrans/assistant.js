@@ -11,15 +11,19 @@ import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, supprimer, monCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { lundi, JOUR } from '../noyau/calculs.js';
-import { COMMUNE } from '../noyau/echelles.js';
 import * as PL from '../noyau/plan.js';
 import { RESSENTIS, ressentiDe } from '../noyau/coachs.js';
-import { gabaritParDefaut, REPERES, MODELES_APP } from '../noyau/modeles.js';
+import { REPERES, MODELES_APP } from '../noyau/modeles.js';
+import { rolesDe, THEMES } from '../noyau/programme.js';
 import { rapprocher, traduire } from '../noyau/activites.js';
-import { activitesProposees, classeAct, couleurAct, initialeAct, lettreAct, mesActivites, sousObjectif, C, P, date, jourMois, nomAct, nomPhase, mesSeances, mesReussites, mesPrevues, mesCycles, mesCoachs, mesModeles, prevuesDu, sourceDe, rondSource, bandePhases, nomCycle } from './plancommun.js';
+import { activitesProposees, classeAct, couleurAct, initialeAct, lettreAct, mesActivites, sousObjectif, C, P, date, jourMois, nomAct, nomPhase, mesSeances, mesPrevues, mesCycles, mesCoachs, mesModeles, prevuesDu, sourceDe, rondSource, bandePhases, nomCycle } from './plancommun.js';
 import { iso } from './prevue.js';
-import { coteDepart, segLieu } from './falaise.js';
-import { colonneTaux, roue, nombres } from './roue.js';
+import { roue, nombres } from './roue.js';
+import { defautDe, ecranDosage, ecranSeanceEnParties, gabaritTests, mesNiveaux, partirDe, texteEnParties } from './parties.js';
+import { etapeDesFeux, etatsFeux, texteFeu } from './feux.js';
+import { carteSemaine, dispoDe } from './semaine.js';
+import { minutesDe, etendre } from '../noyau/parties.js';
+import { ecranBatterie } from './capacites.js';
 import { panneauDecaler } from './decaler.js';
 import { septJours, ICO } from './tuiles.js';
 import { partager } from '../adaptateurs/fichiers.js';
@@ -83,8 +87,9 @@ function valeursModele(id) {
  * L'assistant. Sans `cycle`, il crée un cycle ; avec, il le modifie (Q51 : les séances à venir
  * suivent, celles déjà faites ne bougent pas).
  * @param {HTMLElement} racine @param {() => void} retour
- * @param {{cycle?: Element, etape?: number, depart?: Brouillon['depart'], modele?: string, regler?: (b: Brouillon) => void, apres?: () => Promise<void>, reprendre?: boolean}} [o]
+ * @param {{cycle?: Element, etape?: number, depart?: Brouillon['depart'], modele?: string, preparer?: (b: Brouillon) => void, regler?: (b: Brouillon) => void, apres?: () => Promise<void>, reprendre?: boolean, reprendreA?: number}} [o]
  *   1.5.3 : `reprendre` rouvre ce qui était commencé
+ *   1.6 : `preparer` remplit un cycle neuf (thème, objectif), qui se garde comme les autres
  *   1.5 : `regler` préremplit (une recommandation), `apres` n'est appelé que si on enregistre
  */
 export function assistant(racine, retour, o = {}) {
@@ -96,14 +101,21 @@ export function assistant(racine, retour, o = {}) {
   const avant = remplir && existant ? Number(lire(existant, 'debut', 0)) : Infinity;
   const precedent = mesCycles().filter(c => c.id !== existant?.id && !lire(c, 'aConstruire', false) && Number(lire(c, 'debut', 0)) < avant).at(-1);
   /** @type {Brouillon} */
-  let b = existant ? PL.brouillonDe(existant) : PL.brouillonDe({}, { depart: o.depart ?? 'zero', source: o.depart === 'coach' ? 'coach' : 'moi', jours: PL.joursHabituels(seances, Date.now(), a => activitesProposees().some(x => x.cle === a)) });
+  let b = existant ? PL.brouillonDe(existant) : PL.brouillonDe({}, { depart: o.depart ?? 'zero', source: o.depart === 'coach' ? 'coach' : 'moi', enParties: true, jours: PL.joursHabituels(seances, Date.now(), a => activitesProposees().some(x => x.cle === a)) });
+  // 1.6 : un cycle « à construire » est encore vide, il s'écrit en parties
+  if (remplir) b.enParties = true;
   if (existant) b.feux = /** @type {Feu[]} */ (structuredClone(lire(existant, 'feux', [])));
   if (!existant && o.modele) appliquerModele(o.modele);
   if (!existant && o.depart === 'coach' && !b.coach) b.coach = mesCoachs().at(-1)?.id ?? '';
+  o.preparer?.(b);
   o.regler?.(b);
+  let dispo = dispoDe(b);
+  if (!existant && !o.modele && o.depart === undefined && Object.values(b.jours).flat().length) dispo.ouvert = false;
   // 1.5.3 (R37) : ce qui est commencé se garde à chaque changement ; pas pour une recommandation, qui se rouvre toute seule
   const cleB = existant?.id ?? '', gardable = !o.regler && !o.apres, commence = gardable ? coffre.lesBrouillons()[cleB] : undefined;
-  const etat = { etape: o.etape ?? 0, vues: new Set(existant ? [0, 1, 2, 3, 4, 5] : []), pinceau: /** @type {string} */ ('construction'), semaine: 0, aussiModele: false, change: Boolean(o.regler) };
+  const etat = { etape: o.etape ?? 0, vues: new Set(existant && !remplir ? [0, 1, 2, 3, 4, 5] : []), pinceau: /** @type {string} */ ('construction'), semaine: 0, aussiModele: false, change: Boolean(o.regler || o.preparer) };
+  const minutes = () => dispo.minutes;
+  const defaut = () => defautDe(b, { minutes: minutes(), maison: dispo.maison });
 
   /** Ce que garde un cycle à construire, quel que soit le départ (Q311) : dates, phases, objectifs, nom, feux. */
   const gardeRemplir = () => remplir && existant ? { debut: b.debut, semaines: b.semaines, phases: [...b.phases], objectifs: [...b.objectifs], nom: b.nom,
@@ -113,7 +125,7 @@ export function assistant(racine, retour, o = {}) {
     const v = valeursModele(id);
     if (!v) return;
     const garde = { debut: b.debut, source: b.source, coach: b.coach, texteCoach: b.texteCoach || String(v.texteCoach ?? '') };
-    b = PL.brouillonDe(v, { ...garde, depart: 'modele', modele: id, nom: String(v.nom ?? ''), ...gardeRemplir() });
+    b = PL.brouillonDe(v, { ...garde, depart: 'modele', modele: id, nom: String(v.nom ?? ''), ...(MODELES_APP.some(m => m.id === id) ? { enParties: true } : {}), ...gardeRemplir() });
   }
   const dePrecedent = () => {
     if (!precedent) return;
@@ -125,14 +137,15 @@ export function assistant(racine, retour, o = {}) {
   const ici = () => dessiner();
   const reprendre = () => {
     if (!commence) return;
-    b = structuredClone(commence.b); etat.etape = commence.etape; etat.vues = new Set(commence.vues); etat.aussiModele = Boolean(commence.aussiModele); etat.change = true;
+    b = PL.brouillonDe({}, structuredClone(commence.b)); dispo = commence.dispo ? structuredClone(commence.dispo) : dispoDe(b); etat.etape = commence.etape; etat.vues = new Set(commence.vues); etat.aussiModele = Boolean(commence.aussiModele); etat.change = true;
+    if (o.reprendreA !== undefined) etat.etape = o.reprendreA;
   };
   let prevu = false, quitte = false;
   /** Après le geste en cours : le brouillon part avec ce qu'on vient de changer. */
   const garder = () => {
     if (!gardable || prevu || !etat.change) return;
     prevu = true;
-    queueMicrotask(() => { prevu = false; if (!quitte) void coffre.garderBrouillon(cleB, { v: 1, b, etape: etat.etape, vues: [...etat.vues], aussiModele: etat.aussiModele, date: Date.now() }); });
+    queueMicrotask(() => { prevu = false; if (!quitte) void coffre.garderBrouillon(cleB, { v: 1, b, etape: etat.etape, vues: [...etat.vues], aussiModele: etat.aussiModele, dispo, date: Date.now() }); });
   };
   const oublier = () => { quitte = true; return gardable ? coffre.garderBrouillon(cleB, null) : Promise.resolve(); };
   const quitter = () => {
@@ -200,17 +213,19 @@ export function assistant(racine, retour, o = {}) {
         : h('p.aide', C.aucunObjectifCap)),
     champTexte('objectif', C.objectif, C.objectifAide, 200),
     champTexte('filRouge', C.filRouge, C.filRougeAide, 120),
+    b.enParties && h('div.lignes', h('button.ligne', { 'data-nom': 'theme-cycle', on: { click: () => choisirTheme(b.theme, t => { const avant = b.theme ? THEMES[/** @type {'devers'} */ (b.theme)]?.fil : ''; b.theme = t; if (!b.filRouge.trim() || b.filRouge === avant) b.filRouge = t ? THEMES[/** @type {'devers'} */ (t)].fil : ''; marquer(); ici(); }) } }, h('span.lib', T.programme.changerTheme), h('span.val', b.theme ? T.programme.themes[/** @type {'devers'} */ (b.theme)] : T.programme.sansTheme), h('span.val', '›'))),
     pourquoi(C.pourquoiObjectif)
   ];
 
   const etapeJours = () => [
+    b.enParties && carteSemaine(b, dispo, marquer, ici),
     h('p.petit', { style: 'margin:0' }, C.joursAide),
     h('section.carte.jours-cycle', { style: 'gap:0' },
       ...JOURS.map((nom, j) => {
         const liste = b.jours[String(j)] ?? [];
         return h('div.ligne-jour-cycle', h('b', nom),
           h('div.puces-act', { role: 'group', 'aria-label': nom }, ...activitesProposees(Object.values(b.jours).flat()).map(x => x.cle).map(a => h('button.puce-act', { class: classeAct(a), 'aria-pressed': String(liste.includes(a)), 'aria-label': `${nom} : ${nomAct(a)}`,
-            on: { click: () => { const l = b.jours[String(j)] ?? []; b.jours[String(j)] = l.includes(a) ? l.filter(x => x !== a) : [...l, a].slice(0, 4); marquer(); ici(); } } }, initialeAct(a)))));
+            on: { click: () => { const l = b.jours[String(j)] ?? []; b.jours[String(j)] = l.includes(a) ? l.filter(x => x !== a) : [...l, a].slice(0, 4); b.roles = rolesDe(b.jours, b.roles); marquer(); ici(); } } }, initialeAct(a)))));
       })),
     h('b', C.parSemaine(PL.seancesParSemaine(b.jours))),
     pourquoi(C.pourquoiJours)
@@ -224,17 +239,82 @@ export function assistant(racine, retour, o = {}) {
     pourquoi(C.pourquoiPhases)
   ];
 
+  /** Une séance écrite pour tout le cycle, ou la proposition de l'app. @param {number} j @param {string} a */
+  const pourTout = (j, a) => b.seances[PL.cleGabarit(PL.TOUTES, j, a)] ?? defaut()(a, '', j);
+  /** Les séances de la semaine, dans l'ordre. */
+  const lesSeances = () => { const l = []; for (let j = 0; j < 7; j++) for (const a of b.jours[String(j)] ?? []) l.push({ j, a }); return l; };
+  /** Une séance d'avant, une par phase, en texte ? @param {number} j @param {string} a */
+  const parPhase = (j, a) => !b.seances[PL.cleGabarit(PL.TOUTES, j, a)] && (!b.enParties || Object.keys(b.seances).some(k => k.endsWith(`|${j}|${a}`)));
+  const dureeEcrite = (/** @type {Gabarit} */ g) => { const m = g.duree || minutesDe(g.parties ?? []); return m ? P.environ(m) : ''; };
+
+  /** Ouvre une séance de tout le cycle ; `semaine` : une seule. @param {number} j @param {string} a @param {number} [semaine] @param {Gabarit} [g] */
+  const ouvrirSeance = (j, a, semaine, g) => {
+    const ex = semaine === undefined ? undefined : b.exceptions[PL.cleException(semaine, j, a)];
+    const depart = g ?? (semaine === undefined ? pourTout(j, a) : ex ?? PL.pourLaSemaine(PL.gabaritDe(b, semaine, j, a, defaut()), semaine));
+    if (!g && !depart.parties?.length && PL.etapesDe(depart).length && !b.enParties) { editerGabarit(semaine ?? etat.semaine, j, a); return; }
+    if (!g && !depart.parties?.length && PL.etapesDe(depart).length) { editerTexte(j, a, semaine); return; }
+    ecranSeanceEnParties(racine, { titre: g?.titre || depart.titre || nomAct(a), sous: [JOURS[j].toLowerCase(), semaine === undefined ? T.parties.pourTout : T.parties.seuleSemaine(semaine + 1)].join(' · '), gabarit: depart, cadre: { act: a, semaines: b.semaines, phases: b.phases }, semaine, b,
+      proposee: () => semaine === undefined ? defautDe({ ...b, enParties: true })(a, '', j) : PL.pourLaSemaine(defautDe({ ...b, enParties: true })(a, '', j), semaine), retour: ici,
+      finir: n => { if (semaine === undefined) poserPourTout(j, a, n); else b.exceptions[PL.cleException(semaine, j, a)] = n; marquer(); ici(); },
+      seulement: k => ouvrirSeance(j, a, k), enTexte: () => editerTexte(j, a, semaine) });
+  };
+  /** Écrite pour tout le cycle, elle remplace celles des phases ; une semaine à part garde la sienne. @param {number} j @param {string} a @param {Gabarit} n */
+  const poserPourTout = (j, a, n) => { for (const k of Object.keys(b.seances)) if (k.endsWith(`|${j}|${a}`)) delete b.seances[k]; b.seances[PL.cleGabarit(PL.TOUTES, j, a)] = n; };
+  /** La même, en texte : une étape par ligne. @param {number} j @param {string} a @param {number} [semaine] */
+  const editerTexte = (j, a, semaine) => {
+    const g = semaine === undefined ? pourTout(j, a) : b.exceptions[PL.cleException(semaine, j, a)] ?? PL.pourLaSemaine(PL.gabaritDe(b, semaine, j, a, defaut()), semaine);
+    const v = { titre: g.titre ?? '', consigne: g.consigne ?? '', etapes: PL.etapesDe(g.parties?.length ? PL.pourLaSemaine(g, semaine ?? 0) : g).join('\n'), planB: g.planB ?? '', duree: g.duree ?? 0 };
+    panneau(C.seanceDe(JOURS[j], nomAct(a)), fermer => [...champsTexte(v),
+      h('button.btn.moyen', { 'data-nom': 'en-parties', on: { click: () => { fermer(); ouvrirSeance(j, a, semaine, { ...v, etapes: [], parties: texteEnParties(PL.etapesDe({ etapes: v.etapes })) }); } } }, T.parties.enParties),
+      h('button.btn.principal', { on: { click: () => { const n = gabaritEcrit(v); if (semaine === undefined) poserPourTout(j, a, n); else b.exceptions[PL.cleException(semaine, j, a)] = n; marquer(); fermer(); ici(); } } }, T.enregistrer)]);
+  };
+  /** @typedef {{titre: string, consigne: string, etapes: string, planB: string, duree: number}} Ecrit */
+  /** @param {Ecrit} v @returns {Gabarit} */
+  const gabaritEcrit = (v) => ({ titre: v.titre.trim(), consigne: v.consigne.trim(), etapes: PL.etapesDe({ etapes: v.etapes }), planB: v.planB.trim(), duree: Math.max(0, Math.min(600, Number(v.duree) || 0)) });
+  /** @param {Ecrit} v */
+  const champsTexte = (v) => {
+    const ch = (/** @type {'titre'|'consigne'|'etapes'|'planB'} */ k, /** @type {string} */ lib, multi = false) => { const el = /** @type {HTMLInputElement} */ (h(multi ? 'textarea.texte' : 'input.texte', { rows: multi ? 5 : undefined, maxlength: multi ? 2000 : 80, 'aria-label': lib, on: { input: () => { v[k] = el.value; } } })); el.value = v[k]; return h('label.champ', lib, el); };
+    const d = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'number', min: 0, max: 600, inputmode: 'numeric', value: v.duree ? String(v.duree) : '', 'aria-label': C.dureeMin, on: { input: () => { v.duree = Number(d.value) || 0; } } }));
+    return [ch('titre', C.titreSeance), ch('etapes', C.etapesUneParLigne, true), ch('consigne', C.consigne, true), ch('planB', C.planB), h('label.champ', C.dureeMin, d)];
+  };
+  const reglerTests = () => {
+    const X = T.programme, t = b.tests;
+    if (!t.actif) { t.debut = PL.jourTestsDebut(b.jours); t.fin = PL.jourTestsFin(b.jours); }
+    const quand = (/** @type {number} */ w, /** @type {number} */ j) => date(PL.plusJours(b.debut, 7 * w + j), { weekday: 'long', day: 'numeric', month: 'long' });
+    const jour = (/** @type {'debut'|'fin'} */ k, /** @type {string} */ lib, /** @type {number} */ w) => h('button.ligne', { on: { click: () => roue(lib, [{ valeurs: JOURS.map((x, i) => ({ v: i, t: x })), choix: t[k] }], ([v]) => { t[k] = Number(v); marquer(); ici(); }) } }, h('span.lib', lib), h('span.val', quand(w, t[k])), h('span.val', '›'));
+    const noms = gabaritTests().etapes;
+    return h('section.carte', { style: 'gap:6px', 'data-nom': 'tests-cycle' }, h('button.tete-bascule', { role: 'switch', 'aria-checked': String(t.actif), on: { click: () => { t.actif = !t.actif; marquer(); ici(); } } }, h('h2', X.tester), h('span.interrupteur', { 'aria-hidden': 'true' })),
+      t.actif && h('div.lignes.lignes-plates', jour('debut', X.auDebut, 0), b.semaines > 1 && jour('fin', X.aLaFin, b.semaines - 1),
+        h('button.ligne', { on: { click: () => ecranBatterie(racine, ici) } }, h('span.lib', X.mesTests, h('span.petit', noms.slice(0, 4).join(', ') + (noms.length > 4 ? '…' : ''))), h('span.val', String(noms.length)), h('span.val', '›'))),
+      h('span.petit', X.testsAide));
+  };
+
   const etapeSeances = () => {
+    if (b.enParties) {
+      const l = lesSeances();
+      return [
+        l.length ? h('div.lignes', { 'data-nom': 'seances-cycle' }, ...l.flatMap(({ j, a }) => {
+          const vieux = parPhase(j, a), g = vieux ? PL.gabaritDe(b, 0, j, a, defaut()) : pourTout(j, a), ecrite = vieux || Boolean(b.seances[PL.cleGabarit(PL.TOUTES, j, a)]);
+          return [h('button.ligne', { 'data-seance': `${j}|${a}`, on: { click: () => vieux ? editerGabarit(etat.semaine, j, a) : ouvrirSeance(j, a) } }, lettreAct(a),
+              h('span.lib', h('b', g.titre || nomAct(a)), h('span.petit', [JOURS[j].toLowerCase(), dureeEcrite(g), g.parties?.length ? T.parties.nParties(g.parties.length) : PL.etapesDe(g).length ? T.parties.ecrite : '', ecrite ? '' : T.parties.proposee].filter(Boolean).join(' · '))), h('span.val', ecrite ? '✓' : '›')),
+            ...b.phases.map((_, w) => w).filter(w => b.exceptions[PL.cleException(w, j, a)]).map(w => h('div.ligne.ligne-exception', h('button.lib', { on: { click: () => ouvrirSeance(j, a, w) } }, T.parties.seuleSemaine(w + 1), h('span.petit', b.exceptions[PL.cleException(w, j, a)].titre || nomAct(a))),
+              h('button.btn.petit-btn', { 'aria-label': `${C.retirer} : ${T.parties.seuleSemaine(w + 1)}`, on: { click: () => { delete b.exceptions[PL.cleException(w, j, a)]; marquer(); ici(); } } }, C.retirer)))];
+        })) : h('p.aide', C.sansJour),
+        l.length > 0 && h('button.btn.ajout', { 'data-nom': 'voir-dosage', on: { click: () => ecranDosage(racine, b, l.filter(x => !parPhase(x.j, x.a)).map(x => ({ ...x, g: structuredClone(pourTout(x.j, x.a)) })), (j, a, g) => { poserPourTout(j, a, g); marquer(); }, ici) } }, T.parties.voirDosage(b.semaines)),
+        l.length > 0 && reglerTests(),
+        pourquoi(C.pourquoiSeances)
+      ];
+    }
     const w = Math.min(etat.semaine, b.semaines - 1);
     const ph = b.phases[w] ?? '';
     const duJour = [];
-    for (let j = 0; j < 7; j++) for (const a of b.jours[String(j)] ?? []) duJour.push({ j, a, g: PL.gabaritDe(b, w, j, a, gabaritParDefaut) });
+    for (let j = 0; j < 7; j++) for (const a of b.jours[String(j)] ?? []) duJour.push({ j, a, g: PL.pourLaSemaine(PL.gabaritDe(b, w, j, a, defaut()), w) });
     return [
       h('div.semaines-choix', { role: 'group', 'aria-label': C.etapes[4] }, ...b.phases.map((p, i) => h('button.puce', { class: `phase-${p}`, 'aria-pressed': String(i === w), on: { click: () => { etat.semaine = i; ici(); } } }, `S${i + 1}`))),
       h('div.ligne-titre-carte', h('b', `S${w + 1} · ${nomPhase(ph)}`), h('span.petit', C.parSemaine(duJour.length))),
       ph && h('div.rappel', { style: 'padding:10px 12px' }, h('span', C.conseil(nomPhase(ph), REPERES[ph] ?? ''))),
       duJour.length
-        ? h('div.lignes', ...duJour.map(x => h('button.ligne', { on: { click: () => editerGabarit(w, x.j, x.a) } },
+        ? h('div.lignes', ...duJour.map(x => h('button.ligne', { on: { click: () => b.seances[PL.cleGabarit(PL.TOUTES, x.j, x.a)]?.parties?.length ? ouvrirSeance(x.j, x.a) : editerGabarit(w, x.j, x.a) } },
             lettreAct(x.a),
             h('span.lib', h('b', JOURS3[x.j]), ` · ${x.g.titre || nomAct(x.a)}`, h('span.petit', [C.nEtapes(PL.etapesDe(x.g).length), x.g.duree ? P.environ(x.g.duree) : '', x.g.planB ? C.planBCourt : '', b.exceptions[PL.cleException(w, x.j, x.a)] ? C.pourCetteSemaine(w + 1) : ''].filter(Boolean).join(' · '))),
             h('span.val', '›'))))
@@ -247,26 +327,22 @@ export function assistant(racine, retour, o = {}) {
   /** Modifier la séance d'une semaine : pour toute la phase, ou cette semaine seulement. @param {number} w @param {number} j @param {string} a */
   const editerGabarit = (w, j, a) => {
     const ph = b.phases[w] ?? '';
-    const g = PL.gabaritDe(b, w, j, a, gabaritParDefaut);
+    const g = PL.gabaritDe(b, w, j, a, defaut());
     const ex = Boolean(b.exceptions[PL.cleException(w, j, a)]);
     const v = { titre: g.titre ?? '', consigne: g.consigne ?? '', etapes: PL.etapesDe(g).join('\n'), planB: g.planB ?? '', duree: g.duree ?? 0, seule: ex };
     panneau(C.seanceDe(JOURS[j], nomAct(a)), fermer => {
-      const ch = (/** @type {'titre'|'consigne'|'etapes'|'planB'} */ k, /** @type {string} */ lib, multi = false) => {
-        const el = /** @type {HTMLInputElement} */ (h(multi ? 'textarea.texte' : 'input.texte', { rows: multi ? 5 : undefined, maxlength: multi ? 2000 : 80, 'aria-label': lib, on: { input: (/** @type {Event} */ e) => { v[k] = /** @type {HTMLInputElement} */ (e.target).value; } } }));
-        el.value = v[k];
-        return h('label.champ', lib, el);
-      };
       const memes = b.phases.map((p, i) => p === ph ? i + 1 : 0).filter(Boolean);
       const portee = h('div.boites.portee', { style: 'grid-template-columns:1fr 1fr', role: 'group', 'aria-label': C.etapes[4] });
       const dessinerPortee = () => portee.replaceChildren(
         h('button.boite.boite-fin', { 'aria-pressed': String(!v.seule), on: { click: () => { v.seule = false; dessinerPortee(); } } }, h('b', C.pourToute(nomPhase(ph))), h('span.petit', memes.map(k => `S${k}`).join(', '))),
         h('button.boite.boite-fin', { 'aria-pressed': String(v.seule), on: { click: () => { v.seule = true; dessinerPortee(); } } }, h('b', C.pourCetteSemaine(w + 1)), h('span.petit', C.pourCetteSemaineAide)));
       dessinerPortee();
-      const dureeEl = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'number', min: 0, max: 600, inputmode: 'numeric', value: v.duree ? String(v.duree) : '', 'aria-label': C.dureeMin }));
-      return [ch('titre', C.titreSeance), ch('etapes', C.etapesUneParLigne, true), ch('consigne', C.consigne, true), ch('planB', C.planB), h('label.champ', C.dureeMin, dureeEl), portee,
+      return [...champsTexte(v), portee,
+        // 1.6 : la même séance, une fois pour tout le cycle, en parties
+        h('button.ligne', { 'data-nom': 'en-parties', on: { click: () => { fermer(); ouvrirSeance(j, a, undefined, { ...gabaritEcrit(v), etapes: [], parties: texteEnParties(PL.etapesDe({ etapes: v.etapes })) }); } } }, h('span.lib', T.parties.enParties, h('span.petit', T.parties.enPartiesAide)), h('span.val', '›')),
+        h('button.ligne', { 'data-nom': 'partir-de', on: { click: () => { fermer(); partirDe(a, b, undefined, x => { if (x.parties?.length) { ouvrirSeance(j, a, undefined, x); return; } b.seances[PL.cleGabarit(ph, j, a)] = structuredClone(x); marquer(); editerGabarit(w, j, a); }); } } }, h('span.lib', T.parties.partirDe, h('span.petit', T.parties.partirAide)), h('span.val', '›')),
         h('button.btn.principal', { on: { click: () => {
-          /** @type {Gabarit} */
-          const n = { titre: v.titre.trim(), consigne: v.consigne.trim(), etapes: v.etapes.split('\n').map(x => x.trim()).filter(Boolean), planB: v.planB.trim(), duree: Math.max(0, Math.min(600, Number(dureeEl.value) || 0)) };
+          const n = gabaritEcrit(v);
           if (v.seule) b.exceptions[PL.cleException(w, j, a)] = n;
           else { b.seances[PL.cleGabarit(ph, j, a)] = n; delete b.exceptions[PL.cleException(w, j, a)]; }
           marquer(); fermer(); ici();
@@ -274,46 +350,18 @@ export function assistant(racine, retour, o = {}) {
     });
   };
 
-  const etapeFeux = () => {
-    const ajouterCote = () => {
-      const f = { discipline: /** @type {'bloc'|'voie'} */ ('bloc'), cote: '6A', blocs: 3, lieu: /** @type {'salle'|'falaise'} */ ('salle'), taux: 0 };
-      panneau(C.feuCote, fermer => {
-        const zone = h('div', { style: 'display:flex;flex-direction:column;gap:10px' });
-        const d = () => zone.replaceChildren(
-          h('div.segments', { role: 'group', 'aria-label': C.discipline }, ...(/** @type {const} */ (['bloc', 'voie'])).map(x => h('button', { 'aria-pressed': String(f.discipline === x), on: { click: () => { f.discipline = x; f.cote = coteDepart(x, f.cote); d(); } } }, nomAct(x)))),
-          segLieu(f.lieu, l => { f.lieu = l; d(); }),
-          h('div.lignes',
-            h('button.ligne', { on: { click: () => roue(C.cote, [{ valeurs: COMMUNE[f.discipline].map(c => ({ v: c, t: c })), choix: f.cote }], ([c]) => { f.cote = String(c); d(); }) } }, h('span.lib', C.cote), h('span.val', f.cote), h('span.val', '›')),
-            h('button.ligne', { on: { click: () => roue(C.combien, [{ valeurs: nombres(1, 20), choix: f.blocs }], ([n]) => { f.blocs = Number(n); d(); }) } }, h('span.lib', C.combien), h('span.val', String(f.blocs)), h('span.val', '›')),
-            h('button.ligne', { 'data-nom': 'taux', on: { click: () => roue(T.stats.tauxTitre, [colonneTaux(f.taux)], ([v]) => { f.taux = Number(v); d(); }, { aide: T.stats.tauxAide }) } }, h('span.lib', T.stats.tauxTitre), h('span.val', f.taux ? `${f.taux} %` : T.stats.tauxSans), h('span.val', '›'))),
-          h('p.petit', { style: 'margin:0' }, C.feuCoteTexte(f.blocs, f.cote, f.discipline, f.lieu, f.taux)),
-          h('button.btn.principal', { on: { click: () => { b.feux.push({ type: 'cote', ...f, cote: coteDepart(f.discipline, f.cote) }); marquer(); fermer(); ici(); } } }, T.enregistrer));
-        d();
-        return [zone];
-      });
-    };
-    const ajouterObjectif = () => panneau(C.feuObjectif, fermer => {
-      const l = objectifsCap().filter(x => !b.feux.some(f => f.type === 'objectif' && f.objectif === x.id));
-      return [h('p.petit', { style: 'margin:0' }, C.feuObjectifAide),
-        l.length ? h('div.lignes', ...l.map(x => h('button.ligne', { on: { click: () => { b.feux.push({ type: 'objectif', objectif: x.id }); if (!b.objectifs.includes(x.id)) b.objectifs.push(x.id); marquer(); fermer(); ici(); } } },
-          h('span.lib', String(lire(x, 'titre', '')), h('span.petit', sousObjectif(x))), h('span.val', '›')))) : h('p.aide', C.aucunObjectifCap)];
-    });
-    const ajouterTexte = () => panneau(C.feuTexte, fermer => {
-      const t = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 200, 'aria-label': C.critere }));
-      return [h('label.champ', C.critere, t), h('button.btn.principal', { on: { click: () => { if (!t.value.trim()) return; b.feux.push({ type: 'texte', texte: t.value.trim() }); marquer(); fermer(); ici(); } } }, T.enregistrer)];
-    });
-    return [
-      h('p.petit', { style: 'margin:0' }, C.feuxAide),
-      b.feux.length ? h('div.lignes', ...b.feux.map((f, i) => h('div.ligne', h('span.lib', texteFeu(f)),
-        h('button.btn.petit-btn', { style: 'border-width:1px', 'aria-label': `${C.retirer} : ${texteFeu(f)}`, on: { click: () => { b.feux.splice(i, 1); marquer(); ici(); } } }, C.retirer)))) : h('p.aide', C.aucunFeu),
-      h('div.rangee', h('button.btn.tonal', { on: { click: ajouterCote } }, C.feuCote), h('button.btn.tonal', { on: { click: ajouterTexte } }, C.feuTexte)),
-      h('button.btn.tonal', { 'data-nom': 'feu-objectif', on: { click: ajouterObjectif } }, C.feuObjectif),
-      pourquoi(C.pourquoiFeux)
-    ];
+  /** Des feux de départ (1.6) : ce que vise l'objectif du cycle, la régularité, et toujours la douleur. @returns {Feu[]} */
+  const feuxProposes = () => {
+    const n = PL.seancesParSemaine(b.jours) * b.semaines, but = b.objectifs.map(i => coffre.trouver(i)).flatMap(x => x ? /** @type {any[]} */ (lire(x, 'criteres', [])) : []).find(c => c?.type === 'cote');
+    const niveaux = mesNiveaux(), d = /** @type {'bloc'|'voie'} */ (but?.discipline ?? (Object.values(b.jours).flat().includes('bloc') || !Object.values(b.jours).flat().includes('voie') ? 'bloc' : 'voie')), cote = but?.cote ?? niveaux[d];
+    return [...(cote ? [/** @type {Feu} */ ({ type: 'cote', discipline: d, cote, blocs: Math.min(3, but?.n ?? 3), depuis: 'cycle', ...(but?.lieu === 'falaise' ? { lieu: 'falaise' } : {}), ...(but?.assurage ? { assurage: 'tete' } : {}) })] : []),
+      ...(cote && b.theme === 'devers' ? [/** @type {Feu} */ ({ type: 'cote', discipline: d, cote, blocs: 1, inclinaison: 'devers', depuis: 'cycle' })] : []),
+      ...(n ? [/** @type {Feu} */ ({ type: 'seances', n: Math.max(1, Math.round(n * .75)) })] : []), { type: 'douleur', zone: 'doigts', max: 2, semaines: Math.min(2, b.semaines), obligatoire: true }];
   };
+  const etapeFeux = () => [...etapeDesFeux(b, marquer, ici, objectifsCap, feuxProposes), pourquoi(C.pourquoiFeux)];
 
   const etapeRecap = () => {
-    const prevues = PL.seancesDuBrouillon(b, gabaritParDefaut);
+    const prevues = PL.seancesDuBrouillon(b, defaut());
     const fin = PL.plusJours(b.debut, 7 * b.semaines);
     const autres = mesPrevues().filter(p => existant ? lire(p, 'cycle', '') !== existant.id : true)
       .map(p => ({ jour: Number(lire(p, 'jour', 0)), activite: String(lire(p, 'activite', '')) })).filter(p => p.jour >= b.debut && p.jour < fin);
@@ -334,7 +382,7 @@ export function assistant(racine, retour, o = {}) {
       h('section.carte', { style: 'gap:6px' }, h('h2', C.alertesTitre),
         ...(alertes.length || chevauche.length
           ? [...alertes.map(a => h('span.alerte-ligne', picto('M12 3l10 18H2zM12 10v5M12 18v.5', { taille: 16 }), texteAlerte(a))),
-            ...chevauche.map(c => h('span.alerte-ligne.info', C.seChevauche(nomCycle(c))))]
+            ...chevauche.map(c => h('span.petit', C.seChevauche(nomCycle(c))))]
           : [h('span.petit', C.aucuneAlerte)])),
       !existant && h('div.lignes', h('button.ligne', { role: 'switch', 'aria-checked': String(etat.aussiModele), on: { click: () => { etat.aussiModele = !etat.aussiModele; garder(); ici(); } } },
         h('span.lib', C.aussiModele), h('span.interrupteur', { 'aria-hidden': 'true' }))),
@@ -345,13 +393,15 @@ export function assistant(racine, retour, o = {}) {
   const creer = async () => {
     // 1.5.1 (AU4) : une séance supprimée de ce cycle ne revient pas quand on le modifie
     const garde = existant ? coffre.trouver(existant.id) ?? existant : null, avant = garde && !lire(garde, 'aConstruire', false) && !Number(lire(garde, 'termine', 0)) ? PL.brouillonDe(garde) : null;
+    // 1.6 : ce que l'app a proposé s'écrit dans le cycle, pour ne plus changer avec le niveau
+    if (b.enParties) for (const { j, a } of lesSeances()) { const k = PL.cleGabarit(PL.TOUTES, j, a); if (!b.seances[k] && !parPhase(j, a)) b.seances[k] = defaut()(a, '', j); else if (b.seances[k]?.parties) for (const p of b.seances[k].parties ?? []) for (const l of p.lignes) l.n = etendre(l.n, b.semaines); }
     const champs = { nom: b.nom.trim(), source: b.source, coach: b.source === 'coach' ? b.coach : '', texteCoach: b.texteCoach.trim(), depart: b.depart, debut: b.debut, semaines: b.semaines, phases: b.phases,
-      jours: b.jours, objectif: b.objectif.trim(), objectifs: b.objectifs, filRouge: b.filRouge.trim(), seances: b.seances, exceptions: b.exceptions, feux: b.feux, aConstruire: false };
+      jours: b.jours, objectif: b.objectif.trim(), objectifs: b.objectifs, filRouge: b.filRouge.trim(), seances: b.seances, exceptions: b.exceptions, feux: b.feux, aConstruire: false, ...(b.enParties ? { enParties: true, theme: b.theme, roles: b.roles } : {}), ...(b.regle || (garde && lire(garde, 'regle', null)) ? { regle: b.regle } : {}), ...(b.tests.actif || (garde && lire(garde, 'tests', null)) ? { tests: b.tests } : {}) };
     /** @type {Element} */
     let c;
     if (existant) c = await changer(coffre.trouver(existant.id) ?? existant, champs);
     else c = await ajouter('cycle', { ...champs, termine: 0 });
-    const r = PL.planifier(b, existant ? prevuesDu(c) : [], mesSeances(), Date.now(), gabaritParDefaut, avant);
+    const r = PL.planifier(b, existant ? prevuesDu(c) : [], mesSeances(), Date.now(), defaut(), avant);
     // 1.5.3 (R38) : un cycle terminé qu'on corrige ne reprend pas ses séances ; « Rouvrir le cycle » les fait revenir
     if (!Number(lire(c, 'termine', 0))) for (const v of r.creer) await ajouter('prevue', { ...v, cycle: c.id });
     for (const x of r.changer) await changer(coffre.trouver(x.el.id) ?? x.el, x.valeurs);
@@ -366,11 +416,11 @@ export function assistant(racine, retour, o = {}) {
   const ETAPES = [etapeDepart, etapeObjectif, etapeJours, etapePhases, etapeSeances, etapeFeux, etapeRecap];
   function dessiner() {
     const coach = coffre.trouver(b.coach);
-    const sous = [b.source === 'coach' ? C.duCoach(coach ? String(lire(coach, 'nom', '')) : P.sansNomCoach) : '', C.toutFacultatif].filter(Boolean).join(' · ');
+    const sous = b.source === 'coach' ? C.duCoach(coach ? String(lire(coach, 'nom', '')) : P.sansNomCoach) : '';
     const derniere = etat.etape === 6;
     afficher(racine, h('section.ecran.assistant', { 'data-ecran': `assistant|${etat.etape}` },
       h('header.entete.avec-barre', h('button.icone', { 'aria-label': T.retour, on: { click: quitter } }, '‹'),
-        h('div.titres', h('h1', remplir ? C.titreRemplir : existant ? C.titreModifier : C.titre), h('span.sous-titre', sous)),
+        h('div.titres', h('h1', remplir ? C.titreRemplir : existant ? C.titreModifier : C.titre), sous && h('span.sous-titre', sous)),
         // 1.5.3 (R37) : les 7 étapes restent en haut, comme la barre des pages
         h('nav.barre-pages.barre-etapes', { 'aria-label': C.titre },
           ...C.etapes.map((nom, i) => h('button.point-etape', { class: [i === etat.etape ? 'actif' : '', etat.vues.has(i) && i !== etat.etape ? 'fait' : ''].filter(Boolean).join(' '), 'aria-current': i === etat.etape ? 'step' : undefined, 'aria-label': C.etapeN(i + 1, nom),
@@ -388,11 +438,12 @@ export function assistant(racine, retour, o = {}) {
     h('div.rangee', h('button.btn', { 'data-nom': 'recommencer', on: { click: () => { fermer(); void coffre.garderBrouillon(cleB, null); } } }, C.recommencer), h('button.btn.principal', { 'data-nom': 'reprendre', on: { click: () => { fermer(); reprendre(); ici(); } } }, C.reprendre))]);
 }
 
-/** Le texte d'un feu vert (cote, critère écrit ou objectif de Cap). @param {Feu} f */
-export function texteFeu(f) {
-  if (f.type === 'cote') return C.feuCoteTexte(f.blocs, f.cote, f.discipline, f.lieu, f.taux);
-  if (f.type === 'objectif') { const o = coffre.trouver(f.objectif); return C.feuObjectifTexte(o ? String(lire(o, 'titre', '')) : ''); }
-  return f.texte;
+export { texteFeu };
+
+/** Le thème d'un cycle (1.6). @param {string} choisi @param {(t: string) => void} fini */
+export function choisirTheme(choisi, fini) {
+  const X = T.programme;
+  panneau(X.quelTheme, fermer => [h('div.lignes', ...[...Object.keys(X.themes), ''].map(k => h('button.ligne', { 'aria-pressed': String(choisi === k), 'data-theme-cycle': k || 'sans', on: { click: () => { fermer(); fini(k); } } }, h('span.lib', k ? X.themes[/** @type {'devers'} */ (k)] : X.sansTheme, k && h('span.petit', `« ${THEMES[/** @type {'devers'} */ (k)].fil} »`)), h('span.val', choisi === k ? '✓' : '›'))))]);
 }
 
 /** Texte d'une alerte du plan. @param {{code: string, jour?: number, n?: number}} a */
@@ -420,8 +471,7 @@ export function ficheCycle(racine, id, retour) {
   const e = PL.etatCycle(c, ps, seances);
   const genre = PL.genreCycle(c);
   const src = sourceDe(c);
-  const mesPassages = mesReussites();
-  const verts = b.feux.filter(f => PL.etatFeu(f, mesPassages, coffre.trouver).atteint).length;
+  const { verts } = etatsFeux(c);
   const fin = PL.finCycle(c);
   const modifier = (/** @type {number} */ n) => assistant(racine, ici, { cycle: c, etape: n });
   const section = (/** @type {number} */ n, /** @type {...(Node|string|false|null|undefined)} */ ...corps) => h('section.carte.section-fiche',

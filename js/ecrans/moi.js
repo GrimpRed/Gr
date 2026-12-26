@@ -94,13 +94,13 @@ export function ongletMoi(racine, nav) {
   const phraseSante = [cours.length ? `${M.douleursEnCours(cours.length)} (${cours.map(s => zoneCote(s.notes[0]).toLowerCase()).join(', ')})` : M.santeVide.replace('.', ''), epCours.length ? M.episodesEnCours(epCours.length) : ''].filter(Boolean).join(' · ') + '.';
   const fiches = mesExercices(), stats = affiche('stats') ? resumeStats() : null, doigts = affiche('doigts') ? resumeDoigts() : null;
   return [
-    h('header.entete', h('div.titres', h('h1.grand', M.titre), mois >= 0 && h('span.sous-titre', M.grimpeDepuis(mois))), h('button.icone', { 'aria-label': M.outils, 'data-nom': 'outils', on: { click: outils } }, '⋯')),
+    h('header.entete', h('div.titres', h('h1.grand', M.titre)), h('button.icone', { 'aria-label': M.outils, 'data-nom': 'outils', on: { click: outils } }, '⋯')),
     h('div.contenu',
       // 1.5.1 (N5) : la carte ouvre les infos ; le rond met ou change une photo, qui reste dans le coffre
       h('section.carte-nuit-moi', h('button.fond-moi', { 'aria-label': M.infos, 'data-nom': 'infos', on: { click: infos } }),
         h('button.initiale-moi', { 'aria-label': photo ? M.photoChanger : M.photoMettre, 'data-nom': 'photo', on: { click: () => photo ? panneau(M.photo, fermer => [h('p.petit', { style: 'margin:0' }, M.photoAide), h('button.btn', { 'data-nom': 'photo-changer', on: { click: () => { fermer(); void mettrePhoto(); } } }, M.photoChanger), h('button.btn.danger', { 'data-nom': 'photo-retirer', on: { click: async () => { fermer(); await garderPhoto(''); } } }, M.photoRetirer)]) : void mettrePhoto() } }, photo ? h('img', { src: photo, alt: '' }) : (prenom || M.titre).slice(0, 1).toUpperCase()),
         h('b.nom-moi', prenom || M.sansPrenom),
-        h('span.sous-moi', M.resumeAnnee(annee, seances.length, T.dureeTexte(Math.round(temps / 60_000)))),
+        mois >= 0 && h('span.sous-moi', M.grimpeDepuis(mois)), h('span.sous-moi', M.resumeAnnee(annee, seances.length, T.dureeTexte(Math.round(temps / 60_000)))),
         (nb || nv || fb || fv) && h('div.niveaux-moi', { 'data-nom': 'niveaux' }, nb && h('span.pilule-act.bloc', dehors ? M.niveauBlocSalle(nb) : M.niveauBloc(nb)), nv && h('span.pilule-act.voie', dehors ? M.niveauVoieSalle(nv) : M.niveauVoie(nv)),
           fb && h('span.pilule-act.falaise', M.niveauBlocFalaise(fb)), fv && h('span.pilule-act.falaise', M.niveauVoieFalaise(fv)),
           h('button.info.nuit', { 'aria-label': T.aide.commentCalcule, on: { click: () => panneau(T.aide.calculs.niveau.titre, () => T.aide.calculs.niveau.texte.map(x => h('p', { style: 'margin:0;line-height:1.5' }, x))) } }, 'ⓘ')),
@@ -237,7 +237,7 @@ export function ecranRepriseGrimpe(racine, g, retour) {
       h('div.bas', h('button.btn.principal', { on: { click: retour } }, R.terminer))));
   };
   afficher(racine, h('section.ecran', { 'data-nom': 'reprise-grimpe' },
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', R.titre), h('span.sous-titre', R.sousTitre))),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', R.titre))),
     h('div.contenu',
       h('section.carte-cycle-nuit',
         h('span.sur-nuit', R.de(z.prenom)),

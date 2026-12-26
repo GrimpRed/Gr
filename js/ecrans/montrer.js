@@ -13,7 +13,7 @@ import { saisonDe, saisonNommee } from '../noyau/cap.js';
 import { documentBilan, partiesParDefaut, PARTIES, PARTIES_SANTE } from '../noyau/bilanPdf.js';
 import { ecrirePdf } from '../noyau/pdf.js';
 import { contexte, moisSaison, phraseCritere } from './cap.js';
-import { date, mesBilans, mesCoachs, mesCycles, mesDouleurs, mesEpisodes, mesJours, nomCycle, touteLaCarriere } from './plancommun.js';
+import { date, mesBilans, mesCoachs, mesCycles, mesDouleurs, mesEpisodes, mesJours, nomCycle, touteLaCarriere, mesPrevues } from './plancommun.js';
 import { donnees, memoire } from './memoire.js';
 import { envoyer } from './sauvegarde.js';
 import { iso, depuisIso } from './prevue.js';
@@ -69,7 +69,7 @@ export function ecranMontrer(racine, retour, o) {
     try {
       await coffre.toutOuvrir();
       const m = memoire(), profil = coffre.liste('profil').find(x => x.carnet === proprietaire());
-      const doc = documentBilan({ ...donnees(), douleurs: mesDouleurs(), episodes: mesEpisodes(), jours: mesJours(), cycles: mesCycles(), bilans: mesBilans(), reussites: m.reussites, forts: m.moments, contexte: contexte(), phraseCritere },
+      const doc = documentBilan({ ...donnees(), douleurs: mesDouleurs(), episodes: mesEpisodes(), jours: mesJours(), cycles: mesCycles(), prevues: mesPrevues(), bilans: mesBilans(), reussites: m.reussites, forts: m.moments, contexte: contexte(), phraseCritere },
         { prenom: profil ? String(lire(profil, 'prenom', '')).trim() : '', pour: (etat.pour === '*' ? etat.autre : etat.pour).trim(), periode: p.nom + texte(p), de: p.de, a: p.a, parties: etat.parties });
       const r = await envoyer(B.fichier(iso(Date.now())), ecrirePdf(doc), 'application/pdf', B.pret);
       if (r !== 'annule') message(B.pret);
@@ -78,6 +78,6 @@ export function ecranMontrer(racine, retour, o) {
   // toutes les années s'ouvrent pendant qu'on choisit : le fichier est prêt plus vite après le toucher
   touteLaCarriere('[data-ecran="montrer"]', () => {});
   afficher(racine, h('section.ecran', { 'data-ecran': 'montrer' },
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', B.montrer), h('span.sous-titre', B.sousTitre))),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', B.montrer))),
     zone, h('div.bas', bouton)));
 }

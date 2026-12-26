@@ -21,6 +21,7 @@ import { disciplinesDe } from './salles.js';
 import { carteEnGros, compteur } from './engros.js';
 import { carteResultats } from './tests.js';
 import { carteResultatsComp, ligneClassement, nomCompetition } from './competition.js';
+import { arreterComptes, avancementDe, cartePrevuFait } from './programmeseance.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 
@@ -177,6 +178,7 @@ export function ecranBilan(racine, id, retour, o = {}) {
     if (falaise) Object.assign(v, journee);
     await changer(s, v);
     await gros?.enregistrer();
+    await arreterComptes(id);   // 1.6 : ce que l'app a compté compte aussi dans les stats
     for (const [idp, st] of Object.entries(styles)) { const p = coffre.trouver(idp); if (p && st) await changer(p, { style: st }); }
     for (const e of ps) {
       const p = coffre.trouver(e.id) ?? e;
@@ -193,7 +195,7 @@ export function ecranBilan(racine, id, retour, o = {}) {
   const debut = Number(lire(seance, 'debut', 0)), finT = Number(lire(seance, 'fin', 0));
   /** @type {string[]} */
   const etapes = lire(seance, 'etapes', []);
-  const faitesEt = (/** @type {number[]} */ (lire(seance, 'etapesFaites', []))).filter(i => i < etapes.length).length;
+  const av = avancementDe(seance), faitesEt = av ? av.l.filter(x => x.ok).length + (/** @type {number[]} */ (lire(seance, 'etapesFaites', []))).filter(i => i >= av.l.length && i < etapes.length).length : (/** @type {number[]} */ (lire(seance, 'etapesFaites', []))).filter(i => i < etapes.length).length;
   const prevue = coffre.trouver(String(lire(seance, 'prevue', '')));
   const douleurs = coffre.liste('douleur').filter(d => lire(d, 'seance') === id);
   const reprendre = async () => { await changer(seance, { fin: 0, bilanFait: false, ...(comp ? { dernier: Date.now() } : {}) }); ecranSeance(racine, id, { retour, bilan: (/** @type {string} */ i) => ecranBilan(racine, i, retour) }); };
@@ -225,6 +227,7 @@ export function ecranBilan(racine, id, retour, o = {}) {
       h('section.carte', h('h2', B.effort, h('span.petit', B.facultatif)),
         jauge, h('div', { style: 'display:flex;justify-content:space-between', class: 'petit' }, h('span', B.tresFacile), h('span', B.maximal)),
         h('div.lignes.lignes-plates', ligneForme)),
+      cartePrevuFait(seance),
       gros && carteEnGros(gros, !ps.length || ps.every(p => lire(p, 'enGros', false))),
       grimpe && !ps.length && o.unParUn && h('div.lignes', h('button.ligne', { 'data-nom': 'un-par-un', on: { click: async () => { await ecrire(false); o.unParUn?.(); } } }, h('span.lib', T.enGros.unParUn, h('span.petit', T.enGros.unParUnAide)), h('span.val', '›'))),
       falaise && carteStyles(ps, styles),

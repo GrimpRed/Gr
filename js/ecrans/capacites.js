@@ -83,7 +83,7 @@ export function ecranCapacites(racine, retour, ouvrirSeance) {
       h('p.petit', { style: 'margin:0' }, C.legende), h('button.btn.petit-btn.discret', { on: { click: () => panneau(T.aide.commentCalcule, () => [h('p', { style: 'margin:0;line-height:1.5' }, C.calcul)]) } }, `ⓘ ${T.aide.commentCalcule}`)),
     ...(etat.vue === 'qualite' ? parQual() : [])];
   afficher(racine, h('section.ecran', { 'data-nom': 'capacites', 'data-ecran': `capacites|${etat.vue}` },
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', C.titre), h('span.sous-titre', derniere ? T.moi.dernierTest(jma(derniere)) : C.sousTitre))),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', C.titre), derniere && h('span.sous-titre', T.moi.dernierTest(jma(derniere))))),
     h('div.contenu',
       h('div.segments', { role: 'group', 'aria-label': C.titre }, ...(/** @type {const} */ (['profil', 'qualite', 'historique'])).map(k => h('button', { 'aria-pressed': String(etat.vue === k), on: { click: () => { etat.vue = k; ici(); } } }, C.vues[k]))),
       ...corps,
@@ -149,7 +149,7 @@ export function ecranBatterie(racine, retour) {
   const boite = (/** @type {boolean} */ oui, /** @type {string} */ nom, /** @type {() => void} */ f) => h('button.coche-batterie', { role: 'checkbox', 'aria-checked': String(oui), 'aria-label': B.cocher(nom), on: { click: f } }, h('span.case-cochee', { class: oui ? 'oui' : '', 'aria-hidden': 'true' }, oui ? '✓' : ''));
   const auto = autoActive(elementsTests());
   afficher(racine, h('section.ecran', { 'data-nom': 'batterie' },
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', B.titre), h('span.sous-titre', B.sousTitre)), h('button.icone', { 'aria-label': B.nouveau, on: { click: () => editeurTest(racine, ici) } }, '+')),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', B.titre)), h('button.icone', { 'aria-label': B.nouveau, on: { click: () => editeurTest(racine, ici) } }, '+')),
     h('div.contenu',
       ...QUALITES.map(q => { const l = tests.filter(t => t.qualite === q); return l.length ? h('div.groupe', h('span.titre', C.qualites[q]), h('div.lignes', ...l.map(t => h('div.ligne-batterie', boite(t.actif, t.nom, () => cocher(t)),
         h('button.ligne', { on: { click: () => ficheTest(racine, t.cle, ici) } }, h('span.lib', t.nom, h('span.petit', [t.unite, t.sens === 'bas' ? B.moins : B.plus, t.amoi ? B.amoi : t.change ? B.change : ''].filter(Boolean).join(' · '))), h('span.val', '›')))))) : null; }),

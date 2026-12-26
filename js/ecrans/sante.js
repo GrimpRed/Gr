@@ -56,7 +56,7 @@ export function ecranSante(racine, retour) {
   const zones = parZone(douleurs, episodes);
   const max = Math.max(1, ...zones.map(z => z.n + z.episodes));
   afficher(racine, h('section.ecran', { 'data-nom': 'sante' },
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', S.titre), h('span.sous-titre', S.sousTitre)),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', S.titre)),
       h('button.icone', { 'aria-label': S.ajouter, on: { click: () => panneau(S.ajouter, fermer => [h('div.lignes',
         h('button.ligne', { on: { click: () => { fermer(); panneauDouleur('', ici); } } }, h('span.lib', S.noterDouleur), h('span.val', '›')),
         h('button.ligne', { on: { click: () => { fermer(); editeurEpisode(racine, ici); } } }, h('span.lib', S.nouvelEpisode, h('span.petit', S.aucunEpisode)), h('span.val', '›')))]) } }, '+')),
@@ -179,7 +179,7 @@ export function ecranEtat(racine, retour) {
   const dec = (/** @type {string} */ u) => (/** @type {number} */ v) => `${String(Math.round(v * 10) / 10).replace('.', ',')}${u}`;
   const cycle = opts.includes('cycle') ? debutDeCycle() : 0;
   afficher(racine, h('section.ecran', { 'data-nom': 'etat', 'data-ecran': `etat|${periode.i}` },
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', E.titre), h('span.sous-titre', E.sousTitre))),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', E.titre))),
     h('div.contenu',
       h('div.segments', { role: 'group', 'aria-label': E.titre }, ...E.semaines.map((l, i) => h('button', { 'aria-pressed': String(periode.i === i), on: { click: () => { periode.i = i; ici(); } } }, l))),
       carte('forme', E.forme, 'forme', [1, 5], dec(' / 5')), carte('nuit', E.nuit, 'nuit', [1, 5], dec(' / 5')),

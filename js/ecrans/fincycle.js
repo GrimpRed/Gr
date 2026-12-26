@@ -12,8 +12,9 @@ import * as N from '../noyau/stats.js';
 import { COMMUNE } from '../noyau/echelles.js';
 import { lundi } from '../noyau/calculs.js';
 import { suites, suitesEnCours } from '../noyau/surveiller.js';
-import { gabaritParDefaut } from '../noyau/modeles.js';
-import { affiche, date, dateCourte, mesCycles, mesDouleurs, mesReussites, mesSeances, nomCycle, pastilleMot, prevuesDu, signaux, sourceDe } from './plancommun.js';
+import { defautDe } from './parties.js';
+import { etatsFeux } from './feux.js';
+import { affiche, date, dateCourte, mesCycles, mesDouleurs, mesSeances, nomCycle, pastilleMot, prevuesDu, signaux, sourceDe } from './plancommun.js';
 import { assistant, ecrireBilanCycle, ficheCycle } from './assistant.js';
 import { analyse } from './stats.js';
 
@@ -21,8 +22,9 @@ import { analyse } from './stats.js';
 const F = T.recos.fin;
 
 /** Les feux d'un cycle, verts ou non. @param {Element} c */
-const feuxDe = (c) => { const ps = mesReussites(); return (/** @type {import('../noyau/plan.js').Feu[]} */ (lire(c, 'feux', []))).map(f => PL.etatFeu(f, ps, coffre.trouver).atteint); };
-const tousVerts = (/** @type {Element} */ c) => { const f = feuxDe(c); return f.length > 0 && f.every(Boolean); };
+const feuxDe = (c) => etatsFeux(c).etats.map(e => e.atteint);
+/** 1.6 : la règle du cycle (obligatoires, et assez de facultatifs) ; sans règle, tous les feux. */
+const tousVerts = (/** @type {Element} */ c) => etatsFeux(c).tenue;
 /** Les cycles dont la suite attend un choix. */
 export const finsADecider = () => mesCycles().map(c => ({ c, verts: tousVerts(c) })).filter(x => R.finADecider(x.c, x.verts));
 
@@ -45,7 +47,7 @@ export function ecranFinCycle(racine, id, retour, etat = { semaines: 1, raison: 
   const src = sourceDe(c), debut = Number(lire(c, 'debut', 0)), fin = PL.finCycle(c), t = Date.now(), a = Math.min(t, fin);
   const e = PL.etatCycle(c, prevuesDu(c), mesSeances()), due = e.dues, feux = feuxDe(c), manque = feux.filter(f => !f).length;
   const l = signaux(), fatigue = l.some(s => s.sujet === 'etat' && s.niveau === 'important'), douleur = l.some(s => s.sujet === 'douleur' && s.niveau === 'important');
-  const prop = affiche('recos') ? R.propositionFin({ feux, faites: e.faites, dues: due, fatigue, douleur, forme: !l.some(s => s.sujet === 'etat') && !douleur }) : null;
+  const prop = affiche('recos') ? R.propositionFin({ feux: tousVerts(c) ? feux.map(() => true) : feux, faites: e.faites, dues: due, fatigue, douleur, forme: !l.some(s => s.sujet === 'etat') && !douleur }) : null;
   const x = analyse(), eps = suites(mesDouleurs()).filter(s => s.notes.some(n => Number(lire(n, 'heure', 0)) >= debut && Number(lire(n, 'heure', 0)) < fin)), cours = new Set(suitesEnCours(mesDouleurs()).map(s => s.notes[0].id));
   const ligne = (/** @type {string} */ lib, /** @type {string} */ v, /** @type {any} */ mot) => h('div.ligne-fait', h('b', lib), h('span', v), mot);
   const niveaux = (/** @type {const} */ (['bloc', 'voie'])).map(d => { const k = x.chrono(d, 'salle'), avant = N.connuA(k, debut), apres = N.connuA(k, a); return apres < 0 ? null : ligne(F.niveau[d], avant >= 0 && avant !== apres ? `${COMMUNE[d][avant]} → ${COMMUNE[d][apres]}` : COMMUNE[d][apres], pastilleMot(avant >= 0 && apres > avant ? 'hausse' : avant >= 0 && apres < avant ? 'baisse' : 'stable')); });
@@ -80,7 +82,7 @@ export function ecranFinCycle(racine, id, retour, etat = { semaines: 1, raison: 
     await changer(coffre.trouver(id) ?? c, { decisions: [...R.decisionsDe(c), d] });
     if (k === 'prolonger') {
       const phases = R.phasesProlongees(e.phases, semainesApres - e.semaines), n = await changer(coffre.trouver(id) ?? c, { semaines: semainesApres, phases, termine: 0 });
-      const r = PL.planifier(PL.brouillonDe(n), prevuesDu(n), mesSeances(), Date.now(), gabaritParDefaut, Number(lire(c, 'termine', 0)) ? null : PL.brouillonDe(c));   // AU4
+      const r = PL.planifier(PL.brouillonDe(n), prevuesDu(n), mesSeances(), Date.now(), defautDe(PL.brouillonDe(n)), Number(lire(c, 'termine', 0)) ? null : PL.brouillonDe(c));   // AU4
       for (const v of r.creer) await ajouter('prevue', { ...v, cycle: id });
       message(F.prolonge(jour(PL.plusJours(debut, 7 * semainesApres - 1)))); retour(); return;
     }
@@ -97,7 +99,7 @@ export function ecranFinCycle(racine, id, retour, etat = { semaines: 1, raison: 
     h('div.contenu',
       h('section.carte', { 'data-nom': 'faits', style: 'gap:2px' }, h('h2', F.passe),
         ligne(F.faites, F.sur(e.faites, due), due >= 3 ? pastilleMot(e.faites / due >= 2 / 3 ? 'suivi' : 'partiel') : null),
-        feux.length > 0 && ligne(F.feux, F.sur(feux.length - manque, feux.length), h('span.mot', { class: manque ? '' : 'hausse' }, F.manque(manque))),
+        feux.length > 0 && ligne(F.feux, F.sur(feux.length - manque, feux.length), h('span.mot', { class: manque && !tousVerts(c) ? '' : 'hausse' }, manque && tousVerts(c) ? T.programme.regleTenue : F.manque(manque))),
         ...niveaux, ligne(F.douleurs, eps.length ? F.douleursN(eps.length, eps.filter(s => cours.has(s.notes[0].id)).length) : F.aucune, null)),
       douleur && h('div.rappel', { style: 'padding:10px 12px' }, h('span', F.douleur)),
       prop && h('section.carte.bloc-prop', { 'data-nom': 'proposition' }, h('span.mot.prop', { style: 'align-self:flex-start' }, T.recos.proposition), h('b', F.propositions[prop.choix]), h('span.petit', F.raisons[prop.raison])),

@@ -1809,3 +1809,109 @@ button.coche::before { z-index: -1; }
 .seance-sps .lettre-act { width: 26px; height: 26px; border-radius: 13px; font-size: calc(13px*var(--t)); }
 .debut-futur[hidden], [data-nom="dates-fausses"][hidden] { display: none; }
 .carte-brouillon { box-shadow: var(--ombre-carte), inset 0 0 0 2px var(--page); }
+
+/* ===== Gᴿ 1.6 (toile page 32) ===== */
+/* R40 : des bandeaux plus légers ; la zone à toucher reste à 44 px */
+.entete.avec-barre:not(:has(> .barre-etapes)) { min-height: calc(48px + env(safe-area-inset-top)); padding-bottom: 18px; margin-bottom: 24px; }
+.entete.avec-barre:not(:has(> .barre-etapes)) > .titres { min-height: 50px; }
+.barre-pages:not(.barre-etapes) { bottom: -20px; padding: 3px; border-radius: 15px; }
+.barre-pages:not(.barre-etapes) > button { min-height: 34px; border-radius: 12px; font-size: calc(14px*var(--t)); position: relative; }
+.barre-pages:not(.barre-etapes) > button::after { content: ''; position: absolute; inset: -5px 0; }
+.mon-jour { overflow: visible; } .case-jour { min-height: 38px; font-size: calc(14px*var(--t)); position: relative; } .case-jour::after { content: ''; position: absolute; inset: -3px 0; }
+.sous-moi + .sous-moi { grid-row: 3; } .carte-nuit-moi .initiale-moi, .carte-nuit-moi .fleche-moi { grid-row: 1 / span 3; }
+.titre-section { margin: 2px 0 0; font: 800 calc(18px*var(--t))/1.2 var(--chiffres); }
+
+/* Une semaine et sa phase, en couleur */
+.num-phase { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 24px; padding: 0 4px; box-sizing: border-box; border-radius: 7px; font: 800 calc(12px*var(--t))/1 Inter, sans-serif; background: var(--creux); color: var(--encre); }
+:is(.num-phase, .sem-dosage, .case-dosage > span).decharge { background: #F2E2B8; color: #2A2320; } :is(.num-phase, .sem-dosage).respiration { background: #E0B45E; color: #2A2320; } :is(.num-phase, .sem-dosage).base { background: #B8822E; color: #1E1712; }
+:is(.num-phase, .sem-dosage).construction { background: #8A5614; color: #fff; } :is(.num-phase, .sem-dosage).realisation { background: #4A2A08; color: #fff; }
+:root[data-theme="sombre"] :is(.num-phase, .sem-dosage).realisation { background: #FFF9E8; color: #2A2320; } :root[data-theme="sombre"] :is(.num-phase, .sem-dosage).decharge { background: #E3CF9A; }
+
+/* Le calendrier (W14 à W16) */
+.cal-mois { padding: 8px 8px 2px; gap: 2px; }
+.cal-mois .tete-mois b { text-transform: none; font-size: calc(18px*var(--t)); }
+.cal-mois .fleche-nav { flex: none; width: 44px; min-height: 40px; border: 0; border-radius: 12px; background: var(--creux); color: var(--encre); font: 800 calc(18px*var(--t))/1 Inter, sans-serif; position: relative; } .cal-mois .fleche-nav::after { content: ''; position: absolute; inset: -3px 0; }
+.cal-mois .ligne-cal { grid-template-columns: 38px repeat(7, minmax(0, 1fr)); gap: 2px; }
+.cal-mois .num-semaine { border: 0; background: none; padding: 0; min-height: 46px; justify-content: center; }
+.cal-mois .jour-mois { background: none; min-height: 46px; justify-content: flex-start; padding-top: 6px; gap: 5px; border-radius: 12px; } .cal-mois .jour-mois b { font-size: calc(15px*var(--t)); line-height: 1; }
+.cal-mois .jour-mois.choisi { background: none; box-shadow: inset 0 0 0 2.5px var(--page); }
+.cal-mois .jour-mois.aujourdhui, .cal-mois .jour-mois.aujourdhui.choisi { background: var(--barre); } .cal-mois .jour-mois.aujourdhui.choisi { box-shadow: none; } .cal-mois .jour-mois.aujourdhui:not(.choisi) { background: none; box-shadow: inset 0 0 0 2px var(--barre); } .cal-mois .jour-mois.aujourdhui:not(.choisi) b { color: var(--encre); } .cal-mois .jour-mois.aujourdhui:not(.choisi) .points-jour .prevu { border-color: currentColor; }
+:root[data-theme="sombre"] .cal-mois .jour-mois.aujourdhui { box-shadow: inset 0 0 0 2px var(--barre-txt); } :root[data-theme="sombre"] .cal-mois .jour-mois.choisi:not(.aujourdhui) { box-shadow: inset 0 0 0 2.5px var(--page-txt); }
+.cal-mois .jour-mois.conseille { outline: 2px dashed var(--orange); outline-offset: -3px; }
+.pied-cal { display: flex; align-items: center; justify-content: center; gap: 12px; } .pied-cal .btn-texte { min-height: 44px; color: var(--encre); font: 700 calc(14px*var(--t))/1.2 Inter, sans-serif; }
+.carte-jour.carte-deplacer { flex-direction: row; align-items: center; gap: 10px; } .carte-deplacer .lib { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; } .carte-deplacer .lib > span { color: #E9E1F1; font-size: calc(13.5px*var(--t)); } .carte-deplacer .btn { flex: none; padding: 0 12px; }
+
+/* La saison et le cycle (W17, dessiné avec Red) */
+.tete-saison { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; border: 0; background: none; padding: 0; color: var(--encre); font: inherit; text-align: left; }
+.tete-saison .lib { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .tete-saison .lib b { font: 800 calc(18px*var(--t))/1.15 var(--chiffres); } .tete-saison .fleche { color: var(--gris); font-weight: 700; }
+:is(.tete-saison, .tete-groupe-cap) > .signe-titre { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 34px; height: 34px; border-radius: 17px; background: var(--titre); color: #fff; }
+.carte-saison { gap: 9px; } .cases-saison { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(74px*var(--t)), 1fr)); gap: 6px; }
+.case-cycle { min-width: 0; border: 0; border-radius: 12px; background: #DCCFEA; color: #2A2320; padding: 4px; display: flex; flex-direction: column; align-items: center; gap: 3px; font: inherit; min-height: 64px; }
+.case-cycle .etat { width: 100%; box-sizing: border-box; border-radius: 9px; background: #6A4F8C; color: #fff; font: 700 calc(12px*var(--t))/1.5 Inter, sans-serif; text-align: center; }
+.case-cycle b { font: 700 calc(12.5px*var(--t))/1.25 Inter, sans-serif; max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .case-cycle .mois { font: 500 calc(12px*var(--t))/1.25 Inter, sans-serif; color: #51463C; }
+.case-cycle.avenir, .case-cycle.acreer { background: #F3ECF9; } .case-cycle.acreer { outline: 1.5px dashed #8A70AB; outline-offset: -1.5px; } .case-cycle:is(.avenir, .acreer) .etat { background: none; color: #5A3F7D; }
+.case-cycle.encours .etat { background: #E3B45A; color: #261F30; }
+.case-cycle[aria-pressed="true"] { background: #4B3A63; color: #fff; outline: 0; box-shadow: 0 3px 8px rgba(38,31,48,.3); } .case-cycle[aria-pressed="true"] .mois { color: #E6DDF0; } .case-cycle[aria-pressed="true"]:is(.avenir, .acreer) .etat { color: #E6DDF0; }
+:root[data-theme="sombre"] .case-cycle[aria-pressed="true"] { background: #6A4F8C; box-shadow: 0 0 0 2px var(--barre-txt); } :root[data-theme="sombre"] .case-cycle.passe[aria-pressed="true"] .etat { background: #4B3A63; }
+.carte-cycle-nuit .sur-nuit, .carte-jour .sur-nuit { text-transform: none; letter-spacing: 0; font-weight: 600; font-size: calc(13px*var(--t)); color: #E9E1F1; }
+.semaine-par-semaine .ligne-sps { min-height: 45px; gap: 10px; } .semaine-par-semaine .ligne-sps .lib { flex: 1; min-width: 0; font: 600 calc(14.5px*var(--t))/1.25 Inter, sans-serif; } .semaine-par-semaine .ligne-sps.actuelle .lib { font-weight: 800; }
+.ligne-feu .lib { min-width: 0; font-weight: 600; } .ligne-feu .lib .petit { display: block; font-weight: 500; }
+
+/* Cap sur une page (W18) */
+.groupe-cap { display: flex; flex-direction: column; gap: 9px; } .tete-groupe-cap { display: flex; align-items: center; gap: 8px; min-height: 44px; } .tete-groupe-cap h2 { flex: 1; min-width: 0; margin: 0; font: 800 calc(18px*var(--t))/1.15 var(--chiffres); }
+.btn-duree { flex: none; min-height: 44px; border: 0; background: none; color: var(--gris); font: 600 calc(13px*var(--t))/1.2 Inter, sans-serif; padding: 0 0 0 8px; text-align: right; }
+.groupe-cap .carte-obj { margin: 0; width: 100%; border: 0; border-radius: 16px; background: #E6DBF3; color: #2A2320; padding: 11px 14px; gap: 8px; } .groupe-cap .carte-obj .sous-obj { color: #51463C; } .groupe-cap .carte-obj .barre-obj { flex: none; width: 100%; background: #D3C3E6; } .groupe-cap .carte-obj .barre-obj > span { background: #6A4F8C; }
+.groupe-cap .carte-obj.vision { background: #4B3A63; color: #fff; } .groupe-cap .carte-obj.vision .sous-obj { color: #E6DDF0; } .groupe-cap .carte-obj.vision .barre-obj { background: rgba(255,255,255,.2); } .groupe-cap .carte-obj.vision .barre-obj > span { background: #E3B45A; }
+:root[data-theme="sombre"] .groupe-cap .carte-obj:not(.vision) { background: #35294A; color: var(--encre); } :root[data-theme="sombre"] .groupe-cap .carte-obj:not(.vision) .sous-obj { color: #CDBFE0; } :root[data-theme="sombre"] .groupe-cap .carte-obj:not(.vision) .barre-obj { background: #1F182C; } :root[data-theme="sombre"] .groupe-cap .carte-obj:not(.vision) .barre-obj > span { background: #A98BD0; } :root[data-theme="sombre"] .groupe-cap .carte-obj.vision { background: #5B4586; }
+.carte-obj .titre-obj { flex: 1; min-width: 0; overflow-wrap: anywhere; } .compte-obj { flex: none; font: 700 calc(14px*var(--t))/1.2 Inter, sans-serif; } .fleche-obj { flex: none; font-weight: 700; } .carte-obj.aconfirmer { box-shadow: var(--ombre-carte), inset 0 0 0 2.5px var(--ok); }
+.but-saison { width: 100%; border: 0; text-align: left; font: inherit; } .but-saison .sur-nuit { text-transform: none; letter-spacing: 0; font-weight: 600; }
+
+/* Les séances en parties (W2 à W5) */
+.zone-parties { display: flex; flex-direction: column; gap: 11px; }
+.partie { --p: var(--ocre-f); background: var(--carte); border-radius: 16px; border-left: 6px solid var(--p); box-shadow: var(--ombre-carte); padding: 4px 12px 4px 11px; display: flex; flex-direction: column; }
+.partie.echauffement, .tete-prog.echauffement { --p: #8A5614; } .partie.grimpe, .tete-prog.grimpe { --p: var(--bloc); } .partie.renfo, .tete-prog.renfo { --p: var(--maison); } .partie.souplesse, .tete-prog.souplesse { --p: var(--course); }
+:root[data-theme="sombre"] :is(.partie, .tete-prog).echauffement { --p: #C98A35; }
+.tete-partie { display: flex; align-items: center; gap: 9px; min-height: 46px; } .tete-partie > svg, .tete-prog > svg { flex: none; color: var(--p); } .tete-partie b { flex: 1; min-width: 0; font: 800 calc(17px*var(--t))/1.15 var(--chiffres); } .tete-partie .petit { font-weight: 600; }
+.options-partie { flex: none; width: 44px; min-height: 44px; margin-right: -8px; border: 0; background: none; color: var(--encre); font: 800 calc(18px*var(--t))/1 Inter, sans-serif; }
+.lignes-partie { display: flex; flex-direction: column; } .ligne-partie { width: 100%; min-height: 50px; border: 0; border-top: 1px solid var(--sep); background: none; color: var(--encre); font: inherit; text-align: left; display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.ligne-partie .lib { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; } .ligne-partie .lib b { font-size: calc(14.5px*var(--t)); line-height: 1.3; } .ligne-partie .suite { font-size: calc(13px*var(--t)); letter-spacing: .2px; } .ligne-partie.jamais .lib { opacity: .75; text-decoration: line-through; } .ligne-partie .val { flex: none; color: var(--gris); }
+.plus-ligne { min-height: 46px; border: 0; border-top: 1px solid var(--sep); background: none; color: var(--encre); font: 700 calc(14.5px*var(--t))/1.3 Inter, sans-serif; text-align: left; padding: 4px 0; }
+.titre-ligne { font-size: calc(15px*var(--t)); line-height: 1.35; padding: 9px 12px; border-radius: 12px; background: var(--creux); }
+.cases-dosage { display: grid; grid-template-columns: repeat(auto-fit, minmax(38px, 1fr)); gap: 6px; }
+.case-dosage { min-width: 0; min-height: 50px; padding: 4px 0; border: 0; border-radius: 10px; background: var(--creux); color: var(--encre); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: inherit; } .case-dosage > span { font: 700 calc(12px*var(--t))/1 Inter, sans-serif; } .case-dosage b { font: 800 calc(16px*var(--t))/1 var(--chiffres); }
+.case-dosage[aria-pressed="true"] { background: var(--page); color: #fff; }
+.carte-dosage { gap: 6px; } .carte-dosage > .ligne-titre-carte > .signe-titre { display: none; } .ligne-dosage { display: grid; grid-template-columns: minmax(66px, 1.55fr) repeat(var(--n), minmax(0, 1fr)); gap: 3px; align-items: center; border-top: 1px solid var(--sep); padding: 5px 0 1px; } .ligne-dosage.tete-dosage { border: 0; padding: 0; }
+.sem-dosage { text-align: center; border-radius: 6px; font: 700 calc(12px*var(--t))/1.6 Inter, sans-serif; background: var(--creux); } .ligne-dosage .quoi { font: 600 calc(13px*var(--t))/1.25 Inter, sans-serif; overflow-wrap: anywhere; }
+.val-dosage { min-width: 0; min-height: 44px; border: 0; border-radius: 9px; background: var(--creux); color: var(--encre); padding: 0; font: 800 calc(14px*var(--t))/1 var(--chiffres); } .val-dosage.zero { color: var(--gris); font-weight: 600; }
+/* pendant la séance et au bilan (W6, W7) */
+.tete-prog { display: flex; align-items: center; gap: 7px; min-height: 34px; padding-top: 6px; } .tete-prog b { font: 800 calc(14px*var(--t))/1.2 Inter, sans-serif; }
+.etape-coche .lib .petit { display: block; } .compte-ligne { flex: none; min-width: 52px; min-height: 44px; border: 0; background: none; color: var(--encre); font: 800 calc(15px*var(--t))/1 var(--chiffres); text-align: right; padding: 0; }
+.case-exemple { display: flex; flex-direction: column; align-items: center; gap: 6px; } .case-exemple b { font: 800 calc(16px*var(--t))/1 var(--chiffres); }
+.pas-corrige { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .pas-corrige .btn { flex: none; width: 64px; font-size: calc(22px*var(--t)); } .val-corrige { font: 800 calc(26px*var(--t))/1 var(--chiffres); }
+.ligne-pf { display: grid; grid-template-columns: minmax(0, 1fr) 44px 40px 22px; align-items: center; gap: 8px; min-height: 42px; border-top: 1px solid var(--sep); padding: 4px 0; font-size: calc(14.5px*var(--t)); line-height: 1.3; } .ligne-pf > :nth-child(2), .ligne-pf > :nth-child(3) { text-align: right; } .ligne-pf.tete-pf { min-height: 30px; border: 0; font-size: calc(13px*var(--t)); color: var(--gris); } .ligne-pf .mark { text-align: center; color: var(--gris); font-weight: 800; } .ligne-pf .mark.ok { color: var(--ok-texte); }
+
+/* L'assistant : semaine proposée, feux, tests (W11, W12, W22) */
+.jours-dispo { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; } .jours-dispo button { min-width: 0; min-height: 46px; border: 0; border-radius: 12px; background: var(--creux); color: var(--encre); font: 700 calc(15px*var(--t))/1 Inter, sans-serif; } .jours-dispo button[aria-pressed="true"] { background: var(--barre); color: var(--barre-txt); }
+:root[data-theme="sombre"] .jours-dispo button[aria-pressed="true"] { background: var(--barre-txt); color: var(--barre); }
+.jour-type { display: flex; align-items: center; gap: 10px; min-height: 42px; border-top: 1px solid var(--sep); padding: 3px 0; } .jour-type .j { flex: none; width: calc(38px*var(--t)); font-weight: 700; font-size: calc(13.5px*var(--t)); } .jour-type .sans-seance { flex: none; width: 26px; } .jour-type .lib { flex: 1; min-width: 0; font-size: calc(14.5px*var(--t)); } .jour-type .lib .petit { display: block; } .jour-type.repos { color: var(--gris); min-height: 34px; }
+.pourquoi-semaine { display: flex; flex-direction: column; gap: 3px; border-radius: 12px; background: var(--creux); padding: 10px 12px; line-height: 1.45; } .pourquoi-semaine .petit { color: var(--encre); }
+.tete-bascule { width: 100%; min-height: 46px; border: 0; background: none; color: var(--encre); font: inherit; text-align: left; display: flex; align-items: center; gap: 10px; padding: 0; } .tete-bascule h2 { flex: 1; margin: 0; font: 800 calc(17px*var(--t))/1.2 var(--chiffres); }
+.ligne.ligne-exception { padding: 0; } .ligne-exception > .lib { border: 0; background: none; color: var(--encre); font: inherit; text-align: left; min-height: 48px; }
+.feu-reglable { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--sep); } .feu-reglable > .lib { flex: 1; min-width: 0; min-height: 54px; border: 0; background: none; color: var(--encre); font: inherit; text-align: left; padding: 6px 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; } .feu-reglable .lib b { font-size: calc(14.5px*var(--t)); line-height: 1.3; }
+.bascule-feu { flex: none; min-height: 44px; border: 1.5px solid var(--encre); border-radius: 13px; background: none; color: var(--encre); font: 700 calc(12.5px*var(--t))/1.1 Inter, sans-serif; padding: 0 9px; } .bascule-feu[aria-pressed="true"] { background: var(--barre); border-color: var(--barre); color: var(--barre-txt); }
+.retirer-feu { flex: none; width: 40px; min-height: 44px; margin-right: -8px; border: 0; background: none; color: var(--gris); font: 700 16px/1 Inter, sans-serif; }
+.phrase-regle { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: calc(15px*var(--t)); } .nombre-regle { min-width: 46px; min-height: 44px; border: 0; border-radius: 12px; background: var(--barre); color: var(--barre-txt); font: 800 calc(19px*var(--t))/1 var(--chiffres); }
+
+/* Construire mon programme, reprendre (W8 à W10, W13) */
+.chemin-programme { gap: 0; padding: 6px 14px; } .point-programme { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; border: 0; background: none; color: var(--encre); font: inherit; text-align: left; padding: 6px 0; } .point-programme .lib { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; } .point-programme .lib b { font-size: calc(15.5px*var(--t)); } .point-programme .fleche { color: var(--gris); font-weight: 700; }
+.point-programme + .point-programme::before { content: ''; position: absolute; left: 15px; top: calc(-50% + 16px); height: calc(100% - 32px); width: 2px; background: var(--trait); }
+.rond-point { position: relative; background: var(--carte); flex: none; width: 32px; height: 32px; box-sizing: border-box; border-radius: 16px; border: 2px solid var(--gris); display: flex; align-items: center; justify-content: center; font: 800 calc(14px*min(var(--t), 1.15))/1 var(--chiffres); } .point-programme.fait .rond-point { background: var(--ok); border-color: var(--ok); color: #fff; } .point-programme.actif .rond-point { background: var(--page); border-color: var(--page); color: #fff; }
+.ligne-lue { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--sep); padding: 9px 0; font-size: calc(14.5px*var(--t)); line-height: 1.3; }
+.liste-choix { width: 100%; min-height: 50px; border: 2px solid var(--encre); border-radius: 14px; background: var(--carte); color: var(--encre); font: 700 calc(15px*var(--t))/1.3 Inter, sans-serif; text-align: left; display: flex; align-items: center; gap: 10px; padding: 8px 14px; } .liste-choix .lib { flex: 1; min-width: 0; } .liste-choix .rien { font-weight: 500; color: var(--gris); }
+span.coche { flex: none; } span.coche.oui { background: var(--page); border-color: var(--page); color: #fff; }
+.carte-theme { background: var(--page-pale); } .carte-theme .petit { color: var(--encre); font-weight: 600; } .nom-theme { font: 800 calc(20px*var(--t))/1.2 var(--chiffres); }
+.choix-niveaux { display: flex; flex-direction: column; gap: 10px; } .choix-niveau { width: 100%; min-height: 60px; border: 1.5px solid var(--encre); border-radius: 14px; background: none; color: var(--encre); font: inherit; text-align: left; display: flex; align-items: center; gap: 10px; padding: 9px 13px; } .choix-niveau .lib { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: calc(14px*var(--t)); } .choix-niveau .lib b { font-size: calc(15.5px*var(--t)); } .choix-niveau[aria-checked="true"] { background: var(--barre); border-color: var(--barre); color: #fff; }
+.titre-conseil { font: 800 calc(16px*var(--t))/1.2 var(--chiffres); } .ligne-conseil { display: flex; justify-content: space-between; gap: 12px; font-size: calc(14.5px*var(--t)); line-height: 1.35; border-top: 1px solid var(--sep); padding-top: 8px; } .ligne-conseil span { text-align: right; }
+.ligne-douce { align-items: flex-start; padding-top: 10px; padding-bottom: 10px; } .ligne-douce .lib .petit { display: block; }
+.tableau-paliers { display: flex; flex-direction: column; } .tableau-paliers > div { display: grid; grid-template-columns: 38% 1fr; gap: 10px; border-top: 1px solid var(--sep); padding: 10px 0; font-size: calc(14.5px*var(--t)); line-height: 1.35; }
+.ligne-titre-jour { display: flex; align-items: center; gap: 10px; } .ligne-titre-jour .titre-jour { flex: 1; min-width: 0; } .ligne-titre-jour .fleche { font-weight: 700; color: #FAF1DC; }

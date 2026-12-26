@@ -21,7 +21,7 @@ export function ecranAffiche(racine, retour) {
   const groupe = (/** @type {string} */ t, /** @type {any[]} */ ...l) => h('div.groupe', h('span.titre', t), h('div.lignes', ...l));
   const J = T.jour.opts, noms = OPTIONS.filter(k => opts.includes(k)).map(k => J[k][0].toLowerCase()).join(', ');
   afficher(racine, h('section.ecran', { 'data-ecran': 'affiche' },
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', A.titre), h('span.sous-titre', A.sousTitre))),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', A.titre))),
     h('div.contenu', h('p', { style: 'margin:0;line-height:1.45' }, A.aide),
       groupe(A.groupes.pratique, inter('falaise'), inter('grandesVoies'), inter('competition'), lien(T.activites.titre, A.activites(acts.filter(a => !a.masquee).length, acts.filter(a => a.masquee).length), () => ecranActivites(racine, ici))),
       groupe(A.groupes.note, inter('journal'), lien(A.testsLigne, A.tests(tests.filter(t => t.actif).length, tests.length), () => ecranBatterie(racine, ici)), lien(A.monJour, noms || T.outils.monJourSous, () => panneauOptions(ici)), inter('doigts'), inter('sante')),

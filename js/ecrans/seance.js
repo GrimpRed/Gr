@@ -30,6 +30,7 @@ import { boutonsForme, cleDuJour, formeDu, noterJour, rondForme } from './monjou
 import { statut, etapesDe, prevuesEntre, minuit, plusJours } from '../noyau/plan.js';
 import { activiteDe, activitesProposees, affiche, choixActivite, mesReussites, nomAct } from './plancommun.js';
 import { carteDoigts } from './doigts.js';
+import { arreterComptes, lignesAuProgramme } from './programmeseance.js';
 import { ecranMinuteur, ticMinuteur } from './minuteur.js';
 import { ecranTests, nouvelleJourneeTests } from './tests.js';
 import { commencerPrevue, ecranCompetition, panneauCompetition } from './competition.js';
@@ -154,7 +155,7 @@ export function demarrerSeance(fini, prevueChoisie) {
       // la séance garde sa copie des étapes : journal et plan restent séparés
       const dehors = avecSalle && salles.find(x => x.id === etat.salle)?.type === 'site';
       const s = await ajouter('seance', { activite: etat.activite, salle: avecSalle ? etat.salle : '', ...(dehors ? { falaise: true } : {}), debut: Date.now(), pauses: [], assurage: etat.activite === 'voie' ? etat.assurage : '', bilanFait: false,
-        ...(p ? { prevue: p.id, etapes: etapesDe(p), etapesFaites: [] } : {}) });
+        ...(p ? { prevue: p.id, etapes: etapesDe(p), etapesFaites: [], ...(/** @type {unknown[]} */ (lire(p, 'parties', [])).length ? { parties: lire(p, 'parties', []) } : {}) } : {}) });
       fermer(); fini(s);
     } } }, X.commencer)
   ]);
@@ -436,7 +437,8 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       h('button.btn.principal', { on: { click: async () => {
         clearInterval(minuterie);
         b.arreter();
-        await changer(seance, { fin: Date.now() }); nav.bilan(id);
+        await arreterComptes(id);
+        await changer(coffre.trouver(id) ?? seance, { fin: Date.now() }); nav.bilan(id);
       } } }, X.fin));
   }
 
@@ -455,7 +457,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   afficher(racine, h('section.ecran.seance', { 'data-ecran': `en-cours:${id}` },
     b.el,
     h('div.contenu', { style: 'gap:10px' },
-      carteAuProgramme(seance, !grimpe && (activiteDe(act)?.etapes !== false || etapesDe(seance).length > 0), () => ici({ choisi: vue.choisi, cote: vue.cote })),
+      carteAuProgramme(seance, (/** @type {unknown[]} */ (lire(seance, 'parties', []))).length > 0 || (!grimpe && (activiteDe(act)?.etapes !== false || etapesDe(seance).length > 0)), () => ici({ choisi: vue.choisi, cote: vue.cote })),
       act === 'maison' && affiche('doigts') && carteDoigts(racine, seance, () => ici({})),
       act === 'voie' && h('span.petit', X.assurageDuJour(X.assurages[/** @type {keyof typeof X.assurages} */ (lire(seance, 'assurage', 'moulinette'))] ?? '')),
       grimpe && unParUn.length > 0 && fil,
@@ -507,6 +509,13 @@ export function carteAuProgramme(seance, ouvertParDefaut, redessiner) {
       await changer(s, { etapes: [...etapesDe(s), t.value.trim()] }); fermer(); redessiner();
     } } }, T.enregistrer)];
   });
+  // 1.6 : une séance en parties ; ce qu'on ajoute en route reste une étape en texte, après elles
+  const lp = lignesAuProgramme(seance, redessiner), nb = lp?.total ?? 0;
+  if (lp) return h('section.carte.au-programme.en-parties', { 'data-nom': 'au-programme' },
+    h('button.tete-ligne', { 'aria-expanded': String(ouvert), on: { click: basculer } }, h('b', X.auProgrammeN(lp.faites + faites.filter(i => i >= nb && i < etapes.length).length, etapes.length)), h('span.fleche', ouvert ? '▾' : '›')),
+    ouvert && h('div.etapes-seance', ...lp.corps, ...etapes.slice(nb).map((e, k) => { const i = nb + k; return h('div.etape-coche', { class: faites.includes(i) ? 'fait' : '' }, h('button.coche-seance', { role: 'checkbox', 'aria-checked': String(faites.includes(i)), 'aria-label': X.cocher(e), on: { click: () => cocher(i) } }, h('span.rond-coche', { 'aria-hidden': 'true' }, faites.includes(i) ? '✓' : '')), h('span.lib', e), boutonFiche(e, redessiner)); }),
+      lp.compte && h('p.petit', { style: 'margin:4px 0 0' }, T.parties.aide),
+      h('button.btn.ajout.petit-btn', { style: 'align-self:flex-start;margin-top:6px', on: { click: ajouterEtape } }, X.plusEtape)));
   const titre = etapes.length ? X.auProgrammeN(faites.filter(i => i < etapes.length).length, etapes.length) : X.ceQueJeFais;
   return h('section.carte.au-programme', { 'data-nom': 'au-programme' },
     h('button.tete-ligne', { 'aria-expanded': String(ouvert), on: { click: basculer } }, h('b', titre), h('span.fleche', ouvert ? '▾' : '›')),
