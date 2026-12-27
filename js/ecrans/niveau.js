@@ -40,15 +40,19 @@ const texteRegle = () => { const rb = maRegle('bloc'), rv = maRegle('voie'); ret
 const lePas = (/** @type {number} */ t) => new Date(t).getFullYear() === new Date().getFullYear() ? date(t, { day: 'numeric', month: 'long' }) : jma(t);
 const mot = (/** @type {ReturnType<typeof N.etatNiveau>} */ e) => e.mot === 'ancien' ? D.niveauAncien(e.cote, jm(e.derniere)) : D.coteDepuis(e.cote, lePas(e.depuis));
 
+/** « 6B · mars » : ce qui s'écrit au plus haut de la courbe. @param {Serie} k @param {Array<{t: number, r: number}>} pts */
+function libRecord(k, pts) { if (!pts.length) return ''; const p = pts.reduce((m, q) => q.r > m.r ? q : m); return `${COMMUNE[k.d][p.r]} · ${date(p.t, { month: 'short', ...(new Date(p.t).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })}`; }
+
 /** @param {HTMLElement} racine @param {ReturnType<typeof analyse>} x @param {() => void} retour */
 export function carteMonNiveau(racine, x, retour) {
   const l = connues(x), k = l.find(y => y.classe + y.d === etat.quoi) ?? l[0], c = x.chrono(k.d, k.lieu), { de, a } = N.periodeDe(etat.sorte, c.pas[0]?.t ?? 0), e = N.etatNiveau(c, de, a, N.plateauDe(monProfil()));
-  const but = butDe(k, e.rang, a + (a - de) * .75), marches = e.courbe.filter((p, i) => i > 0 && i < e.courbe.length - 1);
-  return h('section.carte.carte-auber', { 'data-nom': 'niveau' },
+  const but = butDe(k, e.rang, a + (a - de) * .75);
+  return h('section.carte.carte-auber.relief', { 'data-nom': 'niveau' },
     h('div.ligne-titre-carte', h('b', S.monNiveau), petiteListe('periode-niveau', S.periode, (/** @type {const} */ (['3m', '1a', 'tout'])).map(q => ({ k: q, lib: D.periodes[q] })), etat.sorte, q => { etat.sorte = /** @type {'1a'} */ (q); retour(); }, true)),
     l.length > 1 && h('div.segments', { role: 'group', 'aria-label': S.discipline, 'data-nom': 'quoi-niveau' }, ...l.map(y => h('button', { 'aria-pressed': String(y === k), on: { click: () => { etat.quoi = y.classe + y.d; retour(); } } }, y.lib))),
-    courbeNiveau([{ classe: k.classe, pts: e.courbe, etapes: marches }], { de, a, cotes: COMMUNE[k.d], aria: `${S.courbe(k.lib)}. ${mot(e)}`, but, aujourdhui: D.auj }),
-    h('button.pied-niveau', { 'data-nom': 'detail-niveau', on: { click: () => ecranNiveau(racine, retour) } }, h('b.lib', mot(e)), h('span', D.detail)));
+    h('div.niveau-roi', h('b', e.cote), h('span', e.mot === 'ancien' ? D.revuLe(jm(e.derniere)) : D.tenuDepuis(lePas(e.depuis)))),
+    courbeNiveau([{ classe: k.classe, pts: e.courbe, lib: libRecord(k, e.courbe) }], { de, a, cotes: COMMUNE[k.d], aria: `${S.courbe(k.lib)}. ${mot(e)}`, but, aujourdhui: D.auj }),
+    h('button.pied-niveau', { 'data-nom': 'detail-niveau', on: { click: () => ecranNiveau(racine, retour) } }, h('span.lib', D.detail), h('span', { 'aria-hidden': 'true' }, '›')));
 }
 
 /** La fiche « Mon niveau » (Y3). @param {HTMLElement} racine @param {() => void} retour */
@@ -66,8 +70,8 @@ export function ecranNiveau(racine, retour) {
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', S.monNiveau)),
     h('div.contenu', listeVoir('voir-niveau', (/** @type {const} */ (['3m', '1a', 'tout'])).map(q => ({ k: q, lib: D.voirPeriodes[q] })), etat.voir, q => { etat.voir = /** @type {'tout'} */ (q); ici(); }),
       ...dessins.map((ys, i) => h('section.carte.carte-auber', { 'data-nom': `courbe-${ys[0].k.d}` },
-        courbeNiveau(ys.map(({ k, e }) => ({ classe: k.classe, pts: e.courbe, etapes: e.courbe.filter((p, j) => j > 0 && j < e.courbe.length - 1 && p.r > e.courbe[j - 1].r) })), { de, a, cotes: COMMUNE[ys[0].k.d], aria: ys.map(y => `${y.k.lib} : ${mot(y.e)}`).join(' ; '), zones: affiche('coachs') ? zonesCoachs() : [] }),
-        h('div.legende-stat', ...ys.map(({ k }) => h('span', h('span.trait-leg', { class: k.classe }), k.lib)), i === 0 && h('span', h('span.point-leg'), D.nouvelleCote)))),
+        courbeNiveau(ys.map(({ k, e }) => ({ classe: k.classe, pts: e.courbe, lib: ys.length === 1 ? libRecord(k, e.courbe) : '' })), { de, a, cotes: COMMUNE[ys[0].k.d], aria: ys.map(y => `${y.k.lib} : ${mot(y.e)}`).join(' ; '), zones: affiche('coachs') ? zonesCoachs() : [] }),
+        h('div.legende-stat', ...ys.map(({ k }) => h('span', h('span.trait-leg', { class: ys.length === 1 ? 'seule' : k.classe }), k.lib)), i === 0 && h('span', h('span.point-leg'), D.record)))),
       marches.length > 0 && h('section.carte', { 'data-nom': 'etapes-niveau' }, h('h2', D.mesEtapes),
         ...vus.map(m => { const co = affiche('coachs') ? coachLe(m.t) : ''; return h('div.ligne-signe', h('span.lib', h('b', D.coteEn(m.cote, m.k.lib.toLowerCase())), h('span.petit', [date(m.t, { day: 'numeric', month: 'long', year: 'numeric' }), m.avant >= 0 ? D.apres(duree(m.t - m.depuis), COMMUNE[m.d][m.avant]) : '', co ? D.avecQui(co) : ''].filter(Boolean).join(' · ')))); }),
         marches.length > vus.length && h('button.btn.petit-btn', { style: 'align-self:center', on: { click: () => { etat_tous.v = true; ici(); } } }, S.autres(marches.length - vus.length))),

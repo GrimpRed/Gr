@@ -41,9 +41,6 @@ const garder = () => { try { sessionStorage.setItem(CLE, JSON.stringify(S)); } c
 const reglageActif = () => S.actif === 'minuteur' ? { travail: S.min, pause: 0, series: 1 } : S.inter;
 const enArret = (/** @type {Marche|null} */ m) => !!m && m.arrets.some(a => !a.fin);
 
-/** Le minuteur tourne-t-il (ou attend-il en pause) ? */
-export function minuteurEnCours() { return !!S.actif && !!S.marche && S.dernier?.phase !== 'fini'; }
-
 /**
  * Avance le minuteur (appelé chaque seconde par l'écran ouvert : séance ou minuteur) : bip et
  * vibration à chaque changement de phase et à la fin. Renvoie le temps qui reste, ou null.
@@ -158,11 +155,11 @@ export function ecranMinuteur(racine, retour, o = {}) {
         : h('div.apercu-minuteur', h('b', mode === 'chrono' ? '0:00' : mmss(dureeTotale(S.inter))), h('span.petit', mode === 'chrono' ? M.chronoAide : `${mmss(S.inter.travail)} ${M.travail.toLowerCase()} · ${mmss(S.inter.pause)} ${M.pauseLib.toLowerCase()} · × ${S.inter.series}`)),
       depart,
       reglages,
-      mode !== 'chrono' && h('section.carte.mes-minuteurs', h('b.etiquette', M.mesMinuteurs),
+      mode !== 'chrono' && h('section.carte.mes-minuteurs', h('h2', M.mesMinuteurs),
         ...(mesMin.length ? mesMin.map(m => h('div.ligne-minuteur',
           h('b.resume-min', resumeReglage({ travail: Number(lire(m, 'travail', 0)), pause: Number(lire(m, 'pause', 0)), series: Number(lire(m, 'series', 1)) }).replace(/:00/g, '')),
           h('span.lib', String(lire(m, 'nom', ''))),
-          h('button.btn.petit-btn', { style: 'border-width:1px', 'aria-label': M.retirer(String(lire(m, 'nom', ''))), on: { click: async () => { const r = await supprimer([m]); ici(); message(M.retirer(String(lire(m, 'nom', ''))), { annuler: async () => { await r(); ici(); } }); } } }, '✕'),
+          h('button.btn.petit-btn', { 'aria-label': M.retirer(String(lire(m, 'nom', ''))), on: { click: async () => { const r = await supprimer([m]); ici(); message(M.retirer(String(lire(m, 'nom', ''))), { annuler: async () => { await r(); ici(); } }); } } }, '✕'),
           h('button.rond-lancer', { 'aria-label': M.lancer(String(lire(m, 'nom', ''))), on: { click: () => relancer(m) } }, '▶'))) : [h('span.petit', M.aucun)])),
       act && h('div.groupe', h('span.titre', M.repos),
         h('div.lignes',

@@ -6,6 +6,8 @@ import * as C from './crypto.js';
 import * as B from './base.js';
 import { fusionnerElement } from '../noyau/fusion.js';
 import { anneeDe } from '../noyau/modele.js';
+import { aEcrire, aLire } from '../noyau/jours.js';
+import { estElement } from '../noyau/sauvegarde.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {'faceid'|'code'|'sans'} ModeOuverture */
@@ -31,6 +33,9 @@ const elements = new Map();
 /** Années déjà déchiffrées (0 = ce qui ne date pas). @type {Set<number>} */
 const ouvertes = new Set();
 let toutOuvert = false;
+/** 1.7.2 (AC9) : ce qui ne se déchiffre plus, mis de côté. Rien n'est effacé : le reste du carnet s'ouvre quand même. @type {Set<string>} */
+const abimes = new Set();
+export const illisibles = () => abimes.size;
 /** Change à chaque lecture ou écriture : ce qui est calculé une fois (moments forts, résumés) sait s'il est encore juste. */
 let rev = 0;
 export const revision = () => rev;
@@ -69,6 +74,7 @@ export async function creer(o) {
   cle = await C.importerClePrincipale(brute);
   brute.fill(0);
   elements.clear();
+  fuseau = fuseauIci();
 }
 
 /**
@@ -76,21 +82,24 @@ export async function creer(o) {
  * @param {{iv: Uint8Array<ArrayBuffer>, ct: Uint8Array<ArrayBuffer>}} e
  */
 async function ouvrirAvec(k, e) {
-  const brute = await C.dechiffrerOctets(k, e);
+  const brute = await C.dechiffrerOctets(k, e).catch(() => null);   // le mauvais code, la mauvaise passkey
+  if (!brute) return false;
   cle = await C.importerClePrincipale(brute);
   brute.fill(0);
-  await charger();
+  // 1.7.2 (AC10) : à partir d'ici, une erreur vient de la base, plus du code ; elle se dit, le coffre reste fermé
+  try { await charger(); } catch (x) { fermer(); throw x; }
+  return true;
 }
 
 /**
- * Ouvre avec le code. Renvoie false si le code est faux.
+ * Ouvre avec le code. Renvoie false si le code est faux ; lève une erreur si la base ne répond pas.
  * @param {string} code
  */
 export async function ouvrirCode(code) {
   const m = await meta();
   const e = m?.enveloppes.code;
   if (!e) return false;
-  try { await ouvrirAvec(await C.cleDepuisCode(code, e.sel, e.iterations), e); return true; } catch { return false; }
+  return ouvrirAvec(await C.cleDepuisCode(code, e.sel, e.iterations), e);
 }
 
 /**
@@ -100,14 +109,14 @@ export async function ouvrirCode(code) {
 export async function ouvrirPrf(sortie) {
   const e = (await meta())?.enveloppes.prf;
   if (!e) return false;
-  try { await ouvrirAvec(await C.cleDepuisPrf(sortie, e.sel), e); return true; } catch { return false; }
+  return ouvrirAvec(await C.cleDepuisPrf(sortie, e.sel), e);
 }
 
 /** Ouvre sans code. */
 export async function ouvrirSans() {
   const e = (await meta())?.enveloppes.sans;
   if (!e) return false;
-  try { await ouvrirAvec(e.cle, e); return true; } catch { return false; }
+  return ouvrirAvec(e.cle, e);
 }
 
 
@@ -207,12 +216,12 @@ export function fermer() {
   elements.clear();
   ouvertes.clear();
   toutOuvert = false;
+  abimes.clear();
 }
 
 /**
- * Q246 : à l'ouverture, seulement ce qui ne date pas (profil, lieux, plans) et l'année en cours
- * (avec la précédente pendant les 6 premières semaines, pour que la semaine et le
- * Carnet ne soient pas vides en janvier), plus l'année suivante (séances prévues, 0.2).
+ * Q246 : à l'ouverture, seulement ce qui ne date pas (profil, lieux, plans), l'année en cours, la précédente
+ * (1.7.1 : toujours, pour les calculs sur les 12 derniers mois) et la suivante (séances prévues, 0.2).
  * Les autres années se déchiffrent à la demande.
  */
 async function charger() {
@@ -220,12 +229,14 @@ async function charger() {
   elements.clear();
   ouvertes.clear();
   toutOuvert = false;
+  abimes.clear();
+  fuseau = fuseauIci();
   const d = new Date();
   const a = d.getFullYear();
-  const debut = d.getMonth() === 0 || (d.getMonth() === 1 && d.getDate() <= 11);
   // 0.2 : l'année suivante aussi, pour les séances prévues d'un cycle qui passe le 1er janvier
   // (presque vide d'habitude : il n'y a que du prévu)
-  for (const n of debut ? [0, a - 1, a, a + 1] : [0, a, a + 1]) await ouvrirAnnee(n);
+  // 1.7.1 (AC8) : l'année passée toujours, pour avoir au moins les 12 derniers mois (niveau, charge, reprise)
+  for (const n of [0, a - 1, a, a + 1]) await ouvrirAnnee(n);
   await lireBrouillons();
 }
 
@@ -238,8 +249,10 @@ export async function ouvrirAnnee(annee) {
   if (ouvertes.has(annee)) return;
   for (const r of await B.chiffresDe(annee)) {
     if (elements.has(r.id)) continue;
-    const el = await C.dechiffrerObjet(cle, r.id, r);
-    elements.set(el.id, el);
+    if (!cle) throw new Error('coffre fermé');   // refermé pendant la lecture
+    const el = await C.dechiffrerObjet(cle, r.id, r).catch(() => null);
+    if (!estElement(el)) { abimes.add(r.id); continue; }
+    elements.set(el.id, aLire(el));
   }
   ouvertes.add(annee);
   rev++;
@@ -263,21 +276,59 @@ export function anneeOuverte(annee) { return ouvertes.has(annee); }
  */
 export async function enregistrer(el) {
   if (!cle) throw new Error('coffre fermé');
-  const c = await C.chiffrerObjet(cle, el.id, el);
-  await B.ecrireChiffre({ id: el.id, annee: anneeDe(el), ...c });
-  elements.set(el.id, el);
-  rev++;
+  if (lot) {
+    if (!lot.avant.has(el.id)) lot.avant.set(el.id, elements.get(el.id));
+    lot.els.add(el.id);
+  } else await B.ecrireLot([await chiffrer(cle, el)]);
+  poser(el);
 }
+/** @param {CryptoKey} k @param {Element} el @returns {Promise<import('./base.js').Chiffre>} */
+const chiffrer = async (k, el) => ({ id: el.id, annee: anneeDe(el), ...(await C.chiffrerObjet(k, el.id, aEcrire(el))) });
+/** @param {Element} el */
+function poser(el) { elements.set(el.id, el); abimes.delete(el.id); rev++; }
 
 /**
- * Retire des éléments du téléphone, sans marque de suppression (fin de suivi :
- * le carnet d'un grimpeur quitte le téléphone du coach).
- * @param {string[]} ids
+ * 1.7.2 (AC11) : ce qui s'écrit pendant `f` est gardé en une seule fois, à la fin : tout, ou rien. Si l'écriture échoue, ou si
+ * l'app est fermée au milieu, le carnet reste comme avant. `f` ne doit rien demander à l'athlète.
+ * @type {{els: Set<string>, avant: Map<string, Element|undefined>, metas: Map<string, unknown>}|null}
  */
-export async function retirer(ids) {
-  await B.effacerElements(ids);
-  for (const id of ids) elements.delete(id);
+let lot = null;
+/** @template T @param {() => Promise<T>} f @returns {Promise<T>} */
+export async function enUneFois(f) {
+  if (lot) return f();   // déjà dans un lot : il s'écrit avec lui
+  if (!cle) throw new Error('coffre fermé');
+  const k = cle, l = lot = { els: new Set(), avant: new Map(), metas: new Map() };
+  try {
+    const r = await f();
+    lot = null;
+    if (l.els.size || l.metas.size) {
+      const prets = [];
+      for (const id of l.els) { const el = elements.get(id); if (el) prets.push(await chiffrer(k, el)); }
+      if (prets.length < l.els.size) throw new Error('coffre fermé');
+      await B.ecrireLot(prets, [...l.metas]);
+    }
+    return r;
+  } catch (e) {
+    lot = null;
+    if (cle === k) for (const [id, el] of l.avant) if (el) elements.set(id, el); else elements.delete(id);
+    rev++;
+    throw e;
+  }
+}
+/** Un réglage qui va avec ce qu'on écrit (le carnet d'une sauvegarde). @param {string} nom @param {unknown} valeur */
+export async function ecrireMetaAvec(nom, valeur) { if (lot) lot.metas.set(nom, valeur); else await B.ecrireMeta(nom, valeur); }
+
+/** 1.7.2 (AC5) : le fuseau du téléphone quand les jours ont été lus. */
+const fuseauIci = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+let fuseau = '';
+/** Le téléphone a changé de fuseau pendant que l'app était ouverte : les jours se relisent ici. @returns {boolean} quelque chose a changé */
+export function suivreFuseau() {
+  const f = fuseauIci();
+  if (!cle || f === fuseau) return false;
+  fuseau = f;
+  for (const [id, el] of elements) elements.set(id, aLire(el));
   rev++;
+  return true;
 }
 
 /**
@@ -309,15 +360,16 @@ export function tous() { return [...elements.values()]; }
  */
 export async function importer(recus) {
   await toutOuvrir();   // la fusion a besoin de la version déjà gardée, quelle que soit son année
-  let n = 0;
-  for (const e of recus) {
-    const deja = elements.get(e.id);
-    const f = deja ? fusionnerElement(deja, e) : e;
-    if (deja && JSON.stringify(f) === JSON.stringify(deja)) continue;
-    await enregistrer(f);
-    n++;
-  }
-  return n;
+  return enUneFois(async () => {   // 1.7.2 (AC11) : interrompu, l'import ne laisse rien à moitié
+    let n = 0;
+    for (const recu of recus) {
+      const e = aLire(recu), deja = elements.get(e.id), f = deja ? fusionnerElement(deja, e) : e;
+      if (deja && JSON.stringify(f) === JSON.stringify(deja)) continue;
+      await enregistrer(f);
+      n++;
+    }
+    return n;
+  });
 }
 
 /**
@@ -337,7 +389,13 @@ export async function garderResumes(resumes) {
  * @type {Record<string, any>}
  */
 let brouillons = {};
-export const lesBrouillons = () => brouillons;
+export const lesBrouillons = () => Object.fromEntries(Object.entries(brouillons).filter(([k]) => !k.startsWith(BILAN)));
+/** 1.7.1 (AC3) : un bilan pas encore enregistré se garde au même endroit, à part des cycles. */
+const BILAN = 'bilan:';
+/** @param {string} id la séance @returns {any} */
+export const brouillonBilan = (id) => brouillons[BILAN + id];
+/** @param {string} id la séance @param {unknown} valeur null : l'oublier */
+export const garderBilan = (id, valeur) => valeur || brouillons[BILAN + id] ? garderBrouillon(BILAN + id, valeur) : Promise.resolve();
 /** Une écriture après l'autre : la dernière l'emporte. */
 let ecriture = Promise.resolve();
 /** @param {string} id @param {unknown} valeur null : l'oublier */

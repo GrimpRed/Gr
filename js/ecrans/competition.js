@@ -319,7 +319,7 @@ export function ficheCompetition(racine, id, retour) {
   /** @param {Tour} t */
   const carteTour = (t) => h('button.carte.carte-sujet', { 'data-nom': `tour-${t.cle}`, on: { click: () => modifierTours(t.cle) } },
     h('span.ligne-titre-carte', h('b', X.tours[t.cle]), h('span.petit', t.debut && t.fin ? X.tourDe(heure(t.debut), heure(t.fin)) : ''), h('span.fleche', '›')),
-    phraseTour(t, f) && h('span', { style: 'white-space:pre-line;font-size:calc(14.5px*var(--t));line-height:1.45' }, phraseTour(t, f)),
+    phraseTour(t, f) && h('span', { style: 'white-space:pre-line;font-size:calc(15px*var(--t));line-height:1.45' }, phraseTour(t, f)),
     f === 'bloc' && h('span.pastilles-comp', ...t.lignes.map((l, i) => { const c = K.compteLigne(l); return h('span.etat-comp', { class: c.top ? 'top' : c.zone ? 'zone' : '', 'aria-label': X.ligneBloc(i + 1, c.essais, c.zone, c.top) }, `${i + 1}${c.essais ? ` · ${c.top || c.essais}` : ''}`); })));
   const debut = Number(lire(s, 'debut', 0)), duree = K.dureeTours(s);
   afficher(racine, h('section.ecran', { 'data-ecran': `competition:${id}` },
@@ -335,9 +335,9 @@ export function ficheCompetition(racine, id, retour) {
       h('button.btn.tonal', { 'data-nom': 'modifier-tours', on: { click: () => ecranTours(racine, id, ici) } }, tours.length ? X.modifierTours : X.creer),
       objs.length > 0 && h('div.lignes', ...objs.map(o => h('button.ligne', { on: { click: () => ficheObjectif(racine, o.id, ici) } }, h('span.losange', '◎'), h('span.lib', String(lire(o, 'titre', '')), h('span.petit', X.sert.toLowerCase())), h('span.val', '›')))),
       h('section.carte', { style: 'gap:4px' }, h('div.ligne-titre-carte', h('b', douleurs.length ? S.douleur : T.journal.aucuneDouleur), h('button.btn.ajout.petit-btn', { 'aria-label': T.journal.plusDouleur, on: { click: () => panneauDouleur(id, ici, Number(lire(s, 'fin', 0)) || debut) } }, '+')),
-        ...douleurs.map(d => h('span', { style: 'font-size:calc(14px*var(--t))' }, `${zoneCote(d)} : ${lire(d, 'intensite', 0)}/10`))),
+        ...douleurs.map(d => h('span', { style: 'font-size:calc(15px*var(--t))' }, `${zoneCote(d)} : ${lire(d, 'intensite', 0)}/10`))),
       h('button.carte-lien', { 'data-nom': 'vers-bilan', on: { click: () => ecranBilan(racine, id, ici) } }, h('span.corps', { style: 'gap:4px' }, h('b', X.bilan),
-        lire(s, 'appris', '') && h('span', { style: 'font-size:calc(14px*var(--t))' }, h('span.petit', `${X.ressenti} : `), String(lire(s, 'appris', ''))), lire(s, 'prochaineFois', '') && h('span', { style: 'font-size:calc(14px*var(--t))' }, h('span.petit', T.journal.prochaine), String(lire(s, 'prochaineFois', ''))),
+        lire(s, 'appris', '') && h('span', { style: 'font-size:calc(15px*var(--t))' }, h('span.petit', `${X.ressenti} : `), String(lire(s, 'appris', ''))), lire(s, 'prochaineFois', '') && h('span', { style: 'font-size:calc(15px*var(--t))' }, h('span.petit', T.journal.prochaine), String(lire(s, 'prochaineFois', ''))),
         !lire(s, 'bilanFait', false) && h('span.petit', { style: 'font-weight:700;color:var(--action-texte)' }, T.journal.aCompleter)), h('span.fleche', '›')))));
 }
 
@@ -345,5 +345,5 @@ export function ficheCompetition(racine, id, retour) {
 export function carteResultatsComp(id) {
   const s = coffre.trouver(id);
   const l = s ? K.toursDe(s).filter(K.tourRempli).map(t => [X.tours[t.cle], phraseTour(t, K.formatDe(s))]).filter(x => x[1]) : [];
-  return h('section.carte', { 'data-nom': 'resultats-comp', style: 'gap:6px' }, h('h2', X.resultats), ...(l.length ? l.map(([a, b]) => h('div', { style: 'font-size:calc(14.5px*var(--t));line-height:1.4' }, h('b', `${a} : `), b)) : [h('span.petit', X.aucunResultat)]));
+  return h('section.carte', { 'data-nom': 'resultats-comp', style: 'gap:6px' }, h('h2', X.resultats), ...(l.length ? l.map(([a, b]) => h('div', { style: 'font-size:calc(15px*var(--t));line-height:1.4' }, h('b', `${a} : `), b)) : [h('span.petit', X.aucunResultat)]));
 }

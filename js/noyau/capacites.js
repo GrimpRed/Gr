@@ -171,13 +171,6 @@ export function profil(tests, mesures, maintenant = Date.now()) {
   });
 }
 
-/** Le mot d'ensemble (carte de Moi) : une baisse d'abord, puis une hausse. @param {Test[]} tests @param {Element[]} mesures @returns {Tendance} */
-export function motCapacites(tests, mesures) {
-  const mots = tests.filter(t => t.actif).map(t => tendance(valeurs(t.nom, mesures), t.sens).mot).filter(m => m !== 'gris');
-  if (!mots.length) return 'gris';
-  return mots.includes('surveiller') ? 'surveiller' : mots.includes('hausse') ? 'hausse' : 'stable';
-}
-
 /** Une valeur écrite avec son unité : « 12,9 s », « 2:05 », « 11 ». @param {number} v @param {string} unite */
 export function ecrire(v, unite) {
   const arrondi = Math.round(v * 10) / 10;

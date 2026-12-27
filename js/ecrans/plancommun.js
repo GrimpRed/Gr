@@ -1,8 +1,9 @@
 // Petites pièces partagées par les écrans du plan (0.2) : listes du carnet, source d'un plan
-// (initiale ronde, mauve pour un coach, ocre pour moi : Q254.2), dates, pilule d'activité.
+// (initiale ronde, violet pour un coach, ocre pour moi : Q254.2), dates, pilule d'activité.
 
 import { h, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
+import { semainesEntre } from '../noyau/calculs.js';
 import * as coffre from '../stockage/coffre.js';
 import { monCarnet, proprietaire } from '../session.js';
 import { lire } from '../noyau/modele.js';
@@ -97,7 +98,7 @@ export const mesJours = () => miens('jour');
 /** La phase du cycle en cours à un instant (le premier qui la couvre). @param {number} t */
 function phaseDu(t) {
   for (const c of mesCycles()) {
-    const k = Math.floor((t - Number(lire(c, 'debut', 0))) / (7 * 86_400_000));
+    const k = semainesEntre(Number(lire(c, 'debut', 0)), t);
     const fin = Number(lire(c, 'termine', 0));
     if (k >= 0 && k < Number(lire(c, 'semaines', 0)) && (!fin || t < fin)) return String((/** @type {string[]} */ (lire(c, 'phases', [])))[k] ?? '');
   }
@@ -163,13 +164,20 @@ export function rondSource(x, grand) {
 /** Lettre ronde d'une activité. @param {string} act */
 export const lettreAct = (act) => { const i = initialeAct(act); return h('span.lettre-act', { class: `${classeAct(act)}${i.length > 1 ? ' deux' : ''}`, 'aria-hidden': 'true' }, i); };
 
-/** Pilule pleine d'une activité (avec pictogramme). @param {string} act */
-export const piluleAct = (act) => h('span.pilule-act', { class: classeAct(act) }, PICTOS[/** @type {'bloc'} */ (act)] && picto(PICTOS[/** @type {'bloc'} */ (act)], { taille: 13, trait: 2.2 }), nomAct(act));
+/**
+ * Les points d'un jour dans un calendrier (1.8) : trois au plus, « +n » à côté ; une compétition, plus large, vient d'abord.
+ * @param {string[]} pts les classes : l'activité, puis « fait », « prevu » ou « saute »
+ */
+export function pointsJour(pts) {
+  const comp = pts.filter(c => c.startsWith('competition')), l = [...comp, ...pts.filter(c => !c.startsWith('competition'))], place = comp.length ? 2 : 3;
+  const vus = l.length > place ? place - 1 : place;
+  return h('span.points-jour', ...l.slice(0, vus).map(c => h('span', { class: c })), l.length > vus && h('b.points-plus', `+${l.length - vus}`));
+}
 
 /** Titre d'une séance prévue : son titre, sinon l'activité. @param {Element} p */
 export const titrePrevue = (p) => String(lire(p, 'titre', '')) || nomAct(String(lire(p, 'activite', 'bloc')));
 
-/** Bande des phases d'un cycle (sable, D11) ; la semaine en cours encadrée. @param {string[]} phases @param {number} [actuelle] */
+/** Bande des phases d'un cycle (ardoise, 1.8) ; la semaine en cours encadrée. @param {string[]} phases @param {number} [actuelle] */
 export function bandePhases(phases, actuelle = -1) {
   return h('span.phases-bloc', { 'aria-hidden': 'true' }, ...phases.map((p, i) => h('span', { class: `${p} ${i === actuelle ? 'actuelle' : ''} ${actuelle >= 0 && i > actuelle ? 'avenir' : ''}` })));
 }

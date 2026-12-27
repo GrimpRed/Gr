@@ -6,9 +6,10 @@
 
 import { h, afficher, fermerRond, panneau, message, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
+import { finDe } from '../noyau/calculs.js';
 import * as coffre from '../stockage/coffre.js';
 import * as fichiers from '../adaptateurs/fichiers.js';
-import { ajouter, changer, monCarnet, supprimer } from '../session.js';
+import { ajouter, changer, ensemble, monCarnet, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { avecSalle, avecSeance } from '../noyau/retirer.js';
 import { fusionnerElement } from '../noyau/fusion.js';
@@ -59,7 +60,7 @@ async function basculerMarque(id, k) { const p = projetDe(id); if (p) await chan
 
 /** Nom d'une ligne : « Le Pilier », ou « 6b sans nom ». @param {Element} l */
 export const nomLigne = (l) => nomDe(l) || `${lire(l, 'niveau', '') || '?'} ${F.sansNom}`;
-/** La cote du topo sur fond olive. @param {Element} l */
+/** La cote du topo sur fond de rocher. @param {Element} l */
 const pastilleCote = (l) => h('span.cote-ligne', String(lire(l, 'niveau', '')) || '?');
 /** « 28 m · dévers · 12 dégaines ». @param {Element} l */
 const details = (l) => estGrandeVoie(l) ? resumeLongueurs(l) : [Number(lire(l, 'longueur', 0)) ? F.metres(Number(lire(l, 'longueur', 0))) : '', lire(l, 'inclinaison', '') ? INCLINAISONS[/** @type {'dalle'} */ (lire(l, 'inclinaison', ''))]?.nom.toLowerCase() ?? '' : '', Number(lire(l, 'degaines', 0)) ? F.nDegaines(Number(lire(l, 'degaines', 0))) : ''].filter(Boolean).join(' · ');
@@ -242,11 +243,13 @@ export async function importerTopo(texte) {
   try {
     const els = lireTopo(texte);
     await coffre.toutOuvrir();
-    for (const e of els) {
-      const deja = coffre.trouver(e.id);
-      if (deja && deja.type !== e.type) continue;   // un fichier ne change jamais autre chose qu'un topo
-      await coffre.enregistrer(deja ? fusionnerElement(deja, e) : { ...e, carnet: monCarnet(), auteur: monCarnet() });
-    }
+    await coffre.enUneFois(async () => {
+      for (const e of els) {
+        const deja = coffre.trouver(e.id);
+        if (deja && deja.type !== e.type) continue;   // un fichier ne change jamais autre chose qu'un topo
+        await coffre.enregistrer(deja ? fusionnerElement(deja, e) : { ...e, carnet: monCarnet(), auteur: monCarnet() });
+      }
+    });
     message(F.recu(nomDe(els.find(e => e.type === 'site'))));
     return true;
   } catch { message(F.refuse); return false; }
@@ -326,7 +329,7 @@ export function ficheLigne(racine, id, retour) {
       b.essais > 0 && h('section.carte', h('div.ligne-titre-carte', h('b', F.nEssais(b.essais, b.jours)), badge(l, b)),
         h('span', b.enEssais ? F.reussieEn(b.enEssais, jma(b.quand)) : phraseHaut(l, b)), b.style === 'moulinette' && h('span.petit', F.horsNiveau)),
       interr(F.projet, F.projetAide, 'actif'), interr(F.etoile, F.etoileAide, 'etoile'),
-      h('section.carte', { style: 'gap:0' }, h('div.ligne-titre-carte', h('b', F.mesEssais), h('button.btn.ajout.petit-btn', { 'aria-label': F.plusEssai, on: { click: () => panneauEssai(l, {}, ici) } }, '+')),
+      h('section.carte.liste-essais', h('div.ligne-titre-carte', h('b', F.mesEssais), h('button.btn.ajout.petit-btn', { 'aria-label': F.plusEssai, on: { click: () => panneauEssai(l, {}, ici) } }, '+')),
         ...(ps.length ? ps.map(p => ligneEssai(p, l, jma(Number(lire(p, 'heure', 0))), () => panneauEssai(l, { passage: p }, ici))) : [h('span.petit', F.aucunEssai)])))));
 }
 
@@ -342,7 +345,7 @@ export function notesEssai(p, l) {
 /** Une ligne d'essai (fiche d'une voie, séance passée). @param {Element} p @param {Element} l @param {string} titre @param {() => void} f */
 export function ligneEssai(p, l, titre, f) {
   const r = String(lire(p, 'resultat', ''));
-  return h('button.ligne', { style: 'padding:8px 0', on: { click: f } }, h('span.lib', titre, h('span.petit', notesEssai(p, l))), h('span.marque-ligne', { class: r === 'ok' ? 'ok' : r === 'echec' ? 'echec' : 'sec' }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗'));
+  return h('button.ligne', { on: { click: f } }, h('span.lib', titre, h('span.petit', notesEssai(p, l))), h('span.marque-ligne', { class: r === 'ok' ? 'ok' : r === 'echec' ? 'echec' : 'sec' }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗'));
 }
 
 /** La rangée du point haut : une pastille par dégaine, puis « top ». @param {Element} l @param {number|string} choisi @param {(v: number|string) => void} f */
@@ -469,9 +472,9 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
     site && h('button.ligne', { on: { click: () => { fermer(); b.arreterTic(); ficheSite(racine, idSite, () => ici({})); } } }, h('span.lib', F.ficheSite), h('span.val', '›')),
     autres.length > 0 && !ps.length && h('button.ligne', { on: { click: () => { fermer(); panneau(F.changerSite, f2 => [h('div.lignes', ...autres.map(s => h('button.ligne', { on: { click: async () => { await changer(seance, { salle: s.id }); sessionStorage.removeItem(cle); f2(); ici({}); } } }, h('span.lib', nomDe(s)), h('span.val', '›'))))]); } } }, h('span.lib', F.changerSite), h('span.val', '›')),
     h('button.ligne', { on: { click: () => { fermer(); panneau(X.abandonner, f2 => [h('p', { style: 'margin:0;line-height:1.45' }, X.abandonnerAide),
-      h('button.btn.danger', { on: { click: async () => { b.arreter(); for (const e of avecSeance(seance, ps, coffre.liste('douleur'))) await changer(e, { supprime: true }); f2(); nav.retour(); } } }, X.abandonnerOui)]); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, X.abandonner)))]);
+      h('button.btn.danger', { on: { click: async () => { b.arreter(); await ensemble(async () => { for (const e of avecSeance(seance, ps, coffre.liste('douleur'))) await changer(e, { supprime: true }); }); f2(); nav.retour(); } } }, X.abandonnerOui)]); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, X.abandonner)))]);
 
-  const b = bande(racine, seance, act, { titre: `${X.activites[act]} · ${nomDe(site)}`, sous: [ps.length ? X.nbPassages(ps.length, ps.filter(p => lire(p, 'resultat') === 'ok').length) : '', F.horsReseau].filter(Boolean).join(' · '), quitter: () => nav.retour(), menu, classe: 'falaise', sousTemps: X.sortieLibre }, () => ici({}));
+  const b = bande(racine, seance, act, { titre: `${X.activites[act]} · ${nomDe(site)}`, sous: ps.length ? X.nbPassages(ps.length, ps.filter(p => lire(p, 'resultat') === 'ok').length) : '', quitter: () => nav.retour(), menu, classe: 'falaise', sousTemps: X.sortieLibre }, () => ici({}));
 
   /** Un panneau facultatif se ferme seul après 5 s ; la barre le montre. */
   const barre5s = () => { const el = h('div.barre', h('span')); setTimeout(() => { if (el.isConnected) ici({}); }, 5000); return el; };
@@ -503,7 +506,7 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
       h('div.rangee', { style: 'flex-wrap:nowrap' }, ...Object.entries(X.ressentis).map(([k, lib]) => h('button.btn.moyen', { on: { click: async () => { await changer(p, { ressenti: k }); ici({}); } } }, lib))), barre5s());
     return h('div.bas.rangee.bas-seance', b.repos, h('button.btn.douleur', { on: { click: () => panneauDouleur(id) } }, picto(ICO.eclair, { taille: 16, plein: true, trait: 1.5 }), X.douleur),
       h('button.btn', { 'data-nom': 'en-gros', on: { click: () => panneauEnGros(coffre.trouver(id) ?? seance, () => ici({})) } }, T.enGros.titre),
-      h('button.btn.principal', { on: { click: async () => { b.arreter(); await arreterComptes(id); await changer(coffre.trouver(id) ?? seance, { fin: Date.now() }); nav.bilan(id); } } }, X.fin));
+      h('button.btn.principal', { on: { click: async () => { b.arreter(); await arreterComptes(id); const s = coffre.trouver(id) ?? seance; await changer(s, finDe(s)); nav.bilan(id); } } }, X.fin));
   };
 
   const liste = (/** @type {Element[]} */ l) => l.map(x => boutonLigne(x, psDe(x), choisir(x), { choisie: vue.choisi === x.id, secteur: nomSecteur(x) }));

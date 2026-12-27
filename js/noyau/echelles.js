@@ -165,3 +165,29 @@ export function plageUtile(totaux) {
   while (totaux[a] === 0) a--;
   return [de, a];
 }
+
+/**
+ * Les huit couleurs d'un lieu (1.8), dans l'ordre de la feuille de style (--lieu-1 à --lieu-8), et celles d'avant la 1.8.
+ * Ce que l'athlète a choisi n'est jamais réécrit : l'ancienne valeur montre la nouvelle teinte, au même rang.
+ */
+export const LIEUX = ['#EBCF8A', '#E4C0CC', '#BFCDE1', '#C9D4AE', '#EABFA3', '#CFC5E0', '#B8D4C7', '#CDCCC5'];
+const LIEUX_AVANT = ['#F2D98A', '#E8C3E1', '#C6D3F0', '#CFE3BE', '#F5C9B4', '#D9D0F0', '#BFE8D6', '#CFD6DE'];
+/** Le rang (1 à 8) d'une couleur gardée ; une couleur inconnue (fichier reçu) prend la plus proche ; 0 si rien n'est choisi. @param {string} c */
+export function rangLieu(c) {
+  if (!/^#[0-9a-f]{6}$/i.test(c)) return 0;
+  const x = c.toUpperCase(), i = LIEUX.indexOf(x), j = i >= 0 ? i : LIEUX_AVANT.indexOf(x);
+  if (j >= 0) return j + 1;
+  const rgb = (/** @type {string} */ h) => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)), v = rgb(x);
+  const ecart = LIEUX.map(l => rgb(l).reduce((n, y, k) => n + (y - v[k]) ** 2, 0));
+  return ecart.indexOf(Math.min(...ecart)) + 1;
+}
+
+/**
+ * Une prise qui se confond avec le fond gris des tuiles, en clair ou en sombre (1.8) : elle garde un contour fin. @param {string} fond
+ * @returns {''|'prise-claire'|'prise-foncee'}
+ */
+export function priseConfondue(fond) {
+  if (!/^#[0-9a-f]{6}$/i.test(fond)) return '';
+  const [r, v, b] = [1, 3, 5].map(k => parseInt(fond.slice(k, k + 2), 16)), l = (r * 299 + v * 587 + b * 114) / 1000, gris = Math.max(r, v, b) - Math.min(r, v, b) < 60;
+  return gris && l > 205 ? 'prise-claire' : gris && l < 95 ? 'prise-foncee' : '';
+}

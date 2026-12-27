@@ -4,7 +4,7 @@
 import { h, afficher, message, panneau, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer, monCarnet, supprimer } from '../session.js';
+import { ajouter, changer, ensemble, monCarnet, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { duree, hm } from '../noyau/calculs.js';
 import { COTES_TOPO } from '../noyau/echelles.js';
@@ -81,7 +81,7 @@ export function ecranGrandeVoie(racine, idSeance, idLigne, retour, vue = {}) {
         h('span', { style: 'flex:1;display:flex;flex-direction:column;line-height:1.25' }, h('b', G.longueurN(n)), h('span.petit', G.touche)),
         note && h('button.btn.petit-btn', { 'aria-label': G.effacer, on: { click: async () => { const r = await supprimer([note]); ici(); message(G.effacee, { annuler: async () => { await r(); ici(); } }); } } }, '✕')),
       h('div.segments', { role: 'group', 'aria-label': X.assurage }, ...(/** @type {const} */ ([['tete', G.tete], ['second', G.second]])).map(([k, t]) => h('button', { 'aria-pressed': String(assurage === k), on: { click: () => ici({ n, assurage: k }) } }, t))),
-      h('div.rangee', { style: 'flex-wrap:nowrap' }, h('button.btn.resultat.ok', { style: 'font-size:calc(16px*var(--t))', on: { click: () => noter('ok') } }, `✓ ${G.reussie}`), h('button.btn.resultat.echec', { style: 'font-size:calc(16px*var(--t))', on: { click: () => noter('echec') } }, `✗ ${G.pasReussie}`)),
+      h('div.rangee', { style: 'flex-wrap:nowrap' }, h('button.btn.resultat.ok', { style: 'font-size:calc(15px*var(--t))', on: { click: () => noter('ok') } }, `✓ ${G.reussie}`), h('button.btn.resultat.echec', { style: 'font-size:calc(15px*var(--t))', on: { click: () => noter('echec') } }, `✗ ${G.pasReussie}`)),
       h('span.petit', G.compte))));
 }
 
@@ -108,12 +108,14 @@ export function panneauCordee(l, o, apres) {
         s = coffre.liste('seance').find(y => y.carnet === monCarnet() && lire(y, 'salle', '') === lire(l, 'salle', '') && iso(Number(lire(y, 'debut', 0))) === iso(heure));
         if (s && iso(heure) !== auj) heure = Number(lire(s, 'fin', 0)) || heure;
       }
-      for (let i = 0; i < v.length; i++) {
-        const p = notes[i];
-        if (p && !v[i].resultat) await supprimer([p]);
-        else if (p) await changer(coffre.trouver(p.id) ?? p, v[i]);
-        else if (v[i].resultat) await ajouter('passage', { seance: s?.id ?? '', bloc: l.id, salle: String(lire(l, 'salle', '')), falaise: true, discipline: 'voie', heure: heure + (o.passage ? 0 : i), pointHaut: 0, longueur: i + 1, ...v[i] });
-      }
+      await ensemble(async () => {
+        for (let i = 0; i < v.length; i++) {
+          const p = notes[i];
+          if (p && !v[i].resultat) await supprimer([p]);
+          else if (p) await changer(coffre.trouver(p.id) ?? p, v[i]);
+          else if (v[i].resultat) await ajouter('passage', { seance: s?.id ?? '', bloc: l.id, salle: String(lire(l, 'salle', '')), falaise: true, discipline: 'voie', heure: heure + (o.passage ? 0 : i), pointHaut: 0, longueur: i + 1, ...v[i] });
+        }
+      });
       fermer(); apres();
     } } }, T.enregistrer)];
   });

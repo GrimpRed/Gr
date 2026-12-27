@@ -31,3 +31,8 @@ export async function choisir(t) {
   await ecrireMeta('theme', t);
   appliquer(t);
 }
+
+/** 1.7.2 (AC18) : après « Tout effacer », plus aucune trace de l'app sur l'appareil (réglages, dernière erreur). */
+export function toutOublier() {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('gr-')) localStorage.removeItem(k); sessionStorage.clear(); } catch { /* rien à oublier */ }
+}

@@ -4,13 +4,13 @@
 // Fiche d'un objectif (Cap2), Nouvel objectif (Cap3, critères selon la sorte, Q264),
 // Construire la saison (Cap5, Q265 : à rebours, cycles « à construire », Q267.2 et Q267.3).
 
-import { h, afficher, panneau, message, picto, titreRond } from './dom.js';
+import { h, afficher, panneau, message, picto } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { proprietaire, ajouter, changer, supprimer } from '../session.js';
+import { ajouter, changer, ensemble, proprietaire, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { COMMUNE, INCLINAISONS } from '../noyau/echelles.js';
-import { JOUR } from '../noyau/calculs.js';
+import { JOUR, joursEntre } from '../noyau/calculs.js';
 import * as PL from '../noyau/plan.js';
 import * as K from '../noyau/cap.js';
 import { detailCompetition, nomCompetition } from './competition.js';
@@ -19,7 +19,7 @@ import { ICO } from './tuiles.js';
 import { ecranProgramme } from './programme.js';
 import { champDate } from './champdate.js';
 import { affiche, date, jourMois, nomAct, mesSeances, mesReussites, mesPrevues, mesCycles, mesObjectifs, activitesProposees, bornesCap, dureesCap, groupeDe, moisSaison, mesMesures, mesTests, mesBilans, sousObjectif, bandePhases, nomCycle } from './plancommun.js';
-import { ficheCycle, assistant } from './assistant.js';
+import { ficheCycle } from './assistant.js';
 import { seancePassee } from './journal.js';
 import { iso, depuisIso, fichePrevue } from './prevue.js';
 import { ecranSeance } from './seance.js';
@@ -112,8 +112,6 @@ function carteObjectif(racine, nav, o, x) {
   return toucherOuAppuyer(b, () => ficheObjectif(racine, o.id, nav.revenir), () => panneauRelier(o, nav.revenir));
 }
 
-/** Un groupe et son signe : montagne, drapeau, calendrier, boucle (W18, choisis avec Red). @type {Record<string, string>} */
-const SIGNES = { vision: 'M2 20L9 6l4.500 8L16 10l6 10z', annees: 'M6 21V4h11l-2.500 4L17 12H6', saison: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4', cycle: 'M20 12a8 8 0 1 1-2.300-5.700L20 8.500M20 3.500v5h-5', semaine: 'M4 5h16v15H4zM4 10h16' };
 /** Le nom d'un groupe, avec ses années. @param {K.Horizon} g */
 export const nomGroupe = (g) => g === 'annees' ? K_.annees(dureesCap().de, dureesCap().a) : K_.horizons[g];
 
@@ -147,7 +145,7 @@ function vueObjectifs(racine, nav) {
   return [
     aConf.length > 0 && blocAConfirmer(racine, nav, aConf),
     ...K.HORIZONS.map(g => { const l = vivants.filter(o => groupeDe(o) === g).sort(ordre); if (!l.length) return null;
-      return h('section.groupe-cap', { class: g, 'data-horizon': g }, titreRond(nomGroupe(g), SIGNES[g], boutonDuree(g, nav.revenir)), ...l.map(o => carteObjectif(racine, nav, o, x))); }).filter(y => y !== null),
+      return h('section.carte.groupe-cap', { class: g, 'data-horizon': g }, h('h2', nomGroupe(g), boutonDuree(g, nav.revenir)), ...l.map(o => carteObjectif(racine, nav, o, x))); }).filter(y => y !== null),
     vivants.length > 0 ? null : h('p.aide', K_.aucunVivant),
     construire,
     passes.length > 0 && h('section.repli', { 'data-nom': 'objectifs-passes', ...(etat.passes ? { 'open-repli': true } : {}) },
@@ -164,17 +162,33 @@ function vueObjectifs(racine, nav) {
  * @param {HTMLElement} racine @param {Nav} nav @param {Element[]} l
  */
 function blocAConfirmer(racine, nav, l) {
-  return h('section.rappel.a-confirmer', { 'data-nom': 'a-confirmer' },
-    h('b', K_.aConfirmerTitre(l.length)), h('span.petit', K_.aConfirmerAide),
-    ...l.map(o => h('div.ligne-confirmer', h('span.lib', titreDe(o), h('span.petit', sousObjectif(o))),
-      h('button.btn.petit-btn', { on: { click: () => ficheObjectif(racine, o.id, nav.revenir) } }, K_.voir),
-      h('button.btn.principal.petit-btn', { 'data-nom': 'confirmer-atteint', on: { click: async () => { await confirmerAtteint(o); nav.revenir(); } } }, K_.confirmer))));
+  return h('section.carte-auber.a-confirmer.relief', { 'data-nom': 'a-confirmer' },
+    ...l.flatMap(o => [h('span.sur-titre', K_.objectifAtteintQ), h('b.nom-atteint', titreDe(o)), h('span.sur-titre', sousObjectif(o)),
+      h('div.rangee', h('button.btn', { on: { click: () => ficheObjectif(racine, o.id, nav.revenir) } }, K_.voir),
+        h('button.btn.principal', { 'data-nom': 'confirmer-atteint', on: { click: async () => { await confirmerAtteint(o); ecranAtteint(racine, o.id, nav.revenir, () => ficheObjectif(racine, o.id, nav.revenir)); } } }, K_.confirmer))]),
+    h('span.sur-titre', K_.aConfirmerAide));
 }
 
 /** L'athlète confirme : l'objectif est atteint, une fois pour toutes (Rouvrir dans le ⋯). @param {Element} o */
-export async function confirmerAtteint(o) {
-  await changer(coffre.trouver(o.id) ?? o, { atteintLe: Date.now() });
-  message(K_.confirme);
+export async function confirmerAtteint(o) { await changer(coffre.trouver(o.id) ?? o, { atteintLe: Date.now() }); }
+
+/**
+ * L'objectif atteint, sur tout l'écran (1.8, STYLE-FINAL §4) : son nom, ce qu'il demandait, le jour, ce qu'il sert.
+ * @param {HTMLElement} racine @param {string} id @param {() => void} continuer @param {() => void} voir
+ */
+export function ecranAtteint(racine, id, continuer, voir) {
+  const o = coffre.trouver(id);
+  if (!o) { continuer(); return; }
+  const nom = titreDe(o), sert = servis(o), crit = /** @type {Critere[]} */ (lire(o, 'criteres', []));
+  // sans h1 : cet écran ne compte pas dans le chemin (« Data › Cap »)
+  afficher(racine, h('section.ecran.fete.relief', { 'data-nom': 'objectif-atteint' },
+    h('div.haut-fete', h('span.sur-titre', K_.atteint),
+      h('div.nom-fete', { class: nom.length > 28 ? 'long' : '', role: 'heading', 'aria-level': '1', 'data-titre': '' }, nom),
+      crit.length > 0 && h('ul', ...crit.map(c => h('li', h('span', phraseCritere(c))))),
+      h('span.quand', K_.leJour(date(Number(lire(o, 'atteintLe', 0)) || Date.now(), { day: 'numeric', month: 'long', year: 'numeric' }))),
+      sert.length > 0 && h('span.sert', K_.sertA(sert.map(titreDe).join(' · ')))),
+    h('button.btn.principal', { 'data-nom': 'continuer', on: { click: continuer } }, K_.continuer),
+    h('button.btn', { 'data-nom': 'voir-objectif', on: { click: voir } }, K_.voirObjectif)));
 }
 
 /** Les objectifs passés, par état. @param {HTMLElement} racine @param {Nav} nav @param {Element[]} passes @param {ReturnType<typeof contexte>} x */
@@ -209,7 +223,7 @@ export function ficheSaison(racine, nom, retour) {
   const m = moisSaison(), s = K.saisonNommee(nom, m), x = contexte(), auj = Date.now(), ici = () => ficheSaison(racine, nom, retour);
   const objs = objectifsDeSaison(s), but = butDeSaison(s), av = but ? K.avancement(but, x) : null, cycles = K.cyclesDeSaison(mesCycles(), s);
   const bilan = mesBilans().find(b => Number(lire(b, 'saison', 0)) === nom && String(lire(b, 'horizon', 'saison')) === 'saison');
-  const moisFin = date(new Date(new Date(s.fin).getFullYear(), new Date(s.fin).getMonth() - 1, 1).getTime(), { month: 'long' }), reste = Math.max(0, Math.ceil((s.fin - auj) / (7 * JOUR)));
+  const moisFin = date(new Date(new Date(s.fin).getFullYear(), new Date(s.fin).getMonth() - 1, 1).getTime(), { month: 'long' }), reste = Math.max(0, Math.ceil(joursEntre(auj, s.fin) / 7));
   const ligne = (/** @type {string} */ t, /** @type {string} */ sous, /** @type {() => void} */ f, /** @type {Record<string, string>} */ a = {}) => h('button.ligne', { ...a, on: { click: f } }, h('span.lib', t, sous && h('span.petit', sous)), h('span.val', '›'));
   afficher(racine, h('section.ecran', { 'data-nom': 'fiche-saison', 'data-ecran': `saison:${nom}` },
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', K_.ficheSaison(nomSaison(nom)))),
@@ -366,7 +380,7 @@ export function ficheObjectif(racine, id, retour) {
         h('span.compte-dans', a.evalue && h('b', a.criteres.length === 1 ? a.criteres[0].compte : `${a.criteres.filter(c => c.atteint).length} / ${a.criteres.length}`), h('span', [ech ? date(ech, { day: 'numeric', month: 'long', year: 'numeric' }) : K_.sansDate, dans].filter(Boolean).join(' · '))),
         h('span.tete-obj', pastilleEtat(e), fini ? h('span.sous-jour', K_.atteintLe(date(fini, { day: 'numeric', month: 'short', year: 'numeric' }))) : null),
         e === 'aconfirmer' && h('div.confirmer-fiche', h('span.sous-jour', K_.confirmerAide),
-          h('button.btn.principal', { 'data-nom': 'confirmer-atteint', on: { click: async () => { await confirmerAtteint(o); ici(); } } }, K_.confirmerAtteint)),
+          h('button.btn.principal', { 'data-nom': 'confirmer-atteint', on: { click: async () => { await confirmerAtteint(o); ecranAtteint(racine, id, retour, ici); } } }, K_.confirmerAtteint)),
         sert.length > 0 && h('span.sous-jour', `${K_.sert} : ${sert.map(titreDe).join(' · ')}`),
         String(lire(o, 'note', '')) && h('span.sous-jour', { style: 'font-style:italic' }, String(lire(o, 'note', '')))),
       h('div.lignes', h('button.ligne', { 'data-nom': 'corriger-dates', on: { click: () => corrigerDates(o, ici) } }, picto(ICO.jours, { taille: 20 }),
@@ -423,9 +437,11 @@ function supprimerObjectif(o, retour) {
   panneau(K_.supprimer, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, K_.supprimerAide),
     h('div.rangee', h('button.btn', { on: { click: fermer } }, K_.annuler), h('button.btn.danger', { on: { click: async () => {
       // les liens vers lui disparaissent aussi (objectifs qui le servaient, cycles qui le visaient)
-      for (const x of mesObjectifs()) { const l = /** @type {string[]} */ (lire(x, 'sert', [])); if (l.includes(o.id)) await changer(x, { sert: l.filter(i => i !== o.id) }); }
-      for (const c of mesCycles()) { const l = /** @type {string[]} */ (lire(c, 'objectifs', [])); if (l.includes(o.id)) await changer(c, { objectifs: l.filter(i => i !== o.id) }); }
-      const r = await supprimer([o]);
+      const r = await ensemble(async () => {
+        for (const x of mesObjectifs()) { const l = /** @type {string[]} */ (lire(x, 'sert', [])); if (l.includes(o.id)) await changer(x, { sert: l.filter(i => i !== o.id) }); }
+        for (const c of mesCycles()) { const l = /** @type {string[]} */ (lire(c, 'objectifs', [])); if (l.includes(o.id)) await changer(c, { objectifs: l.filter(i => i !== o.id) }); }
+        const r = await supprimer([o]); return r;
+      });
       fermer(); retour(); message(K_.supprime, { annuler: async () => { await r(); retour(); } });
     } } }, K_.supprimerOui))]);
 }
@@ -477,9 +493,9 @@ export function editeurObjectif(racine, retour, existant, o = {}) {
     const permis = /** @type {readonly string[]} */ (K.CRITERES_DE[v.sorte]);
     zoneCriteres.replaceChildren(h('h2', `${K_.critere} · ${K_.sorteCourt[v.sorte]}`),
         v.criteres.length ? h('div.lignes.lignes-plates', ...v.criteres.map((c, i) => h('div.ligne', h('span.lib', phraseCritere(c)),
-          c.type === 'cote' && h('button.btn.petit-btn', { style: 'border-width:1px', 'data-nom': 'fenetre-critere', 'aria-label': `${CR.fenetre} : ${CR.fenetreVal(K.semainesCote(c))}`,
+          c.type === 'cote' && h('button.btn.petit-btn', { 'data-nom': 'fenetre-critere', 'aria-label': `${CR.fenetre} : ${CR.fenetreVal(K.semainesCote(c))}`,
             on: { click: () => choisirFenetre(K.semainesCote(c), n => { deBase.delete(c); v.criteres[i] = { ...c, semaines: n }; dessinerCriteres(); }) } }, CR.fenetreCourt(K.semainesCote(c))),
-          h('button.btn.petit-btn', { style: 'border-width:1px', on: { click: () => { deBase.delete(c); v.criteres.splice(i, 1); dessinerCriteres(); } } }, K_.retirer)))) : '',
+          h('button.btn.petit-btn', { on: { click: () => { deBase.delete(c); v.criteres.splice(i, 1); dessinerCriteres(); } } }, K_.retirer)))) : '',
         h('div.rangee', { style: 'flex-wrap:wrap' }, ...permis.filter(t => t !== 'classement' || affiche('competition')).map(t => h('button.btn.tonal', { 'data-critere': t, on: { click: () => editeurCritere(/** @type {Critere['type']} */ (t), (c, deLApp) => { v.criteres.push(c); if (deLApp) deBase.add(c); dessinerCriteres(); }, v.debut, v.echeance) } },
           `+ ${(/** @type {Record<string, string>} */ (/** @type {unknown} */ (CR)))[t === 'cote' ? 'typeCote' : t]}`))));
   };
@@ -692,15 +708,14 @@ export function construireSaison(racine, retour, idObjectif) {
 
   const creer = async () => {
     const poses = K.poserSaison(lignes, depart);
-    for (const x of poses) {
-      await ajouter('cycle', { nom: K_.nomCycle(x.nom, titreDe(cible)), source: 'moi', coach: '', texteCoach: '', depart: 'zero', debut: x.debut, semaines: x.semaines,
-        phases: Array(x.semaines).fill(x.phase), jours: {}, objectif: '', objectifs: [cible.id], filRouge: '', seances: {}, exceptions: {}, feux: [], termine: 0, aConstruire: true, bilan: '' });
-    }
+    await ensemble(async () => {
+      for (const x of poses) {
+        await ajouter('cycle', { nom: K_.nomCycle(x.nom, titreDe(cible)), source: 'moi', coach: '', texteCoach: '', depart: 'zero', debut: x.debut, semaines: x.semaines,
+          phases: Array(x.semaines).fill(x.phase), jours: {}, objectif: '', objectifs: [cible.id], filRouge: '', seances: {}, exceptions: {}, feux: [], termine: 0, aConstruire: true, bilan: '' });
+      }
+    });
     message(K_.cyclesCrees(poses.length));
     retour();
   };
   tete(zone, h('div.bas', h('button.btn', { on: { click: retour } }, K_.annuler), h('button.btn.principal', { 'data-nom': 'creer-cycles', on: { click: creer } }, K_.creerCycles)));
 }
-
-/** Pour d'autres écrans : ouvrir un cycle « à construire » dans l'assistant. @param {HTMLElement} racine @param {Element} c @param {() => void} retour */
-export function remplirCycle(racine, c, retour) { assistant(racine, retour, { cycle: c, etape: 0 }); }

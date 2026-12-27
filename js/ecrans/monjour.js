@@ -75,7 +75,7 @@ export function panneauNuit(cle, apres) {
   const heures = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', inputmode: 'decimal', maxlength: 5, placeholder: '7,5', value: j && lire(j, 'heures', '') ? String(lire(j, 'heures', '')).replace('.', ',') : '', 'aria-label': J.heures }));
   const boites = h('div.boites', { role: 'radiogroup', 'aria-label': J.qualite, style: 'grid-template-columns:repeat(5,1fr)' });
   const dessiner = () => boites.replaceChildren(...[1, 2, 3, 4, 5].map(n => h('button.boite', { role: 'radio', 'aria-checked': String(q === n), 'aria-pressed': String(q === n), 'aria-label': J.qualites[n - 1], style: 'flex-direction:column;min-height:56px;gap:2px',
-    on: { click: () => { q = q === n ? 0 : n; dessiner(); } } }, h('b', { style: 'font-size:calc(18px*var(--t))' }, String(n)), h('span', { style: 'font-size:calc(12px*var(--t));font-weight:600' }, J.qualitesCourt[n - 1]))));
+    on: { click: () => { q = q === n ? 0 : n; dessiner(); } } }, h('b', { style: 'font-size:calc(18px*var(--t))' }, String(n)), h('span', { style: 'font-size:calc(13px*var(--t));font-weight:600' }, J.qualitesCourt[n - 1]))));
   dessiner();
   const err = h('p.erreur', { role: 'alert' }), suite = h('div', { role: 'status', style: 'display:flex;flex-direction:column;gap:8px' });
   // 1.5 (Q431) : le sommeil copié par le raccourci « Sommeil » ; il remplit la case, rien n'est gardé avant « Enregistrer »

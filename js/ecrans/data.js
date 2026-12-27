@@ -8,7 +8,7 @@ import * as coffre from '../stockage/coffre.js';
 import { choisirPhoto } from '../adaptateurs/photo.js';
 import { ajouter, changer, proprietaire } from '../session.js';
 import { lire } from '../noyau/modele.js';
-import { JOUR } from '../noyau/calculs.js';
+import { JOUR, joursEntre } from '../noyau/calculs.js';
 import { COMMUNE, INCLINAISONS } from '../noyau/echelles.js';
 import { avancement, etatObjectif, saisonDe } from '../noyau/cap.js';
 import { ecrire, profil as profilDe, valeurs } from '../noyau/capacites.js';
@@ -94,10 +94,10 @@ function carteAthlete(racine, nav, x, connus) {
   const mettrePhoto = async () => { const v = await choisirPhoto(); if (v === null) return; if (!v) { message(M.photoRefusee); return; } await garderPhoto(v); };
   const infos = () => afficherReglages(racine, { retour: nav.revenir, effacer: nav.effacer }, 'profil');
   const dehors = connus.some(k => k.lieu === 'falaise'), de = N.periodeDe('3m', x.faits[0]?.t ?? 0).de;
-  const but = prochainBut(), fin = but ? Number(lire(but.o, 'echeance', 0)) : 0, sem = fin ? Math.ceil((fin - Date.now()) / (7 * JOUR)) : 0;
+  const but = prochainBut(), fin = but ? Number(lire(but.o, 'echeance', 0)) : 0, sem = fin ? Math.ceil(joursEntre(Date.now(), fin) / 7) : 0;
   const compte = !but || !but.a.evalue ? '' : but.a.criteres.length === 1 ? but.a.criteres[0].compte : `${but.a.criteres.filter(c => c.atteint).length} / ${but.a.criteres.length}`;
   const coach = affiche('coachs') ? phraseCoachs() : '';
-  return h('section.carte-athlete', { class: connus.length ? 'carte-lilas' : 'carte-auber', 'data-nom': 'athlete' },
+  return h('section.carte-athlete', { 'data-nom': 'athlete' },
     h('div.haut-athlete',
       h('button.initiale-moi', { 'aria-label': photo ? M.photoChanger : M.photoMettre, 'data-nom': 'photo', on: { click: () => photo ? panneau(M.photo, fermer => [h('p.petit', { style: 'margin:0' }, M.photoAide), h('button.btn', { 'data-nom': 'photo-changer', on: { click: () => { fermer(); void mettrePhoto(); } } }, M.photoChanger), h('button.btn.danger', { 'data-nom': 'photo-retirer', on: { click: async () => { fermer(); await garderPhoto(''); } } }, M.photoRetirer)]) : void mettrePhoto() } }, photo ? h('img', { src: photo, alt: '' }) : (prenom || D.titre).slice(0, 1).toUpperCase()),
       h('button.qui-athlete', { 'data-nom': 'infos', on: { click: infos } }, h('span.lib', h('b.nom-moi', prenom || M.sansPrenom), mois >= 0 && h('span', M.grimpeDepuis(mois)), coach && h('span', coach), mois < 0 && !coach && h('span', D.completer)), h('span.fleche', { 'aria-hidden': 'true' }, '›'))),
@@ -197,7 +197,7 @@ function pageCorps(racine, nav) {
       forme.length || nuit.length ? h('span.deux-tuiles', tuile(E_.forme, forme, 'forme', forme.length ? T.jour.formes[/** @type {'3'} */ (String(Math.round(moy(forme))))].toLowerCase() : D.pasNote), tuile(E_.nuit, nuit, 'nuit', [heures.length ? hm(Math.round(moy(heures) * 6) / 6) : nuit.length ? D.surCinq(un(moy(nuit))) : D.pasNote, sens(nuit)].filter(Boolean).join(', ')))
         : h('span', M.etatVide)),
     h('section.carte', { 'data-nom': 'carte-capacites' }, h('div.ligne-titre-carte', h('b', D.mesCapacites), dernier > 0 && h('span.petit', jm(dernier))),
-      p >= 3 ? h('button.profil-corps', { 'aria-label': T.capacites.titre, 'data-nom': 'voir-capacites', on: { click: capacites } }, dessinProfil(tests, 320), h('span.legende-stat', h('span', h('span.carre.course'), D.aujourdhui), h('span', h('span.tirets'), D.ilYa3mois)))
+      p >= 3 ? h('button.profil-corps', { 'aria-label': T.capacites.titre, 'data-nom': 'voir-capacites', on: { click: capacites } }, dessinProfil(tests, 320), h('span.legende-stat', h('span', h('span.carre.prog'), D.aujourdhui), h('span', h('span.tirets'), D.ilYa3mois)))
         : h('button.ligne-signe', { 'data-nom': 'voir-capacites', on: { click: capacites } }, h('span.lib', h('b', dernier ? D.voirMesures : M.capacitesVide)), h('span.fleche', '›')),
       prochaine && h('span.petit', M.testsPrevus(date(Number(lire(prochaine, 'jour', 0)), { weekday: 'long', day: 'numeric', month: 'long' }))),
       h('button.btn', { 'data-nom': 'faire-tests', on: { click: async () => { const s = await nouvelleJourneeTests(); nav.ouvrirSeance(s.id); } } }, D.faireTests)),

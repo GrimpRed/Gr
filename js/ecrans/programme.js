@@ -7,7 +7,7 @@ import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, proprietaire, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
-import { JOUR } from '../noyau/calculs.js';
+import { JOUR, semainesEntre } from '../noyau/calculs.js';
 import { INCLINAISONS } from '../noyau/echelles.js';
 import * as PL from '../noyau/plan.js';
 import * as N from '../noyau/stats.js';
@@ -25,7 +25,7 @@ import { construireSaison, contexte, editeurObjectif, ficheObjectif, nomGroupe }
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {import('../noyau/programme.js').Frein} Frein */
 /** Ce que l'athlète a répondu. @typedef {{lu: boolean, freins: string[], autre: string, theme: string|null, discipline: 'bloc'|'voie'}} Reponses */
-const X = T.programme, SEMAINE = 7 * JOUR, SEMAINES_LUES = 12;
+const X = T.programme, SEMAINES_LUES = 12;
 
 /** @returns {Reponses} */
 function reponses() {
@@ -146,7 +146,7 @@ const saison = { echeance: 0, niveau: '' };
 function ecranSaison(racine, retour, suite) {
   const ici = () => ecranSaison(racine, retour, suite), r = reponses(), deja = objectifsDe(['saison', 'cycle']).filter(o => Number(lire(o, 'echeance', 0))).at(-1), auj = PL.minuit(Date.now());
   if (!saison.echeance || saison.echeance <= auj) saison.echeance = PL.plusJours(bornesCap().saison, -1);
-  const fin = deja ? Number(lire(deja, 'echeance', 0)) : saison.echeance, semaines = Math.max(0, Math.floor((fin - auj) / SEMAINE)), n = mesNiveaux()[r.discipline], disciplines = (/** @type {const} */ (['bloc', 'voie'])).filter(d => activitesProposees().some(a => a.cle === d));
+  const fin = deja ? Number(lire(deja, 'echeance', 0)) : saison.echeance, semaines = Math.max(0, semainesEntre(auj, fin)), n = mesNiveaux()[r.discipline], disciplines = (/** @type {const} */ (['bloc', 'voie'])).filter(d => activitesProposees().some(a => a.cle === d));
   const niveaux = troisNiveaux(r.discipline, n, semaines, themeDe(r) === 'devers');
   const criteres = (/** @type {typeof niveaux[number]} */ v) => /** @type {K.Critere[]} */ ([{ type: 'cote', discipline: r.discipline, cote: v.cote, n: v.n, semaines: 0 }, ...(v.devers ? [{ type: 'cote', discipline: r.discipline, cote: v.cote, n: 1, inclinaison: 'devers', semaines: 0 }] : [])]);
   const choix = (/** @type {string} */ k, /** @type {string} */ t, /** @type {string} */ s, /** @type {() => void} */ f) => h('button.choix-niveau', { role: 'radio', 'aria-checked': String(saison.niveau === k), 'data-niveau': k, on: { click: f } }, h('span.lib', h('b', t), h('span', s)), h('span', { 'aria-hidden': 'true' }, saison.niveau === k ? '✓' : ''));

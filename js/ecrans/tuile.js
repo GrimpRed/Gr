@@ -6,7 +6,7 @@
 import { h } from './dom.js';
 import { T } from '../textes.js';
 import { lire } from '../noyau/modele.js';
-import { COULEURS, INCLINAISONS, equivalence, estCommune, teinte } from '../noyau/echelles.js';
+import { COULEURS, INCLINAISONS, equivalence, estCommune, priseConfondue, teinte } from '../noyau/echelles.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {import('../noyau/echelles.js').Niveau} Niveau */
@@ -35,8 +35,8 @@ export function nomDuBloc(bloc) {
   return `${c} ${lire(bloc, 'niveau', '')} · ${i}`;
 }
 
-/** Fond et encre d'une prise ; olive pour une voie de falaise (1.2) ; blanc sans bloc précis. @param {Element|undefined} b */
-export const couleurDe = (b) => b?.type === 'ligne' ? { fond: 'var(--falaise)', encre: '#FFFFFF' } : teinte(String(b ? lire(b, 'couleur', 'blanc') : 'blanc'), String(b ? lire(b, 'nuance', '') : ''));
+/** Fond et encre d'une prise ; couleur de rocher pour une voie de falaise (1.2) ; blanc sans bloc précis. @param {Element|undefined} b */
+export const couleurDe = (b) => b?.type === 'ligne' ? { fond: 'var(--falaise)', encre: 'var(--sur-falaise)' } : teinte(String(b ? lire(b, 'couleur', 'blanc') : 'blanc'), String(b ? lire(b, 'nuance', '') : ''));
 
 /**
  * @param {Element} bloc
@@ -52,7 +52,7 @@ export function tuile(bloc, echelle, o = {}) {
   // Q174 (0.7.1) : le repère du secteur en bas à gauche, l'équivalence à droite
   const bas = o.secteur ? h('span', { style: 'display:flex;width:100%;justify-content:space-between;gap:2px' }, h('span.sect-tuile', o.secteur), h('span', eq)) : eq;
   return h('button.tuile', {
-    class: [o.taille === 'grande' ? 'grande' : '', o.choisie ? 'choisie' : '', couleur.fond === COULEURS.blanc.fond ? 'claire' : ''].join(' '),
+    class: [o.taille === 'grande' ? 'grande' : '', o.choisie ? 'choisie' : '', priseConfondue(couleur.fond)].join(' '),
     style: `background:${couleur.fond};color:${couleur.encre}`,
     'aria-label': `${nomDuBloc(bloc)}${eq ? ', ' + eq : ''}${o.secteur ? ', secteur ' + o.secteur : ''}${o.etoile ? ', à essayer' : ''}`,
     'aria-pressed': o.choisie ? 'true' : undefined,

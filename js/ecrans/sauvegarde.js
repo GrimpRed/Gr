@@ -97,33 +97,13 @@ export async function envoyer(nom, contenu, type, titre) {
 }
 
 /**
- * Lignes de rappel pour Aujourd'hui (clé à créer, sauvegarde à faire).
- * @param {HTMLElement} racine
- * @param {() => void} revenir
- * @returns {HTMLElement[]}
- */
-export function lignesRappel(racine, revenir) {
-  if (!etat.cle) return [h('button.carte-lien.rappel-ligne', { on: { click: () => creerCle(racine, { retour: revenir, fini: () => { etat.cle = true; revenir(); } }) } },
-    picto(PICTOS.alerte, { taille: 18 }),
-    // V1 (0.6.5) : le détail sous le titre, sur toute la largeur
-    h('span', { style: 'flex:1;display:flex;flex-direction:column;gap:2px;min-width:0' }, h('b', T.secours.aCreer), h('span.petit', T.secours.aCreerAide)), h('span.fleche', '›'))];
-  if (!rappelDu()) return [];
-  const jours = Math.floor((Date.now() - etat.derniere) / JOUR);
-  return [h('div.rappel', { style: 'flex-direction:row;align-items:center;gap:12px;padding:12px 14px' },
-    picto(PICTOS.sauvegarde, { taille: 22, trait: 2.4 }),
-    h('span', { style: 'flex:1;display:flex;flex-direction:column;gap:2px' }, h('b', S.rappel),
-      h('span.petit', etat.derniere ? S.depuis(S.ilYa(jours), changementsDepuis()) : S.jamais)),
-    h('button.btn.principal.petit-principal', { on: { click: () => sauvegarder(racine, revenir) } }, S.sauvegarder))];
-}
-
-/**
  * Panneau d'export en clair (CSV et JSON).
  */
 export async function panneauCsv() {
   await coffre.toutOuvrir();
   const x = exporterCsv(coffre.tous(), proprietaire());
   panneau(T.csv.titre, fermer => [
-    h('p', { style: 'margin:0;font-size:calc(14px*var(--t));line-height:1.45;color:var(--gris)' }, T.csv.aide1, h('b', { style: 'color:var(--encre)' }, x.nom), T.csv.aide2),
+    h('p', { style: 'margin:0;font-size:calc(15px*var(--t));line-height:1.45;color:var(--gris)' }, T.csv.aide1, h('b', { style: 'color:var(--encre)' }, x.nom), T.csv.aide2),
     h('div.lignes-csv', ...Object.entries(x.lignes).map(([nom, n]) => h('span', `✓ ${nom} `, h('span.petit', `· ${T.csv.lignes(n)}`)))),
     h('div.rappel', { style: 'display:block;font-size:calc(13px*var(--t));line-height:1.45;padding:10px 12px' }, T.csv.attention1, h('b', T.csv.attention2), T.csv.attention3),
     h('button.btn.principal', { on: { click: async () => { fermer(); const r = await envoyer(x.nom, x.zip, 'application/zip', T.csv.titre); if (r !== 'annule') message(T.csv.pret); } } }, T.csv.exporter)
@@ -240,6 +220,7 @@ export function ecranResume(racine, c, o) {
       h('section.carte', { style: 'gap:8px' }, h('h2', R.revenu),
         ...R.resume(r).map(x => h('span', { style: 'font-size:calc(15px*var(--t))' }, x)),
         r.derniere ? h('span.petit', R.derniere(new Date(r.derniere).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'short' }))) : null),
+      c.ignores ? h('div.rappel', { style: 'padding:10px 12px', 'data-nom': 'ignores' }, h('span', R.ignores(c.ignores))) : null,
       o.texte && h('p', { style: 'margin:0;line-height:1.45' }, o.texte)),
     h('div.bas', h('button.btn.principal', { on: { click: o.suite } }, o.bouton))));
 }
@@ -255,17 +236,20 @@ export function ecranResume(racine, c, o) {
 export async function integrer(c, entropie, o) {
   await coffre.toutOuvrir();
   const ancien = proprietaire();
-  if (ancien && ancien !== c.carnet) {
-    const profilRecu = c.elements.some(e => e.type === 'profil' && e.carnet === c.carnet && e.champs.supprime?.v !== true);
-    for (const e of coffre.tous().filter(x => x.carnet === ancien)) {
-      const deplace = { ...e, carnet: c.carnet };
-      if (e.type === 'profil' && profilRecu) deplace.champs = { ...e.champs, supprime: { v: true, t: Date.now(), a: c.carnet } };
-      await coffre.enregistrer(deplace);
+  // 1.7.2 (AC11) : le carnet, ce qui le rejoint et la sauvegarde s'écrivent ensemble ; interrompu, tout reste comme avant
+  await coffre.enUneFois(async () => {
+    if (ancien && ancien !== c.carnet) {
+      const profilRecu = c.elements.some(e => e.type === 'profil' && e.carnet === c.carnet && e.champs.supprime?.v !== true);
+      for (const e of coffre.tous().filter(x => x.carnet === ancien)) {
+        const deplace = { ...e, carnet: c.carnet };
+        if (e.type === 'profil' && profilRecu) deplace.champs = { ...e.champs, supprime: { v: true, t: Date.now(), a: c.carnet } };
+        await coffre.enregistrer(deplace);
+      }
     }
-  }
-  await ecrireMeta('carnet', c.carnet);
+    await coffre.ecrireMetaAvec('carnet', c.carnet);
+    await coffre.importer(c.elements);
+  });
   fixerCarnet(c.carnet);
-  await coffre.importer(c.elements);
   if (!(await coffre.metaSecours())) await coffre.garderSecours(entropie, { verifiee: Date.now() });
   if (o.neuf) {
     const t = c.reglages.theme;

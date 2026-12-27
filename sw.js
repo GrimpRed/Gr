@@ -1,6 +1,6 @@
 // Écrit par outils/construire.mjs : ne pas modifier à la main.
 // Garde l'app hors ligne. Aucune donnée personnelle ne passe ici : seulement les fichiers de l'app.
-const CACHE = 'gr-1.7';
+const CACHE = 'gr-1.8';
 const FICHIERS = [
   "./",
   "./css/app.css",
@@ -48,11 +48,13 @@ const FICHIERS = [
   "./js/ecrans/lumieres.js",
   "./js/ecrans/memoire.js",
   "./js/ecrans/minuteur.js",
+  "./js/ecrans/moments.js",
   "./js/ecrans/monjour.js",
   "./js/ecrans/montrer.js",
   "./js/ecrans/niveau.js",
   "./js/ecrans/outils.js",
   "./js/ecrans/ouverture.js",
+  "./js/ecrans/panne.js",
   "./js/ecrans/parties.js",
   "./js/ecrans/passage.js",
   "./js/ecrans/pave.js",
@@ -72,7 +74,6 @@ const FICHIERS = [
   "./js/ecrans/seance.js",
   "./js/ecrans/secours.js",
   "./js/ecrans/semaine.js",
-  "./js/ecrans/signes.js",
   "./js/ecrans/stats.js",
   "./js/ecrans/tests.js",
   "./js/ecrans/tuile.js",
@@ -102,6 +103,7 @@ const FICHIERS = [
   "./js/noyau/fusion.js",
   "./js/noyau/ids.js",
   "./js/noyau/importGrimpe.js",
+  "./js/noyau/jours.js",
   "./js/noyau/liste-mots.js",
   "./js/noyau/memoire.js",
   "./js/noyau/minuteur.js",
@@ -142,9 +144,16 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k.startsWith('gr-')).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request)));
+  // seulement la copie de Gᴿ : une autre app publiée à la même adresse a la sienne ; si elle a effacé la nôtre, elle se refait
+  e.respondWith(caches.open(CACHE).then(async c => {
+    const r = await c.match(e.request, { ignoreSearch: true });
+    if (r) return r;
+    const n = await fetch(e.request);
+    if (n.ok && new URL(e.request.url).href.startsWith(self.registration.scope)) e.waitUntil(c.put(e.request, n.clone()));
+    return n;
+  }));
 });

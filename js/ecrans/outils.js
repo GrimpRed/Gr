@@ -1,7 +1,7 @@
 // Outils (Gᴿ 1.7, R42 et R49, toile page 33, Y26) : le quatrième onglet. Mes données en haut (la sauvegarde), de quoi
 // m'entraîner (exercices, minuteurs, modèles, tests), mes lieux, puis les réglages. « Ouvrir… » lit tout fichier Gᴿ.
 
-import { h, afficher, ligneSigne, message, panneau, picto, PICTOS, titreRond } from './dom.js';
+import { h, afficher, ligneSigne, message, panneau, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import * as fichiers from '../adaptateurs/fichiers.js';
@@ -47,18 +47,15 @@ export function ongletOutils(racine, nav) {
     h('header.entete', h('div.titres', h('h1.grand', O.titre))),
     h('div.contenu',
       carteDonnees(racine, ici, o),
-      titreRond(O.mEntrainer, SIGNE.halteres),
-      h('div.tuiles-outils',
+      h('section.carte', { 'data-nom': 'm-entrainer' }, h('h2', O.mEntrainer), h('div.tuiles-outils',
         tuile('exercices', SIGNE.halteres, O.exercices, O.essayes(fiches.filter(f => f.etat !== 'decouvrir').length, fiches.length), () => ecranBibliotheque(racine, ici)),
         tuile('minuteurs', PICTOS.minuteur, O.minuteurs, O.aMoi(mesMinuteurs().length), () => ecranMinuteur(racine, ici)),
         tuile('modeles', SIGNE.modeles, O.modeles, O.modelesSous(coffre.liste('modele').filter(m => m.carnet === monCarnet()).length, MODELES_APP.length), () => ecranModeles(racine, ici)),
-        tuile('tests', PICTOS.progres, O.tests, O.choisis(mesTests().filter(t => t.actif).length), () => ecranBatterie(racine, ici))),
-      titreRond(O.lieux, PICTOS.maison),
-      h('div.mes-lieux', { 'data-nom': 'lieux' }, ...salles.map(s => ligneSalle(racine, s, ici)), ...sites.map(s => ligneSite(racine, s, ici)),
+        tuile('tests', PICTOS.progres, O.tests, O.choisis(mesTests().filter(t => t.actif).length), () => ecranBatterie(racine, ici)))),
+      h('section.carte', { 'data-nom': 'mes-lieux' }, h('h2', O.lieux), h('div.mes-lieux', { 'data-nom': 'lieux' }, ...salles.map(s => ligneSalle(racine, s, ici)), ...sites.map(s => ligneSite(racine, s, ici)),
         !salles.length && !sites.length && h('p.petit', { style: 'margin:0' }, O.aucunLieu)),
-      h('button.btn', { 'data-nom': 'plus-lieu', on: { click: ajouterLieu } }, O.plusLieu),
-      titreRond(O.reglages, ICO.reglages),
-      h('section.carte', { 'data-nom': 'reglages' },
+      h('button.btn', { 'data-nom': 'plus-lieu', on: { click: ajouterLieu } }, O.plusLieu)),
+      h('section.carte', { 'data-nom': 'reglages' }, h('h2', O.reglages),
         ligneSigne(PICTOS.hausse, T.activites.titre, T.activites.outils(acts.filter(a => a.amoi).length), () => ecranActivites(racine, ici), { nom: 'activites' }),
         ligneSigne(SIGNE.oeil, T.affiche.titre, '', () => ecranAffiche(racine, ici), { nom: 'affiche' }),
         ligneSigne(PICTOS.lune, O.reglagesApp, '', () => afficherReglages(racine, o, 'reglages'), { nom: 'reglages-app' }),
@@ -91,7 +88,7 @@ export async function ouvrirUnFichier(racine, retour) {
       titre: T.restaurer.titreReglages, retour,
       ouvert: async (c, entropie) => {
         afficher(racine, h('section.ecran', h('div.verrou', h('p.aide', { role: 'status' }, T.restaurer.attente))));
-        await integrer(c, entropie, { neuf: false });
+        try { await integrer(c, entropie, { neuf: false }); } catch { retour(); message(T.restaurer.rate, { long: true }); return; }
         ecranResume(racine, c, { titre: T.restaurer.ouverte, texte: T.restaurer.ajoute, bouton: T.restaurer.terminer, suite: retour });
       }
     }, f);
@@ -126,7 +123,9 @@ export function ecranRepriseGrimpe(racine, g, retour) {
   const pasRepris = [z.sansDate ? R.sansDate(z.sansDate) : '', z.autres ? R.autres(z.autres) : '', R.passees].filter(Boolean);
   const reprendre = async () => {
     afficher(racine, h('section.ecran', h('div.verrou', h('p.aide', { role: 'status' }, R.attente))));
-    const n = await coffre.importer(r.elements);
+    /** @type {number} */
+    let n;
+    try { n = await coffre.importer(r.elements); } catch { retour(); message(T.pasEnregistre, { long: true }); return; }
     const profil = coffre.liste('profil').find(p => p.carnet === proprietaire());
     if (z.prenom && (!profil || !String(lire(profil, 'prenom', '')))) { if (profil) await changer(profil, { prenom: z.prenom }); else await ajouter('profil', { prenom: z.prenom }); }
     afficher(racine, h('section.ecran', { 'data-nom': 'reprise-faite' },

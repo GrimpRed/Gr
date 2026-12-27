@@ -15,8 +15,9 @@ const ESSAIS = 'essaisCode';
 /**
  * @param {HTMLElement} racine
  * @param {() => void} ouvert
+ * @param {(e: unknown) => void} panne 1.7.2 (AC10) : la base ne répond pas ; ce n'est pas un code faux
  */
-export async function afficherVerrou(racine, ouvert) {
+export async function afficherVerrou(racine, ouvert, panne) {
   const m = await coffre.meta();
   const prf = m?.enveloppes.prf;
 
@@ -35,24 +36,28 @@ export async function afficherVerrou(racine, ouvert) {
     titre: T.verrou.entreCode,
     fini: async (code) => {
       if (resteAttendre(essais)) { montrerAttente(); return; }
-      if (await coffre.ouvrirCode(code)) {
-        clearTimeout(minuterie);
-        if (essais?.faux) await ecrireMeta(ESSAIS, { faux: 0, jusqua: 0 });
-        ouvert();
-        return;
-      }
-      essais = unFaux(essais);
-      await ecrireMeta(ESSAIS, essais);
+      try {
+        if (await coffre.ouvrirCode(code)) {
+          clearTimeout(minuterie);
+          if (essais?.faux) await ecrireMeta(ESSAIS, { faux: 0, jusqua: 0 });
+          ouvert();
+          return;
+        }
+        essais = unFaux(essais);
+        await ecrireMeta(ESSAIS, essais);
+      } catch (e) { clearTimeout(minuterie); panne(e); return; }
       if (resteAttendre(essais)) montrerAttente(); else p.vider(T.verrou.faux);
     }
   });
 
   const parFaceId = async (/** @type {boolean} */ auto = false) => {
     if (!prf) return;
+    /** @type {ArrayBuffer|null|undefined} */
+    let s;
+    try { s = await passkey.lire(prf.credId, prf.selPrf); } catch { /* refus ou annulation : on reste sur le code */ }
     try {
-      const s = await passkey.lire(prf.credId, prf.selPrf);
       if (s && await coffre.ouvrirPrf(s)) { clearTimeout(minuterie); if (essais?.faux) await ecrireMeta(ESSAIS, { faux: 0, jusqua: 0 }); ouvert(); return; }
-    } catch { /* refus ou annulation : on reste sur le code */ }
+    } catch (e) { clearTimeout(minuterie); panne(e); return; }
     if (!auto) p.vider(T.verrou.faceidEchec);
   };
 

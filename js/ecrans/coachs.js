@@ -25,7 +25,9 @@ import { ICO } from './tuiles.js';
 
 const C = T.coachs;
 /** Les périodes comparées et le test choisi, gardés tant que l'app tourne. */
-const etat = { choisies: /** @type {string[]|null} */ (null), test: '' };
+const etat = { choisies: /** @type {string[]|null} */ (null), test: '', tous: false };
+/** Combien de coachs se voient d'abord. */
+const DERNIERS = 3;
 
 const mesPeriodes = () => coffre.liste('periode').filter(p => p.carnet === monCarnet());
 /** Nom d'un coach, même retiré. @param {string} id */
@@ -34,8 +36,13 @@ const nomPeriode = (/** @type {Periode} */ p) => p.coach ? nomDe(p.coach) : C.Sa
 const moisAn = (/** @type {number} */ t) => date(t, { month: 'short', year: 'numeric' });
 /** « sept. 2022 à juin 2024 », « depuis janv. 2026 », « août 2026 ». @param {Periode} p */
 const duAu = (p) => { const f = p.a - JOUR / 2; return p.enCours ? C.depuis(moisAn(p.de)) : moisAn(p.de) === moisAn(f) ? moisAn(p.de) : `${moisAn(p.de)} à ${moisAn(f)}`; };
-/** Une couleur par coach, dans l'ordre où ils sont arrivés. @param {string} id */
-const teinteDe = (id) => { if (!id) return 'sans'; const l = coffre.liste('coach').filter(c => c.carnet === monCarnet()).sort((a, b) => a.id.localeCompare(b.id)); return `coach-${Math.max(0, l.findIndex(c => c.id === id)) % 4}`; };
+/** 1.8 (STYLE-FINAL §5) : la couleur dit « maintenant » ou « avant », jamais qui ; deux beiges en alternance, pour séparer les voisins. @param {string} id */
+const teinteDe = (id) => {
+  if (!id) return 'sans';
+  const l = lesPeriodes().filter(p => p.coach);
+  if (l.some(p => p.coach === id && p.enCours && p.de <= Date.now())) return 'maintenant';
+  return [...new Set(l.map(p => p.coach))].indexOf(id) % 2 ? 'avant pair' : 'avant';
+};
 const rond = (/** @type {string} */ id) => h('span.rond-coach', { class: teinteDe(id), 'aria-hidden': 'true' }, nomDe(id).trim().slice(0, 1).toUpperCase());
 
 /** Les périodes, trous compris. */
@@ -51,11 +58,16 @@ export function ecranCoachs(racine, retour) {
       h('button.icone', { 'aria-label': C.nouvelle, 'data-nom': 'nouvelle-periode', on: { click: () => panneauPeriode({}, ici) } }, '+')),
     h('div.contenu',
       !l.length && h('section.vide', h('b', C.vide), h('span', C.videAide), h('button.btn.principal', { on: { click: () => panneauPeriode({}, ici) } }, C.ajouterPeriode)),
-      l.length > 0 && frise(l), ...(l.length ? cartesComparaison(l, ici) : []),
-      coachs.length > 0 && h('section.carte', { 'data-nom': 'mes-coachs' }, h('h2', C.mesCoachs), h('div.lignes.lignes-plates', ...[...coachs].sort((a, b) => dernier(b.id, l) - dernier(a.id, l)).map(c => {
-        const ps = l.filter(p => p.coach === c.id), p = ps.at(-1), n = K.programmesDe(mesCycles(), c.id).length;
-        return h('button.ligne', { 'data-coach': String(lire(c, 'nom', '')), on: { click: () => ficheCoach(racine, c.id, ici) } }, rond(c.id), h('span.lib', nomDe(c.id), h('span.petit', [p ? C.cadres[/** @type {'club'} */ (p.cadre)] ?? '' : '', p ? duAu(p) : C.aPreciser, n ? C.nProgrammes(n) : ''].filter(Boolean).join(' · '))), h('span.val', '›'));
-      }))))));
+      l.length > 0 && frise(l), listeCoachs(racine, coachs, l, ici), ...(l.length ? cartesComparaison(l, ici) : []))));
+}
+/** « Mes coachs », sous la frise : les trois derniers, puis « Voir les autres ». @param {HTMLElement} racine @param {Element[]} coachs @param {Periode[]} l @param {() => void} ici */
+function listeCoachs(racine, coachs, l, ici) {
+  if (!coachs.length) return null;
+  const tries = [...coachs].sort((a, b) => dernier(b.id, l) - dernier(a.id, l)), vus = etat.tous ? tries : tries.slice(0, DERNIERS);
+  return h('section.carte', { 'data-nom': 'mes-coachs' }, h('h2', C.mesCoachs, coachs.length > DERNIERS && h('span.petit', String(coachs.length))), h('div.lignes.lignes-plates', ...vus.map(c => {
+    const ps = l.filter(p => p.coach === c.id), p = ps.at(-1), n = K.programmesDe(mesCycles(), c.id).length;
+    return h('button.ligne', { 'data-coach': String(lire(c, 'nom', '')), on: { click: () => ficheCoach(racine, c.id, ici) } }, rond(c.id), h('span.lib', nomDe(c.id), h('span.petit', [p ? C.cadres[/** @type {'club'} */ (p.cadre)] ?? '' : '', p ? duAu(p) : C.aPreciser, n ? C.nProgrammes(n) : ''].filter(Boolean).join(' · '))), h('span.val', '›'));
+  })), tries.length > vus.length && h('button.btn', { 'data-nom': 'autres-coachs', on: { click: () => { etat.tous = true; ici(); } } }, C.voirAutres(tries.length - vus.length)));
 }
 /** @param {string} id @param {Periode[]} l */
 const dernier = (id, l) => Math.max(0, ...l.filter(p => p.coach === id).map(p => p.a));
@@ -64,17 +76,14 @@ const dernier = (id, l) => Math.max(0, ...l.filter(p => p.coach === id).map(p =>
 function frise(l) {
   const de = Math.min(...l.map(p => p.de)), a = Math.max(...l.map(p => p.a)), large = a - de;
   const x = (/** @type {number} */ t) => (t - de) / large * 100;
-  /** @type {Periode[]} */
-  const sansNom = [];
   const rs = K.rangees(l).map(r => h('div.rangee-frise', ...r.map(p => {
-    const w = Math.max(4, x(p.a) - x(p.de)), nom = p.coach ? nomDe(p.coach) : C.sansCoach, tient = w > nom.length * 2.1 + 3;
-    if (!tient && p.coach) sansNom.push(p);
-    return h('span', { class: teinteDe(p.coach), title: nom, style: `left:${Math.min(x(p.de), 96).toFixed(2)}%;width:calc(${w.toFixed(2)}% - 2px)` }, tient ? nom : '');
+    const w = Math.max(p.coach ? 4 : 1, x(p.a) - x(p.de)), nom = p.coach ? nomDe(p.coach) : C.sansCoach, tient = w > nom.length * 2.1 + 3;
+    return h('span', { class: teinteDe(p.coach), title: nom, style: `left:${Math.min(x(p.de), 96).toFixed(2)}%;width:calc(${w.toFixed(2)}% - 2px)` }, tient && p.coach ? nom : '');
   })));
-  const avec = (/** @type {Periode} */ p) => { const q = K.chevauchent(p, l)[0]; return [nomPeriode(p), `${C.cadres[/** @type {'club'} */ (p.cadre)]}, ${duAu(p)}`, q ? C.memeTemps(nomPeriode(q)) : ''].filter(Boolean).join(' · '); };
+  const sortes = new Set(l.map(p => teinteDe(p.coach).split(' ')[0]));
   return h('section.carte', { 'data-nom': 'frise' }, h('h2', C.mesPeriodes), h('div.frise-coachs', { role: 'img', 'aria-label': l.map(p => `${nomPeriode(p)}, ${duAu(p)}`).join(' ; ') }, ...rs),
     h('div.axe-stat', { 'aria-hidden': 'true' }, h('span', moisAn(de)), h('span', a > Date.now() ? C.aujourdhui : moisAn(a - JOUR))),
-    sansNom.length > 0 && h('div.legende-stat.en-lignes', ...sansNom.map(p => h('span', h('span.carre', { class: teinteDe(p.coach) }), avec(p)))));
+    h('div.legende-stat', ...(/** @type {const} */ (['maintenant', 'avant', 'sans'])).filter(k => sortes.has(k)).map(k => h('span', h('span.carre', { class: k }), C.quand[k]))));
 }
 
 /** @param {Periode[]} l @param {() => void} ici @returns {Node[]} */
@@ -89,19 +98,19 @@ function cartesComparaison(l, ici) {
   const dg = String(lire(/** @type {any} */ (monProfil() ?? { champs: {} }), 'debutGrimpe', '')), debutGrimpe = /^\d{4}-\d{2}$/.test(dg) ? depuisIso(`${dg}-01`) : 0;
   const donnees = { bloc: x.chrono('bloc', 'salle'), voie: x.chrono('voie', 'salle'), faits: x.faits, prevues: mesPrevues(), mesures, episodes: mesEpisodes(), cycles: mesCycles(), debutGrimpe, test, toutes: l };
   const fs = ps.map(p => ({ p, f: K.faitsPeriode(p, donnees) }));
-  const L = C.lignes, colonne = (/** @type {number} */ i) => fs[i].p.enCours ? 'encours' : '';
+  const L = C.lignes;
   /** @param {string} nom @param {string} lib @param {(f: ReturnType<typeof K.faitsPeriode>) => string|null|Array<Node|string>} f */
   const ligne = (nom, lib, f) => {
     const vals = fs.map(y => f(y.f));
     if (vals.every(v => v === null)) return null;
-    return h('div.ligne-comparer', { role: 'row', 'data-ligne': nom }, h('span.lib', { role: 'rowheader' }, lib), ...vals.map((v, i) => h('span.valeur', { role: 'cell', class: colonne(i) }, h('b', ...(v === null ? ['—'] : Array.isArray(v) ? v.slice(0, 1) : [v])), h('span.petit', { 'aria-hidden': 'true' }, lib), Array.isArray(v) && v.slice(1))));
+    return h('div.ligne-comparer', { role: 'row', 'data-ligne': nom }, h('span.lib', { role: 'rowheader' }, lib), ...vals.map(v => h('span.valeur', { role: 'cell' }, h('b', ...(v === null ? ['—'] : Array.isArray(v) ? v.slice(0, 1) : [v])), Array.isArray(v) && v.slice(1))));
   };
   const niveau = (/** @type {{crans: number, parMois: number, courte: boolean}|null} */ n) => n && [C.crans(n.crans), h('span.petit', { class: n.courte ? 'gris' : '' }, C.parMois(`${n.parMois < 0 ? '−' : ''}${un(Math.abs(n.parMois))}`))];
   const pct = (/** @type {number} */ v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}\u00A0%`;
   const avecValeurs = tests.filter(t => valeurs(t.nom, mesures).length > 1);
   const choisirTest = () => panneau(C.choisirTest, fermer => [h('div.lignes', ...avecValeurs.map(t => h('button.ligne', { 'aria-pressed': String(t.nom === test?.nom), on: { click: () => { etat.test = t.nom; fermer(); ici(); } } }, h('span.lib', t.nom), t.nom === test?.nom && h('span.val', '✓'))))]);
   const table = h('div.comparer', { role: 'table', 'aria-label': C.coteACote, style: `--n:${ps.length}` },
-    h('div.ligne-comparer.noms', { role: 'row' }, h('span', { role: 'columnheader' }), ...ps.map((p, i) => h('span.valeur', { role: 'columnheader', class: colonne(i) }, h('b.nom-col', p.coach ? C.avecNom(nomPeriode(p)) : C.seul), h('span.petit', duAu(p))))),
+    h('div.ligne-comparer.noms', { role: 'row' }, ...ps.map(p => h('span.valeur', { role: 'columnheader' }, h('b.nom-col', p.coach ? C.avecNom(nomPeriode(p)) : C.seul), h('span.petit', duAu(p))))),
     ...[ligne('duree', L.duree, f => C.duree(f.jours)), ligne('bloc', L.bloc, f => niveau(f.bloc)), ligne('voie', L.voie, f => niveau(f.voie)),
       test && ligne('test', L.test(test.nom), f => f.test === null ? null : pct(f.test)),
       ligne('seances', L.seances, f => f.seances === null ? null : un(f.seances)), ligne('temps', L.temps, f => f.temps === null ? null : hm(f.temps)),

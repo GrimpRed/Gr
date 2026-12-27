@@ -12,6 +12,10 @@ import { ARRET_COMPETITION_MS, derniereNote, dureeTours, estCompetition } from '
 /** @typedef {import('./echelles.js').Discipline} Discipline */
 
 export const JOUR = 86_400_000;
+/** 1.7.1 (AC4) : les jours du calendrier entre deux instants. Un jour de changement d'heure dure 23 ou 25 h : on arrondit. @param {number} de @param {number} a */
+export const joursEntre = (de, a) => Math.round((new Date(a).setHours(0, 0, 0, 0) - new Date(de).setHours(0, 0, 0, 0)) / JOUR);
+/** Les semaines entières entre deux instants, au calendrier (négatif si `a` est avant). @param {number} de @param {number} a */
+export const semainesEntre = (de, a) => Math.floor(joursEntre(de, a) / 7);
 export const SEMAINES_CONSOLIDE = 4;
 export const BLOCS_CONSOLIDE = 3;
 export const ARRET_AUTO_MS = 3 * 3_600_000;
@@ -20,6 +24,7 @@ export const ARRET_FALAISE_MS = 6 * 3_600_000;
 
 /**
  * Durée effective d'une séance (sans les pauses), en ms ; pour une compétition, la somme de ses tours (Q377).
+ * 1.7.1 (AC2) : une pause ne dépasse jamais la séance. Une séance terminée pendant une pause, sans « Reprendre », s'arrête là.
  * @param {Element} seance
  * @param {number} [maintenant]
  */
@@ -29,7 +34,7 @@ export function duree(seance, maintenant = Date.now()) {
   const fin = Number(lire(seance, 'fin', 0)) || maintenant;
   /** @type {Array<{debut: number, fin?: number}>} */
   const pauses = lire(seance, 'pauses', []);
-  const enPause = pauses.reduce((t, p) => t + ((p.fin ?? maintenant) - p.debut), 0);
+  const enPause = pauses.reduce((t, p) => t + Math.max(0, Math.min(p.fin || fin, fin) - Math.max(p.debut, debut)), 0);
   return Math.max(0, fin - debut - enPause);
 }
 
@@ -200,7 +205,20 @@ export function finAutomatique(seance, passages, maintenant = Date.now()) {
   if (lire(seance, 'fin', 0)) return null;
   if (estCompetition(seance)) { const d = derniereNote(seance); return maintenant - d > ARRET_COMPETITION_MS ? d : null; }
   const dernier = passages.filter(p => !estSupprime(p)).reduce((m, p) => Math.max(m, Number(lire(p, 'heure', 0))), 0);
-  return dernier && maintenant - dernier > (lire(seance, 'falaise', false) ? ARRET_FALAISE_MS : ARRET_AUTO_MS) ? dernier : null;
+  // 1.7.1 (AC6) : après « Reprendre la séance », on repart de ce moment-là
+  return dernier && maintenant - Math.max(dernier, Number(lire(seance, 'encoreLa', 0))) > delaiArret(seance) ? dernier : null;
+}
+/** Le temps sans rien noter après lequel l'app arrête la séance. @param {Element} seance */
+const delaiArret = (seance) => estCompetition(seance) ? ARRET_COMPETITION_MS : lire(seance, 'falaise', false) ? ARRET_FALAISE_MS : ARRET_AUTO_MS;
+
+/**
+ * 1.7.1 (AC6) : « on a fini trop tôt » (Q72) se dit dans les heures qui suivent : deux fois le temps de l'arrêt d'office
+ * (6 h ; 12 h en falaise ; 16 h en compétition), pas pour une séance ajoutée après coup.
+ * @param {Element} seance @param {number} [maintenant]
+ */
+export function peutReprendre(seance, maintenant = Date.now()) {
+  const fin = Number(lire(seance, 'fin', 0));
+  return fin > 0 && !lire(seance, 'ajoutee', false) && maintenant - fin < 2 * delaiArret(seance);
 }
 
 /**
@@ -211,13 +229,34 @@ export function finAutomatique(seance, passages, maintenant = Date.now()) {
 export function aDemander(seance, passages, maintenant = Date.now()) {
   if (lire(seance, 'fin', 0) || estCompetition(seance) || passages.some(p => !estSupprime(p))) return false;
   const repere = Math.max(Number(lire(seance, 'debut', 0)), Number(lire(seance, 'encoreLa', 0)));
-  return maintenant - repere > (lire(seance, 'falaise', false) ? ARRET_FALAISE_MS : ARRET_AUTO_MS);
+  return maintenant - repere > delaiArret(seance);
 }
 
 /** Les pauses d'une séance qui finit à `fin` : aucune ne dépasse la fin. @param {Element} seance @param {number} fin @returns {Array<{debut: number, fin: number}>} */
 export function pausesJusqua(seance, fin) {
   const l = /** @type {Array<{debut: number, fin?: number}>} */ (lire(seance, 'pauses', []));
-  return l.filter(p => p.debut < fin).map(p => ({ debut: p.debut, fin: Math.min(p.fin ?? fin, fin) }));
+  return l.filter(p => p.debut < fin).map(p => ({ debut: p.debut, fin: Math.min(p.fin || fin, fin) }));
+}
+/** 1.7.1 (AC2) : ce qui s'écrit quand une séance finit : l'heure, et la pause encore ouverte fermée à cette heure. @param {Element} seance @param {number} [fin] */
+export const finDe = (seance, fin = Date.now()) => ({ fin, pauses: pausesJusqua(seance, fin) });
+
+/** Le plus long qu'une séance corrigée à la main peut durer. */
+export const SEANCE_MAX_MS = 16 * 3_600_000;
+/**
+ * 1.7.1 (AC14) : corriger les heures d'une séance. Tout ce qui est daté dedans suit : la séance entière décalée garde ses
+ * écarts ; sinon, seul ce qui déborde rentre dans les nouvelles heures, sans changer l'ordre.
+ * @param {Element} seance @param {number} debut @param {number} fin
+ * @returns {{pauses: Array<{debut: number, fin: number}>, placer: (l: number[]) => number[]}}
+ */
+export function deplacerSeance(seance, debut, fin) {
+  const d0 = Number(lire(seance, 'debut', 0)), f0 = Number(lire(seance, 'fin', 0)) || fin, decale = debut - d0 === fin - f0 ? debut - d0 : 0;
+  const placer = (/** @type {number[]} */ l) => {
+    const t = l.map(x => x + decale), tard = t.filter(x => x > fin).length;
+    let avant = 0, apres = 0;
+    return t.map(x => x < debut ? Math.min(fin, debut + avant++) : x > fin ? Math.max(debut, fin - (tard - ++apres)) : x);
+  };
+  const pauses = pausesJusqua(seance, f0).map(p => ({ debut: Math.max(debut, p.debut + decale), fin: Math.min(fin, p.fin + decale) })).filter(p => p.debut < p.fin);
+  return { pauses, placer };
 }
 
 /**

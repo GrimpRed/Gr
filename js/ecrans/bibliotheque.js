@@ -5,7 +5,7 @@
 import { h, afficher, ligneSigne, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer, supprimer } from '../session.js';
+import { ajouter, changer, ensemble, supprimer } from '../session.js';
 import { ETATS, FAMILLES, CONTENU, ficheCitee, isoJour, mesFiches, nomsCites, normal, routineCitee } from '../noyau/fiches.js';
 import { FICHES, ROUTINES } from '../noyau/bibliotheque.js';
 import { QUALITES } from '../noyau/capacites.js';
@@ -112,17 +112,19 @@ export function ecranFiche(racine, id, retour) {
     /** @type {string[]} */
     const miennes = [...new Set(f.elements.flatMap(e => /** @type {string[]} */ (e.champs.dates?.v ?? [])))];
     // défaire ne retire que ce qui a été noté ici ; un jour qui vient d'une séance reste
-    await suivre(f, { dates: miennes.includes(auj) ? miennes.filter(d => d !== auj) : [...miennes, auj].sort() });
-    for (const e of f.elements.slice(1)) if (/** @type {string[]} */ (e.champs.dates?.v ?? []).includes(auj)) await changer(e, { dates: /** @type {string[]} */ (e.champs.dates.v).filter(d => d !== auj) });
+    await ensemble(async () => {
+      await suivre(f, { dates: miennes.includes(auj) ? miennes.filter(d => d !== auj) : [...miennes, auj].sort() });
+      for (const e of f.elements.slice(1)) if (/** @type {string[]} */ (e.champs.dates?.v ?? []).includes(auj)) await changer(e, { dates: /** @type {string[]} */ (e.champs.dates.v).filter(d => d !== auj) });
+    });
     ici();
   };
   const options = () => panneau(f.nom, fermer => [h('div.lignes',
     h('button.ligne', { on: { click: () => { fermer(); editeurFiche(racine, ici, f); } } }, h('span.lib', B.modifier), h('span.val', '›')),
-    f.changee && h('button.ligne', { on: { click: async () => { fermer(); for (const e of f.elements) await changer(e, Object.fromEntries(CONTENU.map(k => [k, null]))); ici(); } } }, h('span.lib', B.originale), h('span.val', '›')),
+    f.changee && h('button.ligne', { on: { click: async () => { fermer(); await ensemble(async () => { for (const e of f.elements) await changer(e, Object.fromEntries(CONTENU.map(k => [k, null]))); }); ici(); } } }, h('span.lib', B.originale), h('span.val', '›')),
     f.amoi && h('button.ligne', { on: { click: async () => { fermer(); const r = await supprimer(f.elements); retour(); message(B.supprime, { annuler: async () => { await r(); retour(); } }); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, B.supprimer)))]);
   afficher(racine, h('section.ecran', { 'data-nom': 'fiche', 'data-ecran': `fiche:${id}` },
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', f.nom),
-      h('button.icone', { 'aria-label': f.favori ? B.retirerFavori : B.ajouterFavori, 'aria-pressed': String(f.favori), on: { click: async () => { for (const e of f.elements.slice(1)) if (e.champs.favori?.v) await changer(e, { favori: false }); await suivre(f, { favori: !f.favori }); ici(); } } }, f.favori ? '★' : '☆'),
+      h('button.icone', { 'aria-label': f.favori ? B.retirerFavori : B.ajouterFavori, 'aria-pressed': String(f.favori), on: { click: async () => { await ensemble(async () => { for (const e of f.elements.slice(1)) if (e.champs.favori?.v) await changer(e, { favori: false }); await suivre(f, { favori: !f.favori }); }); ici(); } } }, f.favori ? '★' : '☆'),
       h('button.icone', { 'aria-label': T.options, on: { click: options } }, '⋯')),
     h('div.contenu',
       h('span.petit', [f.disciplines.map(d => T.seance.activites[/** @type {'bloc'} */ (d)] ?? d).join(' et '), B.niveaux[f.niveau - 1], f.minutes ? B.min(f.minutes) : '', f.amoi ? B.amoi : f.changee ? B.changee : ''].filter(Boolean).join(' · ')),

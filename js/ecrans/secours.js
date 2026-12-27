@@ -45,7 +45,7 @@ function ecranMots(racine, mots, o) {
     h('div.contenu',
       h('p', { style: 'margin:0;line-height:1.45' }, ...(o.aide ? [o.aide] : [K.intro1, h('b', K.intro2), K.intro3])),
       grilleMots(mots),
-      h('div.rappel', { style: 'font-size:calc(13.5px*var(--t));line-height:1.45;display:block' }, K.garde1, h('b', K.garde2), K.garde3)),
+      h('div.rappel', { style: 'font-size:calc(13px*var(--t));line-height:1.45;display:block' }, K.garde1, h('b', K.garde2), K.garde3)),
     h('div.bas',
       h('button.btn.principal', { on: { click: o.suite } }, o.titre ? K.verifierFeuille : K.ecrits),
       h('button.btn.moyen', { on: { click: () => window.print() } }, K.imprimer),

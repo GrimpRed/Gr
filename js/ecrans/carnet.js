@@ -18,7 +18,7 @@ import { barreFiltres, rienQue } from './filtres.js';
 import { mesuresDe } from './tests.js';
 import { ecranCapacites } from './capacites.js';
 import { editeurEpisode, ficheEpisode } from './sante.js';
-import { activiteDe, lettreAct, mesEpisodes, nomAct } from './plancommun.js';
+import { activiteDe, lettreAct, mesEpisodes, nomAct, pointsJour } from './plancommun.js';
 import { detailsSeance } from '../noyau/activites.js';
 import { ecrire } from '../noyau/capacites.js';
 import { detailCompetition, ecranTours, nomCompetition, panneauCompetition } from './competition.js';
@@ -75,8 +75,9 @@ export function ongletCarnet(racine, nav) {
   // Q246 : une semaine d'une autre année se déchiffre à la demande
   const annees = [...new Set([new Date(l0).getFullYear(), new Date(l1 - 1).getFullYear()])];
   if (annees.some(a => !coffre.anneeOuverte(a))) {
-    Promise.all(annees.map(a => coffre.ouvrirAnnee(a))).then(nav.revenir);
-    return [tete(), h('div.contenu', h('p.aide', { role: 'status' }, T.attente))];
+    const attente = h('p.aide', { role: 'status' }, T.attente);
+    Promise.all(annees.map(a => coffre.ouvrirAnnee(a))).then(() => { if (attente.isConnected) nav.revenir(); }).catch(() => {});   // 1.7.2 (AC23)
+    return [tete(), h('div.contenu', attente)];
   }
   // les moments repérés par l'app regardent toute la carrière : ils arrivent dès que toutes les années sont ouvertes
   touteLaCarriere('.ecran[data-onglet="carnet"]', nav.revenir);
@@ -128,9 +129,9 @@ export function ongletCarnet(racine, nav) {
   /** @type {Record<Filtre, number>} */
   const combien = { tout: 0, etoile: 0, seances: 0, corps: 0, tests: 0, vie: 0 };
   const blocs = jours.map(d0 => {
-    const cle = cleDuJour(d0);
-    const dsJour = douleurs.filter(d => { const t = Number(lire(d, 'heure', 0)); return t >= d0 && t < d0 + JOUR; });
-    const tousSs = seances.filter(s => { const t = Number(lire(s, 'debut', 0)); return t >= d0 && t < d0 + JOUR; }).sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)));
+    const cle = cleDuJour(d0), d1 = plusJours(d0, 1);   // 1.7.1 (AC4) : un jour peut durer 23 ou 25 h
+    const dsJour = douleurs.filter(d => { const t = Number(lire(d, 'heure', 0)); return t >= d0 && t < d1; });
+    const tousSs = seances.filter(s => { const t = Number(lire(s, 'debut', 0)); return t >= d0 && t < d1; }).sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)));
     /** Ce qu'un filtre garde de ce jour. @param {Filtre} f */
     const garde = (f) => {
       let ss = tousSs, ds = dsJour.filter(d => !lire(d, 'seance', ''));
@@ -188,7 +189,7 @@ function calendrier(l0, l1, n, ici) {
   const jour = (/** @type {number} */ jt) => {
     const f = l.filter(s => minuit(Number(lire(s, 'debut', 0))) === jt), pts = f.map(s => `${classeAct(String(lire(s, 'activite', '')))} fait`);
     return h('button.jour-mois', { class: [jt === auj ? 'aujourdhui' : '', jt === vue.jour ? 'choisi' : ''].filter(Boolean).join(' '), 'data-jour': cleDuJour(jt), disabled: jt > auj, 'aria-pressed': String(jt === vue.jour), 'aria-label': [date(jt, { weekday: 'long', day: 'numeric', month: 'long' }), f.length ? T.plan.nFaitesCourt(f.length) : ''].filter(Boolean).join(', '), on: { click: () => { vue.jour = vue.jour === jt ? 0 : jt; ici(); } } },
-      h('b', String(new Date(jt).getDate())), h('span.points-jour', ...pts.slice(0, pts.length > 3 ? 2 : 3).map(c => h('span', { class: c }))), pts.length > 3 && h('b.points-plus', `+${pts.length - 2}`));
+      h('b', String(new Date(jt).getDate())), pointsJour(pts));
   };
   const aller = (/** @type {number} */ d) => () => { vue.decalage = Math.min(0, vue.decalage + d * n); vue.jour = 0; ici(); };
   return h('section.carte.cal-mois', { 'data-nom': 'calendrier-carnet', class: vue.ouvert ? 'ouvert' : '' },

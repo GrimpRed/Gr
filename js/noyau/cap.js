@@ -12,7 +12,7 @@
 
 import { lire, estSupprime } from './modele.js';
 import { rang } from './echelles.js';
-import { compte, coteCommune, JOUR, lundi, enPourcent, essaisParRang, tauxTenu } from './calculs.js';
+import { compte, coteCommune, JOUR, lundi, enPourcent, essaisParRang, semainesEntre, tauxTenu } from './calculs.js';
 import { cleVoie } from './falaise.js';
 import { minuit, plusJours, finCycle, genreCycle } from './plan.js';
 import { estCompetition } from './competition.js';
@@ -172,7 +172,7 @@ export function seancesParSemaine(seances, activite, n, maintenant) {
     if (!lire(s, 'fin', 0)) continue;
     if (activite && lire(s, 'activite', '') !== activite) continue;
     const t = Number(lire(s, 'debut', 0));
-    const k = Math.floor((l0 - lundi(t)) / (7 * JOUR));   // 1 = semaine dernière
+    const k = semainesEntre(lundi(t), l0);   // 1 = semaine dernière
     if (k >= 1 && k <= n) out[n - k]++;
   }
   return out;
@@ -392,7 +392,7 @@ export function proposerSaison(semaines, noms) {
 /** Semaines entre le départ (lundi) et l'échéance (la semaine de l'échéance comprise). @param {number} depart @param {number} echeance */
 export function semainesJusqua(depart, echeance) {
   if (!echeance || echeance < depart) return 0;
-  return Math.floor((lundi(echeance) - depart) / (7 * JOUR)) + 1;
+  return semainesEntre(depart, lundi(echeance)) + 1;
 }
 
 /**
@@ -418,7 +418,7 @@ export function conseilsSaison(lignes, depart, echeance, autres) {
     const e = Number(lire(o, 'echeance', 0));
     const x = poses.find(p => e >= p.debut && e < p.fin);
     if (!x || (echeance && minuit(e) === minuit(echeance))) continue;
-    out.push({ code: 'objectif', objectif: o, semaine: Math.floor((e - x.debut) / (7 * JOUR)) + 1, phase: x.phase });
+    out.push({ code: 'objectif', objectif: o, semaine: semainesEntre(x.debut, e) + 1, phase: x.phase });
   }
   const total = lignes.reduce((k, x) => k + x.semaines, 0);
   const dispo = semainesJusqua(depart, echeance);

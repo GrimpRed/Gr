@@ -7,8 +7,9 @@
 
 import { h, afficher, panneau, message, picto } from './dom.js';
 import { T } from '../textes.js';
+import { minuitProche } from '../noyau/jours.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer, supprimer, monCarnet } from '../session.js';
+import { ajouter, changer, ensemble, monCarnet, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { lundi, JOUR } from '../noyau/calculs.js';
 import * as PL from '../noyau/plan.js';
@@ -105,6 +106,10 @@ export function assistant(racine, retour, o = {}) {
   // 1.6 : un cycle « à construire » est encore vide, il s'écrit en parties
   if (remplir) b.enParties = true;
   if (existant) b.feux = /** @type {Feu[]} */ (structuredClone(lire(existant, 'feux', [])));
+  /** Ce que garde un cycle à construire, quel que soit le départ (Q311) : dates, phases, objectifs, nom, feux. */
+  const gardeRemplir = () => remplir && existant ? { debut: b.debut, semaines: b.semaines, phases: [...b.phases], objectifs: [...b.objectifs], nom: b.nom,
+    exceptions: {}, ...(b.feux.length ? { feux: b.feux } : {}) } : {};
+  // 1.7.1 (AC1) : après `gardeRemplir`, dont il a besoin
   if (!existant && o.modele) appliquerModele(o.modele);
   if (!existant && o.depart === 'coach' && !b.coach) b.coach = mesCoachs().at(-1)?.id ?? '';
   o.preparer?.(b);
@@ -117,9 +122,6 @@ export function assistant(racine, retour, o = {}) {
   const minutes = () => dispo.minutes;
   const defaut = () => defautDe(b, { minutes: minutes(), maison: dispo.maison });
 
-  /** Ce que garde un cycle à construire, quel que soit le départ (Q311) : dates, phases, objectifs, nom, feux. */
-  const gardeRemplir = () => remplir && existant ? { debut: b.debut, semaines: b.semaines, phases: [...b.phases], objectifs: [...b.objectifs], nom: b.nom,
-    exceptions: {}, ...(b.feux.length ? { feux: b.feux } : {}) } : {};
   /** @param {string} id */
   function appliquerModele(id) {
     const v = valeursModele(id);
@@ -137,7 +139,7 @@ export function assistant(racine, retour, o = {}) {
   const ici = () => dessiner();
   const reprendre = () => {
     if (!commence) return;
-    b = PL.brouillonDe({}, structuredClone(commence.b)); dispo = commence.dispo ? structuredClone(commence.dispo) : dispoDe(b); etat.etape = commence.etape; etat.vues = new Set(commence.vues); etat.aussiModele = Boolean(commence.aussiModele); etat.change = true;
+    b = PL.brouillonDe({}, structuredClone(commence.b)); b.debut = minuitProche(b.debut); dispo = commence.dispo ? structuredClone(commence.dispo) : dispoDe(b); etat.etape = commence.etape; etat.vues = new Set(commence.vues); etat.aussiModele = Boolean(commence.aussiModele); etat.change = true;
     if (o.reprendreA !== undefined) etat.etape = o.reprendreA;
   };
   let prevu = false, quitte = false;
@@ -374,11 +376,11 @@ export function assistant(racine, retour, o = {}) {
         h('b.titre-recap', b.nom.trim() || C.sansNom),
         h('span.petit', [b.source === 'coach' ? P.source.coachLong(coach ? String(lire(coach, 'nom', '')) : P.sansNomCoach) : P.source.moi, P.du(jourMois(b.debut), date(fin - JOUR, { day: 'numeric', month: 'short', year: 'numeric' })), P.nSemaines(b.semaines)].join(' · ')),
         bandePhases(b.phases),
-        h('span', { style: 'font-size:calc(14px*var(--t))' }, C.joursLigne(jours)),
-        h('span', { style: 'font-size:calc(14px*var(--t))' }, C.recapSeances(prevues.length)),
-        b.objectif && h('span', { style: 'font-size:calc(14px*var(--t))' }, `${P.sert} ${b.objectif}`),
-        b.objectifs.length > 0 && h('span', { style: 'font-size:calc(14px*var(--t))' }, `${P.sert} ${b.objectifs.map(i => coffre.trouver(i)).filter(Boolean).map(x => String(lire(/** @type {Element} */ (x), 'titre', ''))).join(' · ')}`),
-        b.feux.length > 0 && h('span', { style: 'font-size:calc(14px*var(--t))' }, P.feuxVerts(String(b.feux.length)))),
+        h('span', { style: 'font-size:calc(15px*var(--t))' }, C.joursLigne(jours)),
+        h('span', { style: 'font-size:calc(15px*var(--t))' }, C.recapSeances(prevues.length)),
+        b.objectif && h('span', { style: 'font-size:calc(15px*var(--t))' }, `${P.sert} ${b.objectif}`),
+        b.objectifs.length > 0 && h('span', { style: 'font-size:calc(15px*var(--t))' }, `${P.sert} ${b.objectifs.map(i => coffre.trouver(i)).filter(Boolean).map(x => String(lire(/** @type {Element} */ (x), 'titre', ''))).join(' · ')}`),
+        b.feux.length > 0 && h('span', { style: 'font-size:calc(15px*var(--t))' }, P.feuxVerts(String(b.feux.length)))),
       h('section.carte', { style: 'gap:6px' }, h('h2', C.alertesTitre),
         ...(alertes.length || chevauche.length
           ? [...alertes.map(a => h('span.alerte-ligne', picto('M12 3l10 18H2zM12 10v5M12 18v.5', { taille: 16 }), texteAlerte(a))),
@@ -397,16 +399,16 @@ export function assistant(racine, retour, o = {}) {
     if (b.enParties) for (const { j, a } of lesSeances()) { const k = PL.cleGabarit(PL.TOUTES, j, a); if (!b.seances[k] && !parPhase(j, a)) b.seances[k] = defaut()(a, '', j); else if (b.seances[k]?.parties) for (const p of b.seances[k].parties ?? []) for (const l of p.lignes) l.n = etendre(l.n, b.semaines); }
     const champs = { nom: b.nom.trim(), source: b.source, coach: b.source === 'coach' ? b.coach : '', texteCoach: b.texteCoach.trim(), depart: b.depart, debut: b.debut, semaines: b.semaines, phases: b.phases,
       jours: b.jours, objectif: b.objectif.trim(), objectifs: b.objectifs, filRouge: b.filRouge.trim(), seances: b.seances, exceptions: b.exceptions, feux: b.feux, aConstruire: false, ...(b.enParties ? { enParties: true, theme: b.theme, roles: b.roles } : {}), ...(b.regle || (garde && lire(garde, 'regle', null)) ? { regle: b.regle } : {}), ...(b.tests.actif || (garde && lire(garde, 'tests', null)) ? { tests: b.tests } : {}) };
-    /** @type {Element} */
-    let c;
-    if (existant) c = await changer(coffre.trouver(existant.id) ?? existant, champs);
-    else c = await ajouter('cycle', { ...champs, termine: 0 });
-    const r = PL.planifier(b, existant ? prevuesDu(c) : [], mesSeances(), Date.now(), defaut(), avant);
-    // 1.5.3 (R38) : un cycle terminé qu'on corrige ne reprend pas ses séances ; « Rouvrir le cycle » les fait revenir
-    if (!Number(lire(c, 'termine', 0))) for (const v of r.creer) await ajouter('prevue', { ...v, cycle: c.id });
-    for (const x of r.changer) await changer(coffre.trouver(x.el.id) ?? x.el, x.valeurs);
-    if (r.retirer.length) await supprimer(r.retirer);
-    if (etat.aussiModele) await ajouter('modele', PL.modeleDe(b));
+    // 1.7.2 (AC11) : le cycle et ses séances ensemble, ou rien
+    await ensemble(async () => {
+      const c = existant ? await changer(existant, champs) : await ajouter('cycle', { ...champs, termine: 0 });
+      const r = PL.planifier(b, existant ? prevuesDu(c) : [], mesSeances(), Date.now(), defaut(), avant);
+      // 1.5.3 (R38) : un cycle terminé qu'on corrige ne reprend pas ses séances ; « Rouvrir le cycle » les fait revenir
+      if (!Number(lire(c, 'termine', 0))) for (const v of r.creer) await ajouter('prevue', { ...v, cycle: c.id });
+      for (const x of r.changer) await changer(coffre.trouver(x.el.id) ?? x.el, x.valeurs);
+      if (r.retirer.length) await supprimer(r.retirer);
+      if (etat.aussiModele) await ajouter('modele', PL.modeleDe(b));
+    });
     await o.apres?.();
     await oublier();
     message(existant ? C.modifie : C.cree);
@@ -480,7 +482,7 @@ export function ficheCycle(racine, id, retour) {
   const compte = PL.PHASES.map(p => [p, b.phases.filter(x => x === p).length]).filter(([, n]) => Number(n) > 0).map(([p, n]) => `${nomPhase(String(p))} ${n}`).join(' · ');
   const jours = JOURS3.map((n, j) => (b.jours[String(j)] ?? []).length ? `${n} ${(b.jours[String(j)] ?? []).map(a => nomAct(a).toLowerCase()).join(', ')}` : '').filter(Boolean).join(' · ');
   const acts = Array.from({ length: 7 }, (_, j) => (b.jours[String(j)] ?? [])[0] ?? '');
-  const texte = h('p', { style: 'margin:0;font-size:calc(14px*var(--t));line-height:1.45;white-space:pre-line', hidden: true }, b.texteCoach);
+  const texte = h('p', { style: 'margin:0;font-size:calc(15px*var(--t));line-height:1.45;white-space:pre-line', hidden: true }, b.texteCoach);
   const supprimerCycle = () => panneau(C.supprimer, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, C.supprimerAide),
     h('div.rangee', h('button.btn', { on: { click: fermer } }, C.annuler), h('button.btn.danger', { on: { click: async () => {
       const aRetirer = prevuesDu(c).filter(p => !['faite', 'en-cours'].includes(PL.statut(p, mesSeances())));
@@ -491,21 +493,21 @@ export function ficheCycle(racine, id, retour) {
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'),
       h('div.titres', h('h1', C.fiche), h('span.sous-titre', `${nomCycle(c)} · ${src.long}`))),
     h('div.contenu',
-      section(0, h('span.ligne-source', rondSource(c), h('span', { style: 'font-size:calc(14px*var(--t))' }, [src.long, P.du(jourMois(b.debut), date(fin - JOUR, { day: 'numeric', month: 'short', year: 'numeric' })), P.nSemaines(b.semaines)].join(' · '))),
+      section(0, h('span.ligne-source', rondSource(c), h('span', { style: 'font-size:calc(15px*var(--t))' }, [src.long, P.du(jourMois(b.debut), date(fin - JOUR, { day: 'numeric', month: 'short', year: 'numeric' })), P.nSemaines(b.semaines)].join(' · '))),
         b.texteCoach && h('button.ligne-rappels', { on: { click: (/** @type {Event} */ ev) => { texte.hidden = !texte.hidden; /** @type {HTMLElement} */ (ev.currentTarget).querySelector('.fleche')?.replaceChildren(texte.hidden ? '›' : '▾'); } } }, h('b', { style: 'flex:1' }, C.sonTexte), h('span.fleche', '›')),
         texte),
       lire(c, 'aConstruire', false) && h('section.carte.rappel-construire', { 'data-nom': 'a-construire' }, h('h2', C.aConstruire), h('span.petit', C.aConstruireAide),
         h('button.btn.principal', { 'data-nom': 'remplir', on: { click: () => modifier(0) } }, C.remplir)),
       section(1, ...b.objectifs.map(i => coffre.trouver(i)).filter(x => x && !lire(x, 'supprime', false)).map(x => h('span.ligne-sert', h('span.losange', '◎'), String(lire(/** @type {Element} */ (x), 'titre', '')))),
-        h('span', { style: 'font-size:calc(14px*var(--t))' }, b.objectif || (b.objectifs.length ? '' : C.aucunObjectif)), h('span.petit', b.filRouge ? `${C.filRouge} : ${b.filRouge}` : C.aucunFil)),
+        h('span', { style: 'font-size:calc(15px*var(--t))' }, b.objectif || (b.objectifs.length ? '' : C.aucunObjectif)), h('span.petit', b.filRouge ? `${C.filRouge} : ${b.filRouge}` : C.aucunFil)),
       ...(/** @type {Array<{date: number, semaines: number, depuis: number}>} */ (lire(c, 'decalages', []))).map(d => h('span.petit', { 'data-nom': 'decalage' }, T.decaler.trace(d.semaines, jourMois(d.depuis)))),
       section(2, septJours(acts.map(couleurAct)), h('span.petit', C.joursLigne(jours))),
       section(3, bandePhases(b.phases, genre === 'encours' ? e.semaine : -1), h('span.petit', compte)),
-      section(4, h('span', { style: 'font-size:calc(14px*var(--t))' }, C.seancesLigne(PL.seancesParSemaine(b.jours), e.total, e.faites))),
-      section(5, h('span', { style: 'font-size:calc(14px*var(--t))' }, C.feuxLigne(b.feux.length, verts))),
+      section(4, h('span', { style: 'font-size:calc(15px*var(--t))' }, C.seancesLigne(PL.seancesParSemaine(b.jours), e.total, e.faites))),
+      section(5, h('span', { style: 'font-size:calc(15px*var(--t))' }, C.feuxLigne(b.feux.length, verts))),
       (genre === 'passe' || lire(c, 'bilan', '') || decisionsDe(c).length > 0) && h('section.carte.section-fiche', { 'data-nom': 'bilan-cycle' },
         h('div.ligne-titre-carte', h('b', C.bilanCycle), h('button.btn.petit-btn.crayon-fiche', { 'aria-label': C.ecrireBilan, on: { click: () => ecrireBilanCycle(c, ici) } }, picto(ICO.crayon, { taille: 16 }))),
-        h('span', { style: 'font-size:calc(14px*var(--t));white-space:pre-line' }, String(lire(c, 'bilan', '')) || C.bilanVide),
+        h('span', { style: 'font-size:calc(15px*var(--t));white-space:pre-line' }, String(lire(c, 'bilan', '')) || C.bilanVide),
         ...decisionsDe(c).map(d => h('span.petit', { 'data-nom': 'decision' }, `${T.recos.fin.decision} (${jourMois(d.date)}) : ${T.recos.fin.enSemaines(T.recos.fin.choix[d.choix][0].toLowerCase(), d.semaines)}${d.raison ? ` · ${d.raison}` : ''}`)),
         h('span.petit', C.bilanResume(e.faites, e.total, verts, b.feux.length)),
         src.coach && ressentiDe(c) && h('span.petit', { 'data-nom': 'ressenti-cycle' }, `${T.coachs.ressenti} : ${RESSENTIS.map(k => `${T.coachs.points[k][0].toLowerCase()} ${ressentiDe(c)?.[k] || '—'}`).join(' · ')}`)),
@@ -553,8 +555,10 @@ export async function recevoirProgramme(m) {
     d();
     return [h('p.petit', { style: 'margin:0' }, A.recevoirAide), zone, h('span.petit', A.chargePasse), h('div.rangee.deux', h('button.btn', { on: { click: () => { fermer(); ok(false); } } }, A.recevoirAnnuler), h('button.btn.principal', { 'data-nom': 'recevoir-ok', on: { click: () => { fermer(); ok(true); } } }, A.recevoirOk))];
   }))) return -1;
-  for (const a of nouvelles) connues[a.repere] = (await ajouter('activite', { base: '', nom: a.nom, couleur: a.couleur, distance: false, denivele: false, etapes: false, nombre: '', unite: '', charge: charge.get(a.repere), masquee: false })).id;
-  await ajouter('modele', traduire(/** @type {any} */ (modele), c => connues[c] ?? c));
+  await ensemble(async () => {
+    for (const a of nouvelles) connues[a.repere] = (await ajouter('activite', { base: '', nom: a.nom, couleur: a.couleur, distance: false, denivele: false, etapes: false, nombre: '', unite: '', charge: charge.get(a.repere), masquee: false })).id;
+    await ajouter('modele', traduire(/** @type {any} */ (modele), c => connues[c] ?? c));
+  });
   return nouvelles.length;
 }
 
@@ -593,7 +597,7 @@ export function ecranModeles(racine, retour) {
           bandePhases(Array.isArray(v.phases) ? v.phases : []),
           h('span.petit', `${P.nSemaines(Number(v.semaines) || 0)} · ${C.parSemaine(PL.seancesParSemaine(v.jours ?? {}))}`),
           h('div.rangee',
-            !m.app && m.el && h('button.btn.petit-btn', { style: 'border-width:1px', 'aria-label': `${T.options} : ${m.nom}`, on: { click: () => options(/** @type {Element} */ (m.el)) } }, '⋯'),
+            !m.app && m.el && h('button.btn.petit-btn', { 'aria-label': `${T.options} : ${m.nom}`, on: { click: () => options(/** @type {Element} */ (m.el)) } }, '⋯'),
             h('button.btn.tonal.petit-btn', { on: { click: () => assistant(racine, ici, { depart: 'modele', modele: m.id }) } }, C.utiliser)));
       }))));
 }

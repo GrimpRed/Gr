@@ -4,7 +4,7 @@
 import { h, afficher, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer, supprimer } from '../session.js';
+import { ajouter, changer, ensemble, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { COULEURS_ACT, activites, formeInitiale, nomNormal, usages } from '../noyau/activites.js';
 import { lettreAct, mesActivites, mesCycles, mesModeles, mesObjectifs, mesPrevues, mesSeances, touteLaCarriere } from './plancommun.js';
@@ -41,7 +41,12 @@ export function ecranActivites(racine, retour) {
   /** Monter ou descendre : toute la liste reçoit sa place (Q433). @param {number} i @param {number} j */
   const deplacer = async (i, j) => {
     const ordre = [...visibles.map(a => a.cle), ...masquees.map(a => a.cle)]; [ordre[i], ordre[j]] = [ordre[j], ordre[i]];
-    for (const [k, cle] of ordre.entries()) { const a = l.find(x => x.cle === cle), e = a?.id ? coffre.trouver(a.id) : undefined; if (e) { if (Number(lire(e, 'rang', 0)) !== k + 1) await changer(e, { rang: k + 1 }); } else await ajouter('activite', { base: cle, masquee: false, rang: k + 1 }); }
+    await ensemble(async () => {
+      for (const [k, cle] of ordre.entries()) {
+        const a = l.find(x => x.cle === cle), e = a?.id ? coffre.trouver(a.id) : undefined;
+        if (!e) await ajouter('activite', { base: cle, masquee: false, rang: k + 1 }); else if (Number(lire(e, 'rang', 0)) !== k + 1) await changer(e, { rang: k + 1 });
+      }
+    });
     ici();
   };
   const l = mesActivites(), visibles = l.filter(a => !a.masquee), masquees = l.filter(a => a.masquee);

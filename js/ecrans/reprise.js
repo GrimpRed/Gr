@@ -6,7 +6,7 @@
 import { h, afficher, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer } from '../session.js';
+import { ajouter, changer, ensemble } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { minuit, etapesDe } from '../noyau/plan.js';
 import { avisSoignant, palier, PALIERS, pauseEnCours, RAISONS, seancesDouces } from '../noyau/reprise.js';
@@ -74,10 +74,12 @@ export function ecranReprise(racine, retour) {
   const enregistrer = async () => {
     const choisies = l.filter(x => !non.has(x.el.id));
     const avant = choisies.map(x => ({ id: x.el.id, v: { ...Object.fromEntries(Object.keys(x.valeurs).map(k => [k, lire(x.el, k, k === 'allegee' ? false : k === 'duree' ? 0 : k === 'consigne' ? '' : [])])) } }));
-    for (const x of choisies) await changer(coffre.trouver(x.el.id) ?? x.el, x.valeurs);
-    await noter(p, 'appliquee');
+    await ensemble(async () => {
+      for (const x of choisies) await changer(coffre.trouver(x.el.id) ?? x.el, x.valeurs);
+      await noter(p, 'appliquee');
+    });
     retour();
-    message(X.fait(choisies.length), { annuler: async () => { for (const y of avant) { const el = coffre.trouver(y.id); if (el) await changer(el, y.v); } for (const r of mesRecos()) if (String(lire(r, 'code', '')) === 'reprise' && lire(r, 'cle', '') === cleDe(p.derniere)) await changer(r, { rouverte: true }); retour(); } });
+    message(X.fait(choisies.length), { annuler: async () => { await ensemble(async () => { for (const y of avant) { const el = coffre.trouver(y.id); if (el) await changer(el, y.v); } for (const r of mesRecos()) if (String(lire(r, 'code', '')) === 'reprise' && lire(r, 'cle', '') === cleDe(p.derniere)) await changer(r, { rouverte: true }); }); retour(); } });
   };
   dessiner();
   afficher(racine, h('section.ecran', { 'data-ecran': 'reprise' }, h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', X.titre)), zone,

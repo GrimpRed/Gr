@@ -21,6 +21,7 @@ import { cleException } from './plan.js';
 import { FICHES } from './bibliotheque.js';
 import { normal } from './fiches.js';
 import { COMMUNE, COULEURS, niveauxDuModele } from './echelles.js';
+import { joursEntre, semainesEntre } from './calculs.js';
 
 /** @typedef {import('./modele.js').Element} Element */
 /** @typedef {import('./modele.js').TypeElement} TypeElement */
@@ -28,7 +29,6 @@ import { COMMUNE, COULEURS, niveauxDuModele } from './echelles.js';
 /** @typedef {import('./echelles.js').Niveau} Niveau */
 
 export const FORMAT_GRIMPE = 'grimpe-export';
-const JOUR = 86_400_000;
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 
 /**
@@ -543,8 +543,8 @@ export function convertirGrimpe(obj, o) {
     if (sg && sg.statut === 'sautee' && !(Number(sg.fin) > 0)) { v.sautee = true; v.raisonSaut = RAISONS[String(sg.raison || '')] ?? ''; resume.sautees++; }
     if (cy) {
       // la séance garde son contenu dans le cycle (une séance de sa semaine) : modifier le cycle ne l'efface pas
-      const w = Math.floor((s.quand - cy.debut) / (7 * JOUR));
-      const j = Math.floor((minuit(s.quand) - plusJours(cy.debut, 7 * w)) / JOUR);
+      const w = semainesEntre(cy.debut, s.quand);
+      const j = joursEntre(plusJours(cy.debut, 7 * w), s.quand);
       const cle = cleException(w, j, act);
       if (cy.exceptions[cle]) continue;   // deux séances de la même activité le même jour : la première
       cy.exceptions[cle] = gab;

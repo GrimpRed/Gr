@@ -141,9 +141,12 @@ export function tableaux(tous, carnet) {
   const nomCoach = (/** @type {unknown} */ id) => { const c = par.get(String(id ?? '')); return c ? String(lire(c, 'nom', '')) : ''; };
   const source = (/** @type {Element} */ x) => String(lire(x, 'source', 'moi')) === 'coach' ? `coach ${nomCoach(lire(x, 'coach', ''))}`.trim() : 'moi';
   const PH = T.cycle.phases;
+  /** 1.7.1 (AC12) : le feu tel que l'app l'écrit, objectif et inclinaison compris. @param {import('./plan.js').Feu} f */
+  const feuEcrit = (f) => { const o = f.type === 'objectif' ? par.get(f.objectif) : undefined;
+    return T.feuEcrit(f, o ? String(lire(o, 'titre', '')) : '', f.type === 'cote' && f.inclinaison ? INCLINAISONS[/** @type {'dalle'} */ (f.inclinaison)]?.nom.toLowerCase() ?? '' : '') + (f.type === 'texte' && f.fait ? ' ✓' : '') + (f.obligatoire ? ` (${T.programme.obligatoire.toLowerCase()})` : ''); };
   const cycles = ordre(miens('cycle'), 'debut').map(c => [c.id, String(lire(c, 'nom', '')), source(c), date(Number(lire(c, 'debut', 0))), Number(lire(c, 'semaines', 0)),
     (/** @type {string[]} */ (lire(c, 'phases', []))).map(x => lib(PH, x)).join(', '), String(lire(c, 'objectif', '')), String(lire(c, 'filRouge', '')),
-    (/** @type {Array<{type: string, texte?: string, cote?: string, blocs?: number, discipline?: string, lieu?: string, fait?: boolean}>} */ (lire(c, 'feux', []))).map(f => f.type === 'cote' ? `${f.blocs} × ${f.cote} (${lib(S.activites, f.discipline)}${f.lieu === 'falaise' ? ', en falaise' : ''}${T.auTaux(/** @type {any} */ (f).taux ?? 0)})` : `${f.texte}${f.fait ? ' ✓' : ''}`).join(' | '),
+    (/** @type {import('./plan.js').Feu[]} */ (lire(c, 'feux', []))).map(feuEcrit).join(' | '),
     date(Number(lire(c, 'termine', 0))), String(lire(c, 'texteCoach', '')), String(lire(c, 'bilan', '')), ...RESSENTIS.map(k => ressentiDe(c)?.[k] || ''),
     decisionsDe(c).map(d => `${date(d.date)} ${T.recos.fin.enSemaines(T.recos.fin.choix[d.choix][0].toLowerCase(), d.semaines)}${d.raison ? ` : ${d.raison}` : ''}`).join(' | ')]);
   const seanceDe = (/** @type {Element} */ p) => parPrevue.get(p.id)?.[0];

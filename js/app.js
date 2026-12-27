@@ -7,13 +7,14 @@ import * as coffre from './stockage/coffre.js';
 import { demanderPersistance, ecrireMeta } from './stockage/base.js';
 import * as theme from './adaptateurs/theme.js';
 import { chargerSession, fixerCarnet, ajouter, changer, seanceEnCours } from './session.js';
-import { aDemander, finAutomatique } from './noyau/calculs.js';
+import { aDemander, finAutomatique, finDe } from './noyau/calculs.js';
 import { fermerTout, message } from './ecrans/dom.js';
 import { demanderEnCours } from './ecrans/encours.js';
 import { T } from './textes.js';
 import { passagesDe } from './ecrans/seance.js';
 import { nouvelId } from './noyau/ids.js';
 import { demarrer } from './ecrans/ouverture.js';
+import { ecranPanne } from './ecrans/panne.js';
 import { afficherVerrou } from './ecrans/verrou.js';
 import { afficherPrincipal } from './ecrans/principal.js';
 import { chargerEtat, integrer } from './ecrans/sauvegarde.js';
@@ -32,23 +33,28 @@ const actions = {
   // 1.5.2 : l'écran se vide tout de suite, sans attendre que celui du code soit prêt
   verrouiller: () => { fermerTout(); coffre.fermer(); racine.replaceChildren(); void lancer(); },
   // A9 : après « Tout effacer », l'écran d'accueil dit où retirer la passkey (le trousseau la garde)
-  effacer: async () => { const m = await coffre.meta(); await coffre.toutEffacer(); lancer({ passkeyARetirer: Boolean(m?.enveloppes.prf) }); }
+  effacer: async () => { const m = await coffre.meta(); await coffre.toutEffacer(); theme.toutOublier(); lancer({ passkeyARetirer: Boolean(m?.enveloppes.prf) }); }
 };
 
-async function principal() {
+/** 1.7.2 (AC10) : si la base ne répond pas, un écran le dit. @param {unknown} e */
+const panne = (e) => ecranPanne(racine, e);
+const principal = () => ouvrirCarnet().catch(panne);
+async function ouvrirCarnet() {
   await chargerSession();
   await chargerEtat();
   // Séance oubliée : arrêtée d'office 3 h après le dernier passage, à l'heure de ce passage (8/12/2026).
   const s = seanceEnCours();
   const fin = s ? finAutomatique(s, passagesDe(s.id)) : null;
-  if (s && fin !== null) await changer(s, { fin, finAuto: true });
+  if (s && fin !== null) await changer(s, { ...finDe(s, fin), finAuto: true });
   afficherPrincipal(racine, 'plan', actions);
   demanderEnCours(racine, versPlan);
 }
 const versPlan = () => afficherPrincipal(racine, 'plan', actions);
 
 /** @param {{passkeyARetirer?: boolean}} [o] */
-async function lancer(o = {}) {
+const lancer = (o = {}) => demarrage(o).catch(panne);
+/** @param {{passkeyARetirer?: boolean}} o */
+async function demarrage(o) {
   theme.appliquerTaille();
   theme.appliquer(await theme.lire());
   if (await coffre.etat() === 'neuf') {
@@ -57,7 +63,10 @@ async function lancer(o = {}) {
       if (restaure) {
         // nouveau téléphone : la sauvegarde ouverte devient le carnet (Q16)
         fixerCarnet('');
-        await integrer(restaure.contenu, restaure.entropie, { neuf: true });
+        try { await integrer(restaure.contenu, restaure.entropie, { neuf: true }); } catch {
+          // 1.7.2 (AC11) : rien n'a été gardé ; on repart de l'accueil, la sauvegarde peut se rouvrir
+          await coffre.toutEffacer(); await lancer(); message(T.restaurer.rate, { long: true }); return;
+        }
         principal();
         return;
       }
@@ -72,7 +81,7 @@ async function lancer(o = {}) {
   }
   const m = await coffre.meta();
   if (m?.mode === 'sans' && await coffre.ouvrirSans()) { principal(); return; }
-  await afficherVerrou(racine, principal);
+  await afficherVerrou(racine, principal, panne);
 }
 
 let cacheDepuis = 0;
@@ -83,18 +92,20 @@ document.addEventListener('visibilitychange', async () => {
   try { await auRetour(); } finally { rideau.retenir(false); }
 });
 async function auRetour() {
-  const m = await coffre.meta();
-  if (!coffre.estOuvert() || !m) return;
+  const m = await coffre.meta().catch(() => null);   // 1.7.2 (AC10) : sans réponse de la base, on verrouille quand même
+  if (!coffre.estOuvert()) return;
   // A4 (audit 0.7) : une séance oubliée s'arrête d'office (3 h après le dernier passage) avant de
   // décider du verrou ; sinon elle empêcherait pour toujours de reverrouiller.
   const s = seanceEnCours();
   const fin = s ? finAutomatique(s, passagesDe(s.id)) : null;
-  if (s && fin !== null) await changer(s, { fin, finAuto: true });
+  if (s && fin !== null) await changer(s, { ...finDe(s, fin), finAuto: true });
   // 1.5.1 (AU1) : une séance où rien n'est noté depuis plus de 3 h ne garde plus l'app ouverte : on verrouille, et la
   // question « Toujours en cours ? » se pose une fois l'app rouverte.
   const ouverte = seanceEnCours(), question = Boolean(ouverte && aDemander(ouverte, passagesDe(ouverte.id)));
-  if (m.mode !== 'sans' && (!ouverte || question) && Date.now() - cacheDepuis > delaiReverrouillage()) { actions.verrouiller(); return; }
+  if (m?.mode !== 'sans' && (!ouverte || question) && Date.now() - cacheDepuis > delaiReverrouillage()) { actions.verrouiller(); return; }
   if (question) demanderEnCours(racine, versPlan);
+  // 1.7.2 (AC5) : arrivé dans un autre fuseau, l'app relit les jours ; un écran où l'on écrit n'est pas redessiné
+  else if (coffre.suivreFuseau() && !ouverte && document.querySelector('nav.onglets') && !document.querySelector('.panneau')) versPlan();
 }
 // 1.5.1 (AU6) : une écriture refusée se dit, au lieu de ne rien faire
 window.addEventListener('gr-pas-enregistre', () => message(T.pasEnregistre, { long: true }));

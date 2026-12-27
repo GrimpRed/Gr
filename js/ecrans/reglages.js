@@ -70,14 +70,14 @@ export async function afficherReglages(racine, o, partie = 'reglages') {
   const groupes = {
     profil: () => [
       h('label.champ', R.prenom, prenom), ...infos.map(([k, lib, el]) => h('label.champ', { 'data-champ': k }, lib, el)),
-      h('div.groupe', h('span.titre', R.main),
+      h('div.groupe.simple', h('span.titre', R.main),
         h('div.segments', { role: 'group', 'aria-label': R.main }, ...Object.entries(R.mains).map(([v, lib]) => h('button', { 'aria-pressed': String((profil ? lire(profil, 'main', '') : '') === v), on: { click: () => sauver({ ...saisies(), main: v }) } }, lib)))),
-      h('div.groupe', h('span.titre', R.discipline),
+      h('div.groupe.simple', h('span.titre', R.discipline),
         h('div.segments', { role: 'group', 'aria-label': R.discipline }, ...disciplines.map(([v, lib]) =>
           h('button', { 'aria-pressed': String(disc === v), on: { click: () => sauver({ ...saisies(), discipline: v }) } }, lib)))),
       h('p.petit', R.facultatif)],
     reglages: () => [
-      h('div.groupe', h('span.titre', `${R.apparence} · ${R.autoAide}`),
+      h('div.groupe', h('span.titre', R.apparence, h('span.petit', R.autoAide)),
         h('div.segments', { role: 'group', 'aria-label': R.apparence }, seg('auto', R.auto), seg('clair', R.clair), seg('sombre', R.sombre))),
       h('div.groupe', h('span.titre', R.texte),
         h('div.choix-texte', { role: 'group', 'aria-label': R.texte }, ...theme.TAILLES.map(k => h('button', { 'aria-pressed': String(theme.taille() === k), 'data-taille': k, on: { click: () => { theme.choisirTaille(k); ici(); } } }, h('span.nom-taille', R.tailles[k]), h('b', R.texteExemple), h('span.sous-taille', R.texteExemple2)))),

@@ -5,11 +5,11 @@ import { boutonFiche, choisirExercice } from './bibliotheque.js';
 import { h, afficher, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer, supprimer } from '../session.js';
+import { ajouter, changer, ensemble, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { statut, seanceDe, etapesDe, minuit, plusJours, etatCycle, dureeHabituelle } from '../noyau/plan.js';
 import { hm } from '../noyau/calculs.js';
-import { P, date, nomAct, nomPhase, mesSeances, mesCoachs, prevuesDu, rondSource, sourceDe, titrePrevue, nomCycle, lettreAct, choixActivite, classeAct } from './plancommun.js';
+import { P, date, nomAct, nomPhase, mesSeances, prevuesDu, rondSource, sourceDe, titrePrevue, nomCycle, lettreAct, choixActivite, classeAct } from './plancommun.js';
 import { choisirCoach } from './assistant.js';
 import { demarrerSeance } from './seance.js';
 import { seancePassee } from './journal.js';
@@ -69,11 +69,11 @@ export function fichePrevue(racine, id, retour, ouvrirSeance) {
         st === 'sautee' && h('span.petit', V.sauteeCar(String(lire(p, 'raisonSaut', '')))),
         st === 'passee' && h('span.petit', V.pasFaite),
         st === 'aujourdhui' && h('b', { style: 'font-size:calc(13px*var(--t))' }, V.aujourdhui)),
-      lire(p, 'consigne', '') && h('section.carte', h('h2', V.consigne), h('span', { style: 'font-size:calc(14px*var(--t));line-height:1.45;white-space:pre-line' }, String(lire(p, 'consigne', '')))),
+      lire(p, 'consigne', '') && h('section.carte', h('h2', V.consigne), h('span', { style: 'font-size:calc(15px*var(--t));line-height:1.45;white-space:pre-line' }, String(lire(p, 'consigne', '')))),
       objs.length > 0 && h('div.lignes', ...objs.map(o => h('button.ligne', { on: { click: () => ficheObjectif(racine, o.id, ici) } }, h('span.losange', '◎'), h('span.lib', String(lire(o, 'titre', '')), h('span.petit', T.competition.sert.toLowerCase())), h('span.val', '›')))),
       !comp && (partiesDe(p).length ? carteEtapes(p, ici) : h('section.carte', { style: 'gap:2px' }, h('h2', V.etapes),
         ...(etapes.length ? etapes.map(e => h('div.etape-coche', h('span.coche', { 'aria-hidden': 'true' }), h('span.lib', e), boutonFiche(e, ici))) : [h('span.petit', V.sansEtape)]))),
-      lire(p, 'planB', '') && h('section.carte', h('h2', V.planB), h('span', { style: 'font-size:calc(14px*var(--t));line-height:1.45' }, String(lire(p, 'planB', ''))))),
+      lire(p, 'planB', '') && h('section.carte', h('h2', V.planB), h('span', { style: 'font-size:calc(15px*var(--t));line-height:1.45' }, String(lire(p, 'planB', ''))))),
     h('div.bas',
       faite
         ? h('button.btn', { on: { click: () => lire(faite, 'fin', 0) ? seancePassee(racine, faite.id, ici) : ouvrirSeance(faite.id) } }, V.voirSeance)
@@ -199,7 +199,7 @@ export function editeurPrevue(racine, retour, o = {}) {
       await changer(el, { ...valeurs, jour: minuit(etat.jour), ...(jourChange ? { deplacee: true } : {}) });
       message(T.enregistrer + ' ✓');
     } else {
-      for (let i = 0; i < etat.repeter; i++) await ajouter('prevue', { ...valeurs, jour: plusJours(etat.jour, 7 * i) });
+      await ensemble(async () => { for (let i = 0; i < etat.repeter; i++) await ajouter('prevue', { ...valeurs, jour: plusJours(etat.jour, 7 * i) }); });
       message(etat.repeter > 1 ? V.creees(etat.repeter) : V.cree);
     }
     retour();
@@ -226,6 +226,3 @@ export function lignePrevue(p, seances, f) {
     h('span.etat-fil', { class: st }, lib),
     h('span.fleche', '›'));
 }
-
-/** Liste des coachs pour un choix (réutilisée). */
-export const coachsListe = () => mesCoachs();

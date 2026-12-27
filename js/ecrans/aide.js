@@ -8,18 +8,12 @@ import { ecranProgramme } from './programme.js';
 
 const A = T.aide;
 
-/** Une ligne « ⓘ Comment c'est calculé » qui ouvre l'explication d'un calcul. @param {keyof typeof T.aide.calculs} cle */
-export function infoCalcul(cle) {
-  const c = A.calculs[cle];
-  return h('button.info-calcul', { on: { click: () => panneau(c.titre, () => c.texte.map(t => h('p', { style: 'margin:0;font-size:calc(15px*var(--t));line-height:1.45' }, t))) } }, h('span.rond-info', 'i'), A.commentCalcule);
-}
-
 /** Le lexique de la grimpe (Q161). @param {HTMLElement} racine @param {() => void} retour */
 export function ecranLexique(racine, retour) {
   afficher(racine, h('section.ecran',
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', A.lexique)),
     h('div.contenu', h('section.carte', { style: 'gap:0' },
-      ...A.mots.map(([m, d], i) => h('div', { style: `padding:10px 0;${i ? 'border-top:1px solid var(--sep)' : ''}` }, h('b', m), h('p', { style: 'margin:2px 0 0;font-size:calc(14px*var(--t));line-height:1.45' }, d)))))));
+      ...A.mots.map(([m, d], i) => h('div', { style: `padding:10px 0;${i ? 'border-top:1px solid var(--sep)' : ''}` }, h('b', m), h('p', { style: 'margin:2px 0 0;font-size:calc(15px*var(--t));line-height:1.45' }, d)))))));
 }
 
 /** Sans accents ni majuscules, pour chercher. @param {string} s */
@@ -108,7 +102,7 @@ export function panneauErreur(apres) {
   const e = derniereErreur();
   panneau(A.derniereErreur, fermer => e ? [
     h('span.petit', new Date(e.t).toLocaleString('fr-BE')),
-    h('pre', { style: 'margin:0;white-space:pre-wrap;font-size:calc(12px*var(--t));max-height:240px;overflow:auto;background:var(--creux);padding:10px;border-radius:10px' }, e.texte),
+    h('pre', { style: 'margin:0;white-space:pre-wrap;font-size:calc(13px*var(--t));max-height:240px;overflow:auto;background:var(--creux);padding:10px;border-radius:10px' }, e.texte),
     h('button.btn.principal', { on: { click: async () => { try { await navigator.clipboard.writeText(`Gᴿ · ${new Date(e.t).toISOString()}\n${e.texte}`); message(A.copiee); } catch { message(A.pasCopiee); } } } }, A.copier),
     h('button.btn.moyen', { on: { click: () => { effacerErreur(); fermer(); apres(); } } }, A.effacer)
   ] : [h('p.aide', A.aucuneErreur)]);

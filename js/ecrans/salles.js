@@ -10,16 +10,16 @@ import { T } from '../textes.js';
 import { crayon, ouvrirSection, section } from './tuiles.js';
 import { roue } from './roue.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer, monCarnet, supprimer } from '../session.js';
+import { ajouter, changer, ensemble, monCarnet, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { avecSalle } from '../noyau/retirer.js';
 import { fusionnerElement } from '../noyau/fusion.js';
-import { MODELES, niveauxDuModele, COMMUNE, COULEURS, INCLINAISONS, estCommune, NUANCES, teinte } from '../noyau/echelles.js';
+import { MODELES, niveauxDuModele, COMMUNE, COULEURS, INCLINAISONS, LIEUX, estCommune, NUANCES, rangLieu, teinte } from '../noyau/echelles.js';
 import { exporterSalle, lireSalle } from '../noyau/partageSalle.js';
 import * as fichiers from '../adaptateurs/fichiers.js';
 import { tuile, nomDuBloc } from './tuile.js';
 import { grouper } from './seance.js';
-import { plageUtile } from '../noyau/echelles.js';
+import { plageUtile, priseConfondue } from '../noyau/echelles.js';
 
 /** R24 (1.0.3) : secteurs repliés dans la fiche d'une salle (gardés tant que l'app tourne) ; tout est déplié au départ. */
 const SECTEURS_REPLIES = new Set();
@@ -42,12 +42,10 @@ export const blocsDe = (idSalle) => coffre.liste('bloc').filter(b => lire(b, 'sa
 export const secteursDe = (idSalle, d) => coffre.liste('secteur').filter(s => lire(s, 'salle') === idSalle && lire(s, 'discipline') === d)
   .sort((a, b) => Number(lire(a, 'ordre', 0)) - Number(lire(b, 'ordre', 0)));
 
-/** Couleurs des cartes de salle (claires, texte foncé). */
-export const COULEURS_SALLES = ['#F2D98A', '#E8C3E1', '#C6D3F0', '#CFE3BE', '#F5C9B4', '#D9D0F0', '#BFE8D6', '#CFD6DE'];
-/** Couleur de la carte d'une salle : choisie, sinon d'après son rang alphabétique. @param {Element} salle */
-export function couleurSalle(salle) {
+/** La classe de couleur d'une salle (l-1 à l-8) : choisie, sinon d'après son rang alphabétique. @param {Element} salle */
+export function classeSalle(salle) {
   const toutes = coffre.liste('salle').sort((a, b) => String(lire(a, 'nom')).localeCompare(String(lire(b, 'nom')), 'fr'));
-  return String(lire(salle, 'couleurCarte', '')) || COULEURS_SALLES[Math.max(0, toutes.findIndex(x => x.id === salle.id)) % COULEURS_SALLES.length];
+  return `l-${rangLieu(String(lire(salle, 'couleurCarte', ''))) || Math.max(0, toutes.findIndex(x => x.id === salle.id)) % LIEUX.length + 1}`;
 }
 /** Q174 : repère court d'un secteur (S1…), proposé d'office, modifiable. @param {Element} sct */
 export const repereDe = (sct) => String(lire(sct, 'repere', '')) || String(lire(sct, 'nom', '')).slice(0, 3);
@@ -60,51 +58,24 @@ export const repereDe = (sct) => String(lire(sct, 'repere', '')) || String(lire(
 export async function importerSalle(texte) {
   try {
     const els = lireSalle(texte);
-    for (const e of els) {
-      const deja = coffre.trouver(e.id);
-      if (deja && deja.type !== e.type) continue;   // 1.2 : un fichier reçu ne touche jamais à autre chose qu'une salle
-      // A5 : un fichier reçu ne démonte pas un bloc qu'on a déjà
-      if (deja && 'archive' in e.champs) { const { archive, ...reste } = e.champs; void archive; e.champs = reste; }
-      await coffre.enregistrer(deja ? fusionnerElement(deja, e) : e);
-    }
+    await coffre.enUneFois(async () => {
+      for (const e of els) {
+        const deja = coffre.trouver(e.id);
+        if (deja && deja.type !== e.type) continue;   // 1.2 : un fichier reçu ne touche jamais à autre chose qu'une salle
+        // A5 : un fichier reçu ne démonte pas un bloc qu'on a déjà
+        if (deja && 'archive' in e.champs) { const { archive, ...reste } = e.champs; void archive; e.champs = reste; }
+        await coffre.enregistrer(deja ? fusionnerElement(deja, e) : e);
+      }
+    });
     message(S.recue(String(lire(/** @type {Element} */ (els.find(e => e.type === 'salle')), 'nom', ''))));
     return true;
   } catch (e) { message(S.fichierRefuse); return false; }
 }
 
-/**
- * Contenu de l'onglet Salles.
- * @param {HTMLElement} racine
- * @param {() => void} revenir  réaffiche l'onglet
- * @returns {HTMLElement[]}
- */
-export function ongletSalles(racine, revenir) {
-  const salles = coffre.liste('salle').sort((a, b) => String(lire(a, 'nom')).localeCompare(String(lire(b, 'nom')), 'fr'));
-  return [
-    h('header.entete', h('h1.grand', S.titre)),
-    h('div.contenu',
-      salles.length === 0 && h('div.vide', picto(PICTOS.salles, { taille: 28 }), h('strong', S.vide), h('span', S.aide)),
-      ...salles.map((s, i) => {
-        const ds = disciplinesDe(s);
-        const nb = blocsDe(s.id).filter(b => !lire(b, 'archive', false)).length;
-        const ech = ds.map(d => { const e = echelleDe(s, d); return estCommune(e) ? (d === 'bloc' ? 'Fontainebleau' : 'Française') : `${e[0]?.n ?? ''} à ${e[e.length - 1]?.n ?? ''}`; }).join(' · ');
-        // R7 (0.7.1) : cartes basses, une ligne sous le nom ; ✎ = modifier toute la salle (R8)
-        void i;
-        return h('div.carte-salle', { style: `background:${couleurSalle(s)}` },
-          h('button.corps-salle', { on: { click: () => ficheSalle(racine, s.id, revenir) } },
-            h('b', String(lire(s, 'nom', ''))), h('span', { style: 'font-size:calc(12.5px*var(--t));color:#3E4348' }, `${ds.map(d => d === 'bloc' ? 'Bloc' : 'Voie').join(' · ')} · ${S.nbBlocs(nb, ds.length === 1 && ds[0] === 'voie')} · ${ech}`)),
-          crayon(S.modifierSalle(String(lire(s, 'nom', ''))), () => ecranModifierSalle(racine, s.id, revenir)));
-      }),
-      // F9 : recevoir une salle passe par Outils › Ouvrir un fichier (Q108)
-      h('button.btn.ajout.moyen', { on: { click: () => nouvelleSalle(racine, revenir) } }, S.ajouter),
-      h('p.petit', S.partageAide))
-  ];
-}
-
 /** Un lieu en une ligne, à sa couleur ; ✎ = modifier toute la salle (R8). @param {HTMLElement} racine @param {Element} s @param {() => void} revenir */
 export function ligneSalle(racine, s, revenir) {
   const ds = disciplinesDe(s), nb = blocsDe(s.id).filter(b => !lire(b, 'archive', false)).length;
-  return h('div.carte-salle', { style: `background:${couleurSalle(s)}` },
+  return h('div.carte-salle', { class: classeSalle(s) },
     h('button.corps-salle', { on: { click: () => ficheSalle(racine, s.id, revenir) } }, h('b', String(lire(s, 'nom', ''))), h('span', `${ds.map(d => d === 'bloc' ? 'Bloc' : 'Voie').join(' · ')} · ${S.nbBlocs(nb, ds.length === 1 && ds[0] === 'voie')}`)),
     crayon(S.modifierSalle(String(lire(s, 'nom', ''))), () => ecranModifierSalle(racine, s.id, revenir)));
 }
@@ -134,13 +105,13 @@ function enBref(groupes, vue, ici, idSalle) {
     const [de, a] = plageUtile(parNiveau.map(p => p.tot));
     const cleX = `${idSalle}:${g.d}`;
     const el = h('div.barres-niveaux', { class: a - de + 1 > 10 ? 'longue' : '', on: { scroll: (/** @type {Event} */ e) => { GRAPHE_X.set(cleX, /** @type {HTMLElement} */ (e.currentTarget).scrollLeft); } }, role: 'group', 'aria-label': parNiveau.map(p => `${p.x.n} : ${p.ok} réussis sur ${p.tot}`).join(', ') },
-      h('span.axe-cot', { 'aria-hidden': 'true' }, deux ? h('span.sigle-barres', { class: g.d }, sigle(g.d)) : null, h('b', S.cotCourt)),
+      h('span.axe-cot', { 'aria-hidden': 'true' }, deux ? h('span.sigle-barres', { class: g.d }, sigle(g.d)) : null, h('b', S.cotCourt), !estCommune(g.echelle) && h('span.eq-col', '≈')),
       ...parNiveau.map((p, i) => { if (i < de || i > a) return null; const cle = `${g.d}:${p.x.n}`; const choisie = cotes.includes(cle);
         return h('button.col', { class: `${tiers(i, parNiveau.length)}${choisie ? ' choisie' : ''}`, 'aria-pressed': String(choisie), 'aria-label': `${p.x.n} : ${p.ok} sur ${p.tot}`, on: { click: () => ici({ cotes: choisie ? cotes.filter(c => c !== cle) : [...cotes, cle] }) } },
           h('span.nb-col', p.tot ? `${p.ok}/${p.tot}` : '0'),
           h('span.pile-niv', { style: `height:${p.tot ? Math.max(8, p.tot / max * 90) : 0}px` }, p.ok ? h('span.ok', { style: `height:${100 * p.ok / p.tot}%` }) : null),
           h('b.cote-col', p.x.n.length > 3 ? p.x.n.slice(0, 3) : p.x.n),
-          !estCommune(g.echelle) && h('span.eq-col', `≈${p.x.eq}`)); }));
+          !estCommune(g.echelle) && h('span.eq-col', p.x.eq)); }));
     requestAnimationFrame(() => { el.scrollLeft = GRAPHE_X.get(cleX) ?? 0; });
     return el;
   };
@@ -265,7 +236,7 @@ export function ficheSalle(racine, id, retour, vue = {}) {
   const options = () => ecranModifierSalle(racine, id, () => ici({}));
   // Q107 : démonter tout un secteur d'un coup (l'historique des essais est gardé)
   const demonterSecteur = () => panneau(S.demonterSecteur, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, S.demonterSecteurAide),
-    h('button.btn.danger', { on: { click: async () => { for (const b of tous.filter(x => lire(x, 'secteur', '') === secteur && !lire(x, 'archive', false))) await changer(b, { archive: true }); fermer(); message(S.secteurDemonte); ici({}); } } }, S.demonterSecteurOui)]);
+    h('button.btn.danger', { on: { click: async () => { await ensemble(async () => { for (const b of tous.filter(x => lire(x, 'secteur', '') === secteur && !lire(x, 'archive', false))) await changer(b, { archive: true }); }); fermer(); message(S.secteurDemonte); ici({}); } } }, S.demonterSecteurOui)]);
   const enPlace = tous.filter(b => !lire(b, 'archive', false)), nbOk = enPlace.filter(b => etatDe(b) === 'ok').length, reste = (/** @type {string} */ cle) => () => { ouvrirSection(`salle:${id}:${cle}`); options(); };
   const libSecteur = secteur ? `${repereDe(/** @type {Element} */ (secteurs.find(x => x.id === secteur)))}${lire(/** @type {Element} */ (secteurs.find(x => x.id === secteur)), 'nom', '') ? ' · ' + lire(/** @type {Element} */ (secteurs.find(x => x.id === secteur)), 'nom', '') : ''}` : S.tous;
   const cotesCourantes = groupes.flatMap(g => g.echelle.map(x => ({ v: `${g.d}:${x.n}`, t: `${lesDeux ? (g.d === 'bloc' ? 'Bloc ' : 'Voie ') : ''}${x.n}${estCommune(g.echelle) ? '' : ' · ≈' + x.eq}` })));
@@ -275,7 +246,7 @@ export function ficheSalle(racine, id, retour, vue = {}) {
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', String(lire(salle, 'nom', ''))), h('button.icone', { 'aria-label': S.modifierSalle(String(lire(salle, 'nom', ''))), on: { click: options } }, '⋯')),
     h('div.contenu',
       // 1.7 (Y28) : la grande carte à la couleur de la salle
-      h('section.entete-salle.avec-graphe', { style: `background:${couleurSalle(salle)}` },
+      h('section.entete-salle.avec-graphe', { class: classeSalle(salle) },
         h('div.trois-salle', ...(/** @type {Array<[number, string]>} */ ([[enPlace.length, S.enPlace], [nbOk, S.reussisMot], [enPlace.filter(b => etatDe(b) === 'projet').length, S.projetsMot]])).map(([v, l]) => h('span', h('b', String(v)), h('span', l)))),
         enBref(groupes, vue, ici, id) ?? h('span.petit', S.echelle(estCommune(echelle) ? (d === 'bloc' ? 'Fontainebleau' : 'Française') : `${echelle[0]?.n ?? ''} à ${echelle[echelle.length - 1]?.n ?? ''}`))),
       ds.length > 1 && h('div.segments', { role: 'group', 'aria-label': S.disciplines },
@@ -327,7 +298,7 @@ export function ecranModifierSalle(racine, id, retour) {
     const c = /** @type {HTMLInputElement} */ (h('input', { type: 'text', maxlength: max, value: val }));
     return [h('label.champ', titre, c), h('button.btn.principal', { on: { click: async () => { fermer(); await f(c.value.trim()); ici(); } } }, T.enregistrer)];
   });
-  const couleur = couleurSalle(salle);
+  const couleur = classeSalle(salle);
   const tousSecteurs = (/** @type {Discipline} */ d) => secteursDe(id, d);
   const ajouterSecteur = (/** @type {Discipline} */ d) => { const n = tousSecteurs(d).length + 1;
     panneau(S.ajouterSecteur, fermer => {
@@ -356,7 +327,7 @@ export function ecranModifierSalle(racine, id, retour) {
       section(`salle:${id}:salle`, S.salle, [nom, ds.map(x => x === 'bloc' ? 'Bloc' : 'Voie').join(' · ')].join(' · '), () => [
         ligne(S.nom, nom, () => texte(S.nom, nom, 40, async v => { if (v) await changer(salle, { nom: v }); })),
         h('div.ligne', { style: 'flex-direction:column;align-items:stretch;gap:8px;padding:10px 0' }, h('span.lib', S.couleurCarte),
-          h('div.rangee-pleine', ...COULEURS_SALLES.map(c => h('button.rond-couleur', { style: `background:${c}`, 'aria-label': c, 'aria-pressed': String(c === couleur), on: { click: async () => { await changer(salle, { couleurCarte: c }); ici(); } } })))),
+          h('div.rangee-pleine', ...LIEUX.map((c, i) => h('button.rond-couleur', { class: `l-${i + 1}`, 'aria-label': S.couleurN(i + 1), 'aria-pressed': String(`l-${i + 1}` === couleur), on: { click: async () => { await changer(salle, { couleurCarte: c }); ici(); } } })))),
         ligne(S.disciplines, ds.map(x => x === 'bloc' ? 'Bloc' : 'Voie').join(' · '), () => panneau(S.disciplines, fermer => (/** @type {Array<[string, Discipline[]]>} */ ([['Bloc', ['bloc']], ['Voie', ['voie']], [S.lesDeux, ['bloc', 'voie']]])).map(([l, v]) =>
           h('button.boite', { 'aria-pressed': String(v.length === ds.length && v.every(x => ds.includes(x))), style: 'min-height:48px', on: { click: async () => {
             /** @type {Record<string, Niveau[]>} */
@@ -394,12 +365,12 @@ function ecranEchelle(racine, id, d, retour) {
   };
   const dessiner = () => {
     liste.replaceChildren(...niveaux.map((x, i) => h('div.niveau-ligne',
-      h('input', { type: 'text', value: x.n, maxlength: 10, 'aria-label': S.niveauN(i + 1), style: 'width:70px;height:44px;border-radius:9px;border:1.5px solid var(--encre);background:transparent;padding:0 8px;font:800 calc(17px*var(--t)) var(--chiffres);color:var(--encre)',
+      h('input', { type: 'text', value: x.n, maxlength: 10, 'aria-label': S.niveauN(i + 1), style: 'width:70px;height:44px;border-radius:9px;border:1.5px solid var(--encre);background:transparent;padding:0 8px;font:800 calc(18px*var(--t)) var(--chiffres);color:var(--encre)',
         on: { input: (/** @type {Event} */ e) => { x.n = /** @type {HTMLInputElement} */ (e.target).value.trim(); } } }),
       h('span', { style: 'flex:1;color:var(--gris)' }, '≈'),
       h('select.choix-liste', { 'aria-label': S.equivalenceDe(x.n), on: { change: (/** @type {Event} */ e) => { x.eq = /** @type {HTMLSelectElement} */ (e.target).value; } } },
         ...COMMUNE[d].map(c => h('option', { value: c, selected: c === x.eq }, c))),
-      h('button.btn.petit-btn', { 'aria-label': S.retirerNiveau(x.n), style: 'border-width:1px;border-color:var(--trait)', on: { click: () => { niveaux.splice(i, 1); dessiner(); } } }, '×'))));
+      h('button.btn.petit-btn', { 'aria-label': S.retirerNiveau(x.n), on: { click: () => { niveaux.splice(i, 1); dessiner(); } } }, '×'))));
   };
   const liste = h('section.lignes');
   const modele = /** @type {HTMLSelectElement} */ (h('select.choix-liste', { 'aria-label': S.modele, on: { change: (/** @type {Event} */ e) => {
@@ -459,7 +430,7 @@ export function panneauBloc(o, fini) {
   zCouleurs.append(...Object.entries(COULEURS).map(([k, c]) => {
     let minuterie = 0, long = false;
     const choisir = () => { etat.couleur = k; zCouleurs.querySelectorAll('[aria-pressed]').forEach(x => x.setAttribute('aria-pressed', String(/** @type {HTMLElement} */ (x).dataset.v === k))); };
-    return h('button.pastille-couleur', { class: k === 'blanc' ? 'claire' : '', 'data-v': k, 'aria-label': c.nom, 'aria-pressed': String(etat.couleur === k), style: `background:${c.fond}`,
+    return h('button.pastille-couleur', { class: priseConfondue(c.fond), 'data-v': k, 'aria-label': c.nom, 'aria-pressed': String(etat.couleur === k), style: `background:${c.fond}`,
       on: {
         pointerdown: () => { long = false; minuterie = window.setTimeout(() => { long = true; choisir(); dessinerNuances(true); }, 450); },
         pointerup: () => clearTimeout(minuterie), pointerleave: () => clearTimeout(minuterie),
@@ -537,7 +508,7 @@ export function ficheBloc(racine, id, retour) {
     h('div.contenu',
       h('section.entete-prise', { style: `background:${c.fond};color:${c.encre}` }, grande,
         h('div', { style: 'flex:1;display:flex;flex-direction:column;gap:3px' },
-          h('b', { style: 'font-size:calc(17px*var(--t))' }, String(lire(bloc, 'nom', '')) || nomDuBloc(bloc)),
+          h('b', { style: 'font-size:calc(18px*var(--t))' }, String(lire(bloc, 'nom', '')) || nomDuBloc(bloc)),
           h('span', { style: 'font-size:calc(13px*var(--t))' }, [incl ? (INCLINAISONS[/** @type {keyof typeof INCLINAISONS} */ (incl)]?.nom ?? '') : '', sect ? String(lire(sect, 'nom', '')) : '', lire(bloc, 'couloir', '') ? `couloir ${lire(bloc, 'couloir', '')}` : ''].filter(Boolean).join(' · ')),
           h('span', { style: 'font-size:calc(13px*var(--t));opacity:.9' }, [String(lire(salle, 'nom', '')), S.monteLe(monte)].join(' · ')))),
       archive && h('p.aide', S.estDemonte),
@@ -547,15 +518,16 @@ export function ficheBloc(racine, id, retour) {
       h('button.carte-lien', { role: 'switch', 'aria-checked': String(etoile), on: { click: basculerEtoile } },
         h('span.corps', { style: 'gap:2px' }, h('b', S.aEssayer), h('span.petit', S.aEssayerAide)),
         h('span.interrupteur', { 'aria-hidden': 'true', 'aria-checked': String(etoile) })),
-      h('section.repli', { 'open-repli': '' },
-        h('div.tete', { style: 'min-height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--tete);font-weight:700' }, h('span', { style: 'flex:1' }, S.mesEssais), h('span.resume', resumeEssais),
+      h('section.carte.liste-essais',
+        h('div.ligne-titre-carte', h('b', S.mesEssais),
           // Q149 : un passage hors séance, depuis la fiche du bloc
           h('button.btn.ajout.petit-btn', { 'aria-label': T.passage.plus, on: { click: () => panneauResultat({ bloc, salle, discipline: d }, ici) } }, '+')),
-        essais.length === 0 ? h('p.aide', { style: 'padding:12px 14px;margin:0' }, S.aucunEssai) :
+        essais.length > 0 && h('span.petit', resumeEssais),
+        essais.length === 0 ? h('span.petit', S.aucunEssai) :
         h('div', ...essais.map(p => {
           const r = String(lire(p, 'resultat', ''));
           const note = r === 'echec' ? (T.bilan.causes[/** @type {keyof typeof T.bilan.causes} */ (lire(p, 'cause', ''))] ?? '') : (T.seance.ressentis[/** @type {keyof typeof T.seance.ressentis} */ (lire(p, 'ressenti', ''))] ?? '');
-          return h('div.niveau-ligne', { style: 'font-size:calc(14px*var(--t))' },
+          return h('div.niveau-ligne', { style: 'font-size:calc(15px*var(--t))' },
             h('span', { style: 'flex:1' }, new Date(Number(lire(p, 'heure', 0))).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'short' })),
             h('span.petit', note),
             h('span.marque-ligne', { class: r === 'ok' ? 'ok' : r === 'echec' ? 'echec' : 'sec' }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗'));

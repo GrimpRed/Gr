@@ -4,7 +4,7 @@
 import { h, panneau } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, supprimer, monCarnet } from '../session.js';
+import { ajouter, ensemble, supprimer, monCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { niveauConsolide } from '../noyau/calculs.js';
 import { COMMUNE } from '../noyau/echelles.js';
@@ -32,21 +32,23 @@ function cotesDe(s) {
 
 /**
  * Le compteur : la zone à poser, et de quoi l'enregistrer.
- * @param {Element} seance
+ * @param {Element} seance @param {G.Ligne[]|null} [reprises]
  */
-export function compteur(seance) {
+export function compteur(seance, reprises) {
   const { cotes, depart } = cotesDe(seance), zone = h('div.en-gros', { 'data-nom': 'compteur-gros' });
   let lignes = G.lignesDe(passagesDe(seance.id), cotes);
   for (const c of depart) if (!lignes.some(l => l.cote === c)) lignes.push({ cote: c, ok: 0, essais: 0 });
   lignes = G.ranger(lignes, cotes);
-  let touche = false;
+  // 1.7.1 (AC3) : ce qui était compté et pas encore enregistré
+  let touche = Boolean(reprises?.length);
+  if (reprises?.length) lignes = G.ranger(reprises, cotes);
   const regler = (/** @type {string} */ cote, /** @type {'ok'|'essais'} */ k, /** @type {number} */ n) => { touche = true; lignes = lignes.map(l => l.cote === cote ? G.regler(l, k, n) : l); dessiner(); };
   /** @param {G.Ligne} l @param {'ok'|'essais'} k */
   const nombre = (l, k) => h('span.pas-gros', { role: 'group', 'aria-label': `${l.cote} : ${E[k]}` },
     h('button.pas', { 'aria-label': E.moins(E[k], l.cote), disabled: k === 'ok' ? l.ok < 1 : l.essais <= l.ok, on: { click: () => regler(l.cote, k, l[k] - 1) } }, '−'),
     h('button.val-pas', { 'aria-label': E.changer(E[k], l.cote, l[k]), on: { click: () => roue(`${l.cote} · ${E[k]}`, [{ valeurs: nombres(k === 'ok' ? 0 : l.ok, G.MAX_GROS), choix: l[k] }], ([n]) => regler(l.cote, k, Number(n))) } }, String(l[k])),
     h('button.pas', { 'aria-label': E.plus(E[k], l.cote), disabled: l[k] >= G.MAX_GROS, on: { click: () => regler(l.cote, k, l[k] + 1) } }, '+'));
-  const autre = () => panneau(E.autre, fermer => [h('div.boites', { style: 'grid-template-columns:repeat(4,1fr)' }, ...cotes.filter(c => !lignes.some(l => l.cote === c)).map(c => h('button.boite', { style: 'min-height:46px;font-size:calc(16px*var(--t))', on: { click: () => { fermer(); touche = true; lignes = G.ranger([...lignes, { cote: c, ok: 0, essais: 0 }], cotes); dessiner(); } } }, c)))]);
+  const autre = () => panneau(E.autre, fermer => [h('div.boites', { style: 'grid-template-columns:repeat(4,1fr)' }, ...cotes.filter(c => !lignes.some(l => l.cote === c)).map(c => h('button.boite', { style: 'min-height:46px;font-size:calc(15px*var(--t))', on: { click: () => { fermer(); touche = true; lignes = G.ranger([...lignes, { cote: c, ok: 0, essais: 0 }], cotes); dessiner(); } } }, c)))]);
   const dessiner = () => zone.replaceChildren(...[
     h('div.ligne-gros.tete-gros', h('span', E.cote), h('span', E.ok), h('span', E.essais)),
     ...lignes.map(l => h('div.ligne-gros', { 'data-cote': l.cote }, h('b', l.cote), nombre(l, 'ok'), nombre(l, 'essais'))),
@@ -56,17 +58,18 @@ export function compteur(seance) {
     if (!touche) return;
     const s = coffre.trouver(seance.id) ?? seance, { ajouter: plus, retirer } = G.difference(passagesDe(s.id), lignes), act = String(lire(s, 'activite', 'bloc')), dehors = Boolean(lire(s, 'falaise', false));
     const heure = Number(lire(s, 'fin', 0)) || Date.now();
-    for (const x of plus) await ajouter('passage', { seance: s.id, enGros: true, cote: x.cote, resultat: x.resultat, heure, discipline: act, salle: String(lire(s, 'salle', '')), ...(dehors ? { falaise: true } : {}), ...(act === 'voie' ? { assurage: String(lire(s, 'assurage', '')) || (dehors ? 'tete' : '') } : {}) });
-    if (retirer.length) await supprimer(retirer);
-    touche = false;
+    await ensemble(async () => {
+      for (const x of plus) await ajouter('passage', { seance: s.id, enGros: true, cote: x.cote, resultat: x.resultat, heure, discipline: act, salle: String(lire(s, 'salle', '')), ...(dehors ? { falaise: true } : {}), ...(act === 'voie' ? { assurage: String(lire(s, 'assurage', '')) || (dehors ? 'tete' : '') } : {}) });
+      if (retirer.length) await supprimer(retirer);
+    });
   };
-  return { zone, enregistrer };
+  return { zone, enregistrer, enAttente: () => touche ? lignes : null };
 }
 
 /** En séance : le même compteur dans un panneau. @param {Element} seance @param {() => void} apres */
 export function panneauEnGros(seance, apres) {
   const c = compteur(seance);
-  panneau(E.titre, fermer => [h('p.petit', { style: 'margin:0;font-size:calc(14px*var(--t))' }, E.aide), c.zone, h('p.petit', { style: 'margin:0' }, E.compte),
+  panneau(E.titre, fermer => [h('p.petit', { style: 'margin:0;font-size:calc(15px*var(--t))' }, E.aide), c.zone, h('p.petit', { style: 'margin:0' }, E.compte),
     h('button.btn.principal', { 'data-nom': 'garder-gros', on: { click: async () => { await c.enregistrer(); fermer(); apres(); } } }, T.enregistrer)]);
 }
 

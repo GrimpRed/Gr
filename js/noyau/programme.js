@@ -4,7 +4,6 @@
 
 import { COMMUNE } from './echelles.js';
 import { exercice, grimper } from './parties.js';
-import { ESSAIS_INCL } from './stats.js';
 
 /** @typedef {import('./echelles.js').Discipline} Discipline */
 /** @typedef {import('./parties.js').Partie} Partie */
@@ -42,7 +41,6 @@ export function freinsVus(x) {
   if (c === 'bras') out.push('bras'); else if (c === 'technique') out.push('lecture'); else if (c === 'tete') out.push('peur');
   return out.slice(0, 2);
 }
-export const ESSAIS_MIN = ESSAIS_INCL;
 
 /** @param {Discipline} d @param {number} i */
 const cote = (d, i) => COMMUNE[d][Math.max(0, Math.min(COMMUNE[d].length - 1, i))];

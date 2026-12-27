@@ -7,7 +7,7 @@ import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { changer, seanceEnCours } from '../session.js';
 import { lire } from '../noyau/modele.js';
-import { aDemander, pausesJusqua } from '../noyau/calculs.js';
+import { aDemander, finDe, pausesJusqua } from '../noyau/calculs.js';
 import { dureeHabituelle, minuit } from '../noyau/plan.js';
 import { date, mesSeances, nomAct } from './plancommun.js';
 import { passagesDe } from './seance.js';
@@ -44,6 +44,6 @@ export function demanderEnCours(racine, suite) {
     h('button.btn', { 'data-nom': 'encore', on: { click: async () => { fermer(); await changer(coffre.trouver(s.id) ?? s, { encoreLa: Date.now() }); } } }, E.oui),
     h('b', { style: 'border-top:1px solid var(--sep);padding-top:12px' }, E.finieA),
     h('div.rangee-heure', moins, val, plus), dit,
-    h('button.btn.principal', { 'data-nom': 'terminer-oubliee', on: { click: async () => { fermer(); await changer(coffre.trouver(s.id) ?? s, { fin, pauses: pausesJusqua(s, fin) }); ecranBilan(racine, s.id, suite); } } }, E.terminer),
+    h('button.btn.principal', { 'data-nom': 'terminer-oubliee', on: { click: async () => { fermer(); await changer(coffre.trouver(s.id) ?? s, finDe(coffre.trouver(s.id) ?? s, fin)); ecranBilan(racine, s.id, suite); } } }, E.terminer),
     h('p.petit', { style: 'margin:0' }, E.aide)]);
 }

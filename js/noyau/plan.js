@@ -22,7 +22,7 @@
 
 import { lire, estSupprime } from './modele.js';
 import { INCLINAISONS, rang } from './echelles.js';
-import { compte, coteCommune, JOUR, SEMAINES_CONSOLIDE, lundi, enPourcent, essaisParRang, lireTaux, tauxTenu } from './calculs.js';
+import { compte, coteCommune, duree, JOUR, SEMAINES_CONSOLIDE, lundi, semainesEntre, enPourcent, essaisParRang, lireTaux, tauxTenu } from './calculs.js';
 import { cleVoie } from './falaise.js';
 import { BASE, lireActivites, versFichier } from './activites.js';
 import { enEtapes, lireParties, pourSemaine } from './parties.js';
@@ -179,7 +179,7 @@ export function etatCycle(c, prevues, seances, maintenant = Date.now()) {
   /** @type {Phase[]} */
   const phases = lire(c, 'phases', []);
   const debut = Number(lire(c, 'debut', 0));
-  const k = Math.floor((minuit(maintenant) - debut) / (7 * JOUR));
+  const k = semainesEntre(debut, maintenant);
   const semaine = Math.max(0, Math.min(n - 1, k));
   const ps = vivants(prevues).filter(p => !(lire(p, 'sautee', false) && String(lire(p, 'raisonSaut', '')) === ALLEGE));
   const st = ps.map(p => statut(p, seances, maintenant));
@@ -401,7 +401,7 @@ export function joursConseilles(jour, occupes, auj) {
 export function dureeHabituelle(seances, activite) {
   const ds = vivants(seances).filter(s => lire(s, 'activite') === activite && lire(s, 'fin', 0) && !lire(s, 'falaise', false))
     .sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0))).slice(0, 10)
-    .map(s => Number(lire(s, 'fin', 0)) - Number(lire(s, 'debut', 0)) - (/** @type {Array<{debut: number, fin?: number}>} */ (lire(s, 'pauses', []))).reduce((n, p) => n + ((p.fin ?? p.debut) - p.debut), 0))
+    .map(s => duree(s))
     .filter(d => d > 0).sort((a, b) => a - b);
   return ds.length >= 3 ? ds[Math.floor(ds.length / 2)] : null;
 }

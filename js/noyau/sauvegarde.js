@@ -8,6 +8,8 @@
 //   modifié, le fichier est refusé ;
 // - contenu compressé (gzip) quand le navigateur sait le faire.
 
+import { aEcrire, aLire } from './jours.js';
+
 /** @typedef {import('./modele.js').Element} Element */
 
 /**
@@ -15,10 +17,12 @@
  * @property {string} carnet           le carnet du propriétaire du téléphone
  * @property {Element[]} elements      tous, suppressions comprises (pour la fusion)
  * @property {Record<string, unknown>} reglages
+ * @property {number} [ignores]        1.7.2 (AC21) : éléments abîmés du fichier, laissés de côté
  */
 
 export const FORMAT_SAUVEGARDE = 'gr-sauvegarde';
-const VERSION = 1;
+/** 2 (1.7.2) : les jours s'écrivent en dates ; une app plus ancienne refuse le fichier au lieu de mal le lire. */
+const VERSION = 2;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
@@ -63,7 +67,7 @@ export async function chiffrerSauvegarde(entropie, contenu, maintenant = Date.no
   const sel = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const compression = typeof CompressionStream === 'function' ? 'gzip' : 'aucune';
-  let clair = enc.encode(JSON.stringify({ ...contenu, format: 'gr-contenu', version: VERSION }));
+  let clair = enc.encode(JSON.stringify({ ...contenu, elements: contenu.elements.map(aEcrire), format: 'gr-contenu', version: VERSION }));
   if (compression === 'gzip') clair = /** @type {Uint8Array<ArrayBuffer>} */ (await gzip(clair, 'compress'));
   const e = { format: FORMAT_SAUVEGARDE, version: VERSION, cree: maintenant, compression, sel: b64(sel), iv: b64(iv) };
   const cle = await cleDeSauvegarde(entropie, sel);
@@ -103,7 +107,8 @@ export async function dechiffrerSauvegarde(entropie, texte) {
   if (o.compression === 'gzip') clair = await gzip(clair, 'decompress');
   const c = JSON.parse(dec.decode(clair));
   if (c?.format !== 'gr-contenu' || !Array.isArray(c.elements) || typeof c.carnet !== 'string') throw new Error('format');
-  return { carnet: c.carnet, elements: c.elements.filter(estElement), reglages: c.reglages ?? {} };
+  const bons = /** @type {Element[]} */ (c.elements.filter(estElement));
+  return { carnet: c.carnet, elements: bons.map(aLire), reglages: c.reglages ?? {}, ignores: c.elements.length - bons.length };
 }
 
 /**

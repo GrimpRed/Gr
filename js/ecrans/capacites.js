@@ -5,7 +5,7 @@
 import { h, afficher, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer, supprimer, monCarnet } from '../session.js';
+import { ajouter, changer, ensemble, monCarnet, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { JOUR } from '../noyau/calculs.js';
 import { statut, minuit } from '../noyau/plan.js';
@@ -210,10 +210,12 @@ async function demanderRenommer(de, a, apres) {
 /** Le nom relie un test à ses valeurs : le renommer renomme aussi ses mesures et les critères de Cap. @param {string} de @param {string} a */
 async function renommer(de, a) {
   await coffre.toutOuvrir();
-  for (const m of coffre.liste('mesure').filter(x => x.carnet === monCarnet() && memeNom(String(lire(x, 'test', '')), de))) await changer(m, { test: a });
-  for (const o of mesObjectifs()) {
-    /** @type {any[]} */
-    const cr = lire(o, 'criteres', []);
-    if (cr.some(c => c.type === 'test' && memeNom(c.test, de))) await changer(o, { criteres: cr.map(c => c.type === 'test' && memeNom(c.test, de) ? { ...c, test: a } : c) });
-  }
+  await ensemble(async () => {
+    for (const m of coffre.liste('mesure').filter(x => x.carnet === monCarnet() && memeNom(String(lire(x, 'test', '')), de))) await changer(m, { test: a });
+    for (const o of mesObjectifs()) {
+      /** @type {any[]} */
+      const cr = lire(o, 'criteres', []);
+      if (cr.some(c => c.type === 'test' && memeNom(c.test, de))) await changer(o, { criteres: cr.map(c => c.type === 'test' && memeNom(c.test, de) ? { ...c, test: a } : c) });
+    }
+  });
 }

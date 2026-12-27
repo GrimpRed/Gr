@@ -3,9 +3,9 @@
 import { h, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { changer } from '../session.js';
+import { changer, ensemble } from '../session.js';
 import { lire } from '../noyau/modele.js';
-import { JOUR } from '../noyau/calculs.js';
+import { JOUR, semainesEntre } from '../noyau/calculs.js';
 import { decalage } from '../noyau/decaler.js';
 import { minuit, prochainLundi } from '../noyau/plan.js';
 import { date, dateCourte, mesCycles, mesPrevues, mesSeances, nomCycle } from './plancommun.js';
@@ -28,7 +28,7 @@ export function panneauDecaler(id, apres) {
       ...x.suivants.map(y => h('span', D.suivant(nomCycle(y.cycle), jm(y.avant), jm(y.apres))))].filter(y => y instanceof Node));
     // un objectif garde sa date : on dit seulement le temps qui reste
     const objectif = (/** @type {string[]} */ (lire(c, 'objectifs', []))).map(i => coffre.trouver(i)).filter(o => o && Number(lire(o, 'echeance', 0)) > minuit(Date.now())).sort((a, b) => Number(lire(/** @type {any} */ (a), 'echeance', 0)) - Number(lire(/** @type {any} */ (b), 'echeance', 0)))[0];
-    const e = objectif ? Number(lire(objectif, 'echeance', 0)) : 0, reste = (/** @type {number} */ f) => Math.floor((e - f) / (7 * JOUR));
+    const e = objectif ? Number(lire(objectif, 'echeance', 0)) : 0, reste = (/** @type {number} */ f) => semainesEntre(f, e);
     garde.textContent = !e ? '' : reste(x.fin.apres) < 0 ? D.objectifMordu(jm(e)) : D.objectif(jm(e), reste(x.fin.apres), reste(x.fin.avant)); garde.hidden = !e;
   };
   dessiner();
@@ -41,8 +41,8 @@ export function panneauDecaler(id, apres) {
       /** Pour « Annuler » : chaque élément tel qu'il était. */
       const avant = x.changements.map(({ el, valeurs }) => ({ id: el.id, valeurs: Object.fromEntries(Object.keys(valeurs).map(k => [k, lire(el, k, k === 'exceptions' ? {} : k === 'cle' ? '' : 0)])) }));
       const c = coffre.trouver(id), trace = c ? /** @type {unknown[]} */ (lire(c, 'decalages', [])) : [];
-      for (const { el, valeurs } of x.changements) await changer(coffre.trouver(el.id) ?? el, { ...valeurs, ...(el.id === id ? { decalages: [...trace, { date: Date.now(), semaines: x.n, depuis: x.depuis }] } : {}) });
+      await ensemble(async () => { for (const { el, valeurs } of x.changements) await changer(coffre.trouver(el.id) ?? el, { ...valeurs, ...(el.id === id ? { decalages: [...trace, { date: Date.now(), semaines: x.n, depuis: x.depuis }] } : {}) }); });
       apres();
-      message(D.fait(x.n), { annuler: async () => { for (const y of avant) { const el = coffre.trouver(y.id); if (el) await changer(el, { ...y.valeurs, ...(y.id === id ? { decalages: trace } : {}) }); } apres(); } });
+      message(D.fait(x.n), { annuler: async () => { await ensemble(async () => { for (const y of avant) { const el = coffre.trouver(y.id); if (el) await changer(el, { ...y.valeurs, ...(y.id === id ? { decalages: trace } : {}) }); } }); apres(); } });
     } } }, D.decaler))]);
 }

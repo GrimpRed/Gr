@@ -4,7 +4,7 @@
 import { h, afficher, message, panneau } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer, supprimer } from '../session.js';
+import { ajouter, changer, ensemble, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import * as PL from '../noyau/plan.js';
 import * as R from '../noyau/recos.js';
@@ -32,8 +32,10 @@ export const finsADecider = () => mesCycles().map(c => ({ c, verts: tousVerts(c)
 export async function rouvrir(id) {
   const c = coffre.trouver(id), r = c && PL.rouvrirCycle(c, coffre.tous());
   if (!c || !r) return -1;
-  await changer(c, r.valeurs);
-  for (const p of r.reviennent) await changer(p, { supprime: false });
+  await ensemble(async () => {
+    await changer(c, r.valeurs);
+    for (const p of r.reviennent) await changer(p, { supprime: false });
+  });
   return r.reviennent.length;
 }
 
@@ -59,9 +61,11 @@ export function ecranFinCycle(racine, id, retour, etat = { semaines: 1, raison: 
   const chevauche = etat.choix === 'prolonger' ? mesCycles().filter(y => y.id !== id && PL.genreCycle(y) !== 'passe' && Number(lire(y, 'debut', 0)) < PL.plusJours(debut, 7 * semainesApres) && PL.finCycle(y) > fin) : [];
   /** Arrêter là : le cycle est daté, et ce qui restait prévu part du plan. */
   const arreter = async () => {
-    await changer(coffre.trouver(id) ?? c, { termine: Date.now() });
-    const reste = PL.quiPartent(prevuesDu(c), mesSeances());
-    if (reste.length) await supprimer(reste);
+    await ensemble(async () => {
+      await changer(c, { termine: Date.now() });
+      const reste = PL.quiPartent(prevuesDu(c), mesSeances());
+      if (reste.length) await supprimer(reste);
+    });
   };
   const arrete = () => etat.choix === 'terminer' || etat.choix === 'pause' || (etat.choix === 'continuer' && Date.now() < PL.plusJours(fin, -7));
   // 1.5.3 (R38) : dire combien de séances partent, et lesquelles, avant qu'elles partent
@@ -79,17 +83,21 @@ export function ecranFinCycle(racine, id, retour, etat = { semaines: 1, raison: 
     if (!k) return;
     /** @type {import('../noyau/recos.js').Decision} */
     const d = { choix: k, semaines: avecDuree ? etat.semaines : 0, raison: etat.raison.trim(), date: Date.now() };
-    await changer(coffre.trouver(id) ?? c, { decisions: [...R.decisionsDe(c), d] });
+    const decider = () => changer(c, { decisions: [...R.decisionsDe(c), d] });
     if (k === 'prolonger') {
-      const phases = R.phasesProlongees(e.phases, semainesApres - e.semaines), n = await changer(coffre.trouver(id) ?? c, { semaines: semainesApres, phases, termine: 0 });
-      const r = PL.planifier(PL.brouillonDe(n), prevuesDu(n), mesSeances(), Date.now(), defautDe(PL.brouillonDe(n)), Number(lire(c, 'termine', 0)) ? null : PL.brouillonDe(c));   // AU4
-      for (const v of r.creer) await ajouter('prevue', { ...v, cycle: id });
+      await ensemble(async () => {
+        await decider();
+        const phases = R.phasesProlongees(e.phases, semainesApres - e.semaines), n = await changer(coffre.trouver(id) ?? c, { semaines: semainesApres, phases, termine: 0 });
+        const r = PL.planifier(PL.brouillonDe(n), prevuesDu(n), mesSeances(), Date.now(), defautDe(PL.brouillonDe(n)), Number(lire(c, 'termine', 0)) ? null : PL.brouillonDe(c));   // AU4
+        for (const v of r.creer) await ajouter('prevue', { ...v, cycle: id });
+      });
       message(F.prolonge(jour(PL.plusJours(debut, 7 * semainesApres - 1)))); retour(); return;
     }
-    if (k === 'pause') { await arreter(); retour(); message(F.pauseOk(jour(PL.plusJours(d.date, 7 * d.semaines))), { annuler }); return; }
-    if (k === 'terminer') { await arreter(); retour(); message(F.termine, { annuler }); return; }
+    const arret = () => ensemble(async () => { await decider(); await arreter(); });
+    if (k === 'pause') { await arret(); retour(); message(F.pauseOk(jour(PL.plusJours(d.date, 7 * d.semaines))), { annuler }); return; }
+    if (k === 'terminer') { await arret(); retour(); message(F.termine, { annuler }); return; }
     // continuer : la dernière semaine va au bout ; avant, le cycle s'arrête aujourd'hui
-    if (Date.now() < PL.plusJours(fin, -7)) await arreter();
+    if (Date.now() < PL.plusJours(fin, -7)) await arret(); else await decider();
     const suivant = mesCycles().find(y => y.id !== id && PL.genreCycle(y) !== 'passe' && Number(lire(y, 'debut', 0)) >= debut);
     message(F.continuer);
     if (!suivant) assistant(racine, retour); else if (lire(suivant, 'aConstruire', false)) assistant(racine, retour, { cycle: suivant, etape: 0 }); else ficheCycle(racine, suivant.id, retour);

@@ -23,6 +23,7 @@ import { seancePassee } from './journal.js';
 import { iso } from './prevue.js';
 import { listeVoir } from './filtres.js';
 import { colonnes } from './graphes.js';
+import { tailleCotes } from './moments.js';
 import { ecranMontrer } from './montrer.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
@@ -182,10 +183,9 @@ export const vueMemoire = { vue: /** @type {'saison'|'carriere'} */ ('saison'), 
 let brouillon = null;
 let brouillonLu = -1;
 
-const coteTexte = (/** @type {Resume['meilleures'][number]} */ m) => X.cote(m.d === 'voie' ? T.seance.activites.voie : T.seance.activites.bloc, m.falaise, m.eq);
 /** Rang d'une cote, gardé simple : la position dans l'échelle commune. @param {Resume['meilleures'][number]} m */
 const rangDe = (m) => rang(m.d, m.eq);
-const pilules = (/** @type {Resume['meilleures']} */ l, court = false) => l.map(m => h('span.pilule-act', { class: m.falaise ? 'falaise' : m.d }, court ? m.eq : coteTexte(m)));
+const pilules = (/** @type {Resume['meilleures']} */ l) => l.map(m => h('span.pilule-act', { class: m.falaise ? 'falaise' : m.d }, m.eq));
 /** Les séances d'une période, comptées par activité, dans l'ordre des couleurs. @param {Resume} r @returns {Array<[string, number]>} */
 function parActivite(r) {
   const ordre = [...mesActivites().map(a => a.cle), 'tests', 'competition'], n = (/** @type {string} */ k) => r.activites.filter(a => a === k).length;
@@ -194,10 +194,12 @@ function parActivite(r) {
 const legende = (/** @type {Resume} */ r) => h('div.legende-stat', ...[...mesActivites().map(a => a.cle), 'tests', 'competition'].filter(k => r.activites.includes(k)).map(k => h('span', h('span.carre', { class: classeAct(k) }), nomAct(k))));
 
 /** La grande carte d'une période : son nom (avec ‹ ›), trois chiffres, la meilleure cote. @param {string} titre @param {Resume} r @param {{avant: (() => void)|null, apres: (() => void)|null}|null} [nav] */
-const cartePeriode = (titre, r, nav) => h('section.carte.carte-auber.carte-periode', { 'data-nom': 'periode' },
+const cartePeriode = (titre, r, nav) => h('section.carte.carte-auber.carte-periode.relief', { 'data-nom': 'periode' },
   h('div.tete-periode', nav && (nav.avant ? h('button.btn.petit-btn.fleche-nav', { 'aria-label': X.precedente, on: { click: nav.avant } }, '‹') : h('span.place-fleche')), h('b.titre-periode', titre), nav && (nav.apres ? h('button.btn.petit-btn.fleche-nav', { 'aria-label': X.suivante, on: { click: nav.apres } }, '›') : h('span.place-fleche'))),
-  h('div.chiffres-periode', h('span', h('b', String(r.seances)), h('span', X.chSeances(r.seances))), h('span', h('b', X.heures(r.temps)), h('span', X.chTemps)), h('span', h('b', `${r.moments.length} ★`), h('span', X.chMoments(r.moments.length)))),
-  r.meilleures.length > 0 && h('div.meilleures', h('span', X.meilleureTenue), ...pilules(r.meilleures)),
+  // 1.8 : les meilleures cotes tenues en grand, sur une ligne ; sans cote tenue, les séances
+  r.meilleures.length > 0 && h('span.sur-cotes', X.meilleureTenue(r.meilleures.length)),
+  r.meilleures.length > 0 && h('div.cotes-roi', { style: `--cote:${tailleCotes(r.meilleures.map(m => m.eq))}px` }, ...r.meilleures.map(m => h('span', h('b', m.eq), X.ou(m.d === 'voie' ? T.seance.activites.voie : T.seance.activites.bloc, m.falaise)))),
+  h('div.chiffres-periode', { class: r.meilleures.length ? '' : 'sans-cote' }, h('span', { class: r.meilleures.length ? '' : 'roi' }, h('b', String(r.seances)), h('span', X.chSeances(r.seances))), h('span', h('b', X.heures(r.temps)), h('span', X.chTemps)), h('span', h('b', `${r.moments.length} ★`), h('span', X.chMoments(r.moments.length)))),
   (r.competitions > 0 || r.entrees > 0) && h('span', X.aussi(r.competitions, r.entrees)));
 /** « Ce que j'en garde ». @param {HTMLElement} racine @param {Array<{id: string, texte: string, titre: string, t: number}>} l @param {() => void} retour */
 const carteGardes = (racine, l, retour) => l.length > 0 && h('section.carte', { 'data-nom': 'gardes' }, h('h2', X.ceQueJeGarde), ...[...l].reverse().slice(0, 6).map(g => h('button.ligne-signe', { on: { click: () => ficheEntree(racine, g.id, retour) } }, h('span.lib', h('span.garde', `« ${g.texte} »`), h('span.petit', `${g.titre} · ${date(g.t, { day: 'numeric', month: 'short', year: 'numeric' })}`)), h('span.fleche', '›'))));
@@ -258,8 +260,8 @@ export function pageBilans(racine, nav) {
     const c = mois.find(x => x.k === v.mois) ?? mois.filter(x => !M.resumeVide(x.r)).at(-1) ?? mois[mois.length - 1];
     return [voir, carte,
       h('section.carte', { 'data-nom': 'mois-par-mois' }, h('h2', X.moisParMois),
-        colonnes(mois.map(x => ({ k: x.k, lib: date(x.de, { month: 'short' }), total: x.r.seances ? String(x.r.seances) : '', parts: parActivite(x.r), aria: `${date(x.de, { month: 'long', year: 'numeric' })} : ${X.ligne(x.r.seances, X.heures(x.r.temps))}` })), c.k, k => { v.mois = k; ici(); }), legende(r),
-        h('div.detail-periode', { 'data-mois': c.k }, h('div.tete-detail', h('b', majuscule(date(c.de, { month: 'long' }))), h('span', X.ligne(c.r.seances, X.heures(c.r.temps))), ...pilules(c.r.meilleures.filter(x => !x.falaise).slice(0, 1), true)),
+        colonnes(mois.map(x => ({ k: x.k, lib: mois.length >= 7 ? date(x.de, { month: 'long' }).slice(0, 1).toUpperCase() : date(x.de, { month: 'short' }), total: x.r.seances ? String(x.r.seances) : '', parts: parActivite(x.r), aria: `${date(x.de, { month: 'long', year: 'numeric' })} : ${X.ligne(x.r.seances, X.heures(x.r.temps))}` })), c.k, k => { v.mois = k; ici(); }), legende(r),
+        h('div.detail-periode', { 'data-mois': c.k }, h('div.tete-detail', h('b', majuscule(date(c.de, { month: 'long' }))), h('span', X.ligne(c.r.seances, X.heures(c.r.temps))), ...pilules(c.r.meilleures.filter(x => !x.falaise).slice(0, 1))),
           ...lignesSemaines(c.de, Math.min(c.a, maintenant + 1), nav.versSemaine))),
       carteMoments(racine, T.carnet.momentsForts, r.moments, ici, { day: 'numeric', month: 'long' }), carteGardes(racine, r.gardes, ici),
       versBilan(racine, ici, { periode: 'saison', nom: s.nom })];
@@ -284,8 +286,8 @@ export function pageBilans(racine, nav) {
     cartePeriode(X.depuisDate(date(debut, { month: 'long', year: 'numeric' })), { ...tout[0], seances: somme(r => r.seances), temps: somme(r => r.temps), competitions: somme(r => r.competitions), entrees: somme(r => r.entrees), moments, meilleures }),
     !ouvert && h('p.petit', { role: 'status', style: 'margin:0' }, X.enCours),
     h('section.carte', { 'data-nom': 'saison-par-saison' }, h('h2', X.saisonParSaison),
-      colonnes(l.slice(-8).map(([n, r]) => ({ k: String(n), lib: nomSaison(n), total: r.seances ? String(r.seances) : '', parts: parActivite(r), aria: `${T.plan.saisonDe(nomSaison(n))} : ${X.ligne(r.seances, X.heures(r.temps))}` })), String(c[0]), k => { v.saisonVue = Number(k); ici(); }),
-      h('div.detail-periode', { 'data-saison': String(c[0]) }, h('div.tete-detail', h('b', nomSaison(c[0])), h('span', X.ligne(c[1].seances, X.heures(c[1].temps))), ...pilules(c[1].meilleures.filter(x => !x.falaise).slice(0, 1), true)),
+      colonnes(l.slice(-8).map(([n, r]) => ({ k: String(n), lib: l.length > 4 ? `’${String(n).slice(-2)}` : nomSaison(n), total: r.seances ? String(r.seances) : '', parts: parActivite(r), aria: `${T.plan.saisonDe(nomSaison(n))} : ${X.ligne(r.seances, X.heures(r.temps))}` })), String(c[0]), k => { v.saisonVue = Number(k); ici(); }),
+      h('div.detail-periode', { 'data-saison': String(c[0]) }, h('div.tete-detail', h('b', nomSaison(c[0])), h('span', X.ligne(c[1].seances, X.heures(c[1].temps))), ...pilules(c[1].meilleures.filter(x => !x.falaise).slice(0, 1))),
         h('button.ligne-periode', { 'data-nom': 'voir-saison', on: { click: () => { Object.assign(v, { vue: 'saison', saison: c[0], mois: '', tous: false }); ici(); } } }, h('b.quoi', X.voirSaison), h('span.fleche', '›')))),
     carteMoments(racine, X.grandesEtapes, moments, ici, { month: 'long', year: 'numeric' }), carteGardes(racine, tout.flatMap(r => r.gardes), ici),
     versBilan(racine, ici, { periode: 'saison', nom: c[0] })];

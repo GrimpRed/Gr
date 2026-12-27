@@ -4,8 +4,9 @@
 
 import { h, afficher, panneau, message, picto } from './dom.js';
 import { T } from '../textes.js';
+import { finDe } from '../noyau/calculs.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer, supprimer } from '../session.js';
+import { ajouter, changer, seanceEnCours, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { minuit, etapesDe } from '../noyau/plan.js';
 import { avecSeance } from '../noyau/retirer.js';
@@ -33,6 +34,8 @@ const nomLigne = (n) => n === CLE_AUTO ? X.auto : n;
  * @param {Element} [prevue]
  */
 export async function nouvelleJourneeTests(prevue) {
+  // 1.7.1 (AC27, trouvé par le robot) : une seule séance ouverte à la fois ; on revient à celle qui court
+  const ouverte = seanceEnCours(); if (ouverte) { message(T.dejaEnCours); return ouverte; }
   const connus = mesTests();
   const prevus = prevue ? etapesDe(prevue).map(e => memeNom(e, X.auto) ? CLE_AUTO : connus.find(t => memeNom(t.nom, e))?.nom ?? '').filter(Boolean) : [];
   preparerSon();
@@ -162,7 +165,7 @@ export function ecranTests(racine, id, nav) {
       h('p.petit', { style: 'margin:0' }, X.aide)),
     h('div.bas.rangee', b.repos,
       h('button.btn.douleur', { on: { click: () => panneauDouleur(id) } }, picto(ICO.eclair, { taille: 18, plein: true, trait: 1.5 }), S.douleur),
-      h('button.btn.principal', { 'data-nom': 'fin-tests', on: { click: async () => { b.arreter(); sessionStorage.removeItem(cleChrono); await changer(coffre.trouver(id) ?? seance, { fin: Date.now() }); nav.bilan(id); } } }, X.fin))));
+      h('button.btn.principal', { 'data-nom': 'fin-tests', on: { click: async () => { b.arreter(); sessionStorage.removeItem(cleChrono); const s = coffre.trouver(id) ?? seance; await changer(s, finDe(s)); nav.bilan(id); } } }, X.fin))));
 }
 
 /** Les résultats d'une journée tests (séance passée, bilan). @param {string} idSeance */

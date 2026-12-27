@@ -2,12 +2,31 @@
 // Le texte passe toujours par textContent (jamais innerHTML) : aucun risque
 // d'injection, même avec un nom de salle bizarre.
 
-import { signeDe } from './signes.js';
-
 /**
  * @typedef {Record<string, unknown> & {class?: string, style?: string, on?: Record<string, (e: any) => void>}} Attributs
  * @typedef {Node|string|number|null|undefined|false} Enfant
  */
+
+/** Le temps au bout duquel un bouton répond de nouveau, même si son action n'a pas fini (un fichier à choisir, par exemple). */
+const ATTENTE_MAX_MS = 4000;
+/**
+ * 1.7.1 (AC7) : tant que l'action d'un bouton n'a pas fini d'écrire, un deuxième toucher ne la relance pas (deux cycles, deux
+ * passages). Une action immédiate (+, −, un choix) n'attend rien.
+ * @param {(e: any) => any} f
+ */
+export function uneFois(f) {
+  let depuis = 0;
+  return function (/** @type {any} */ e) {
+    const t = Date.now();
+    if (depuis && t - depuis < ATTENTE_MAX_MS) return;
+    depuis = 0;
+    const r = f(e);
+    if (typeof r?.then !== 'function') return;
+    depuis = t;
+    const fini = () => { if (depuis === t) depuis = 0; };
+    r.then(fini, (/** @type {unknown} */ x) => { fini(); throw x; });   // l'erreur continue : l'aide la note
+  };
+}
 
 /**
  * @param {string} balise  ex. 'button.btn.principal'
@@ -22,7 +41,7 @@ export function h(balise, attrs, ...enfants) {
   if (attrs && typeof attrs === 'object' && !(attrs instanceof Node) && !Array.isArray(attrs)) {
     for (const [k, v] of Object.entries(attrs)) {
       if (v === undefined || v === null || v === false) continue;
-      if (k === 'on') for (const [ev, f] of Object.entries(/** @type {Record<string, any>} */ (v))) el.addEventListener(ev, f);
+      if (k === 'on') for (const [ev, f] of Object.entries(/** @type {Record<string, any>} */ (v))) el.addEventListener(ev, ev === 'click' && typeof f === 'function' ? uneFois(f) : f);
       else if (k === 'class') el.className += (el.className ? ' ' : '') + v;
       else if (k === 'style') el.setAttribute('style', String(v));
       else if (k in el && typeof v !== 'string') /** @type {any} */ (el)[k] = v;
@@ -32,39 +51,9 @@ export function h(balise, attrs, ...enfants) {
     enfants.unshift(/** @type {Enfant} */ (attrs));
   }
   ajouter(el, enfants);
-  if (nom === 'h2' || classes.includes('ligne-titre-carte') || classes.includes('tete-stat')) poserSigne(el);
   return el;
 }
 
-/**
- * Le signe d'un titre de section (1.7, R44, toile page 33) : un rond prune, et un trait qui en sort, passe sous le titre et
- * continue un peu après lui. La feuille de style ne les montre que pour le titre d'une carte ou d'une section.
- * @param {HTMLElement} el
- */
-function poserSigne(el) {
-  let mot = /** @type {HTMLElement|null} */ (el.tagName === 'H2' ? null : el.querySelector(':scope > b'));
-  if (el.tagName === 'H2') { const t = el.firstChild; if (!t?.textContent || t.nodeType !== 3) return; mot = document.createElement('span'); t.replaceWith(mot); mot.append(t); }
-  if (!mot?.textContent) return;
-  const signe = h('span.signe-titre', { 'aria-hidden': 'true' }, picto(signeDe(mot.textContent), { taille: 17, trait: 2.2 }));
-  souligner(mot);
-  el.prepend(signe);
-}
-/** Le trait sous un titre, et le raccord avec son rond. @param {HTMLElement} mot */
-function souligner(mot) {
-  mot.classList.add('mot-titre');
-  const svg = document.createElementNS(SVG, 'svg'), p = document.createElementNS(SVG, 'path');
-  svg.setAttribute('viewBox', '0 0 34 20'); p.setAttribute('d', 'M5.1 12.5C3.5 14.9 10 17 30 17V20H-6V12.5Z'); svg.append(p);
-  const trait = document.createElement('span'); trait.className = 'trait-titre'; trait.setAttribute('aria-hidden', 'true'); trait.append(svg);
-  mot.append(trait);
-}
-/** Un titre de section hors d'une carte, ou avec un signe choisi. @param {string} titre @param {string} [ico] @param {...Enfant} droite */
-export function titreRond(titre, ico, ...droite) {
-  const mot = h('span', titre); souligner(mot);
-  const el = document.createElement('h2'); el.className = 'titre-rond';
-  el.append(h('span.signe-titre', { 'aria-hidden': 'true' }, picto(ico || signeDe(titre), { taille: 17, trait: 2.2 })), mot);
-  ajouter(el, droite);
-  return el;
-}
 /** Une ligne avec un signe, dans une carte. @param {string} ico @param {string} lib @param {Enfant} sous @param {() => void} f @param {{nom?: string, droite?: Enfant}} [o] */
 export const ligneSigne = (ico, lib, sous, f, o = {}) => h('button.ligne-signe', { 'data-nom': o.nom, on: { click: f } }, h('span.signe-ligne', { 'aria-hidden': 'true' }, picto(ico, { taille: 17, trait: 2.2 })),
   h('span.lib', h('b', lib), sous ? h('span.petit', sous) : null), o.droite, h('span.fleche', { 'aria-hidden': 'true' }, '›'));
@@ -270,7 +259,8 @@ export function message(texte, o = {}) {
   const m = h('div.message', { role: 'status' }, h('span', texte),
     o.annuler && h('button.annuler-message', { on: { click: async () => { fin(); await o.annuler?.(); } } }, 'Annuler'));
   const placer = () => {
-    const bas = [...document.querySelectorAll('.bas, .onglets, .panneau')].filter(e => e instanceof HTMLElement && e.getClientRects().length > 0 && !m.contains(e));
+    // 1.8 (ST9) : aussi les boutons du minuteur, sauf téléphone couché, où ils sont en haut
+    const bas = [...document.querySelectorAll('.bas, .onglets, .panneau, .boutons-marche')].filter(e => e instanceof HTMLElement && e.getClientRects().length > 0 && !m.contains(e) && !(e.matches('.boutons-marche') && e.getBoundingClientRect().top < window.innerHeight / 2));
     const haut = Math.min(window.innerHeight, ...bas.map(e => e.getBoundingClientRect().top));
     m.style.bottom = `${Math.max(16, window.innerHeight - haut + 10)}px`;
   };

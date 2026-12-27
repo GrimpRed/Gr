@@ -24,18 +24,6 @@ export const ICO = {
   eclair: 'M13 3L5 14h6l-1 7 8-11h-6z'
 };
 
-/**
- * Grande tuile : pictogramme rond, titre, une info (chiffre clé ou phrase), ouvre une page.
- * @param {{teinte: string, ico: string, titre: string, grand?: string|Node, sous?: string, plein?: boolean, alerte?: boolean, bas?: Node[]|Node, onclick: () => void, nom?: string}} o
- */
-export function grandeTuile(o) {
-  return h('button.grande-tuile', { class: [o.plein ? 'pleine' : '', o.alerte ? 'alerte' : ''].filter(Boolean).join(' '), style: `--t:${o.teinte}`, 'data-nom': o.nom, on: { click: o.onclick } },
-    h('span.tete-tuile', h('span.rond', picto(o.ico, { taille: 18 })), h('b.titre-tuile', o.titre)),
-    o.grand !== undefined && o.grand !== '' && (typeof o.grand === 'string' ? h('b.grand-tuile', o.grand) : o.grand),
-    o.sous && h('span.sous', o.sous),
-    o.bas && h('span.bas-tuile', o.bas));
-}
-
 /** Petits ronds de couleur en bas d'une tuile (G5) : une lettre sur sa couleur. @param {Array<{lettre: string, fond: string, encre?: string}>} l */
 export const pastilles = (l) => l.slice(0, 7).map(x => h('span.pastille', { style: `background:${x.fond};color:${x.encre ?? 'var(--encre-fixe)'}` }, x.lettre));
 
@@ -55,22 +43,7 @@ export function crayon(aria, f) {
 export const drapeau = () => h('span.drapeau', { 'aria-hidden': 'true' }, picto(ICO.drapeau, { taille: 15, trait: 2.4 }));
 
 /**
- * Carte teintée (sections de Grimpe) : contour et en-tête de la teinte, pictogramme rond.
- * @param {string} t teinte @param {string} ico @param {string} titre @param {string} droite @param {...(Node|string|false|null|undefined)} corps
- */
-export function carteT(t, ico, titre, droite, ...corps) {
-  return h('section.carte-t', { style: `--t:${t}` },
-    h('div.tete-t', h('span.rond', picto(ico, { taille: 17 })), h('b', titre), h('span.droite', droite)), h('div.corps-t', ...corps));
-}
-
-/** Segment de période des détails d'Évolution (Q86) : 4 sem. · 8 sem. · 6 mois. @param {number} semaines @param {(n: number) => void} choisir */
-export function segPeriode(semaines, choisir) {
-  return h('div.segments', { role: 'group', 'aria-label': 'Période' },
-    ...(/** @type {Array<[number, string]>} */ ([[4, '4 sem.'], [8, '8 sem.'], [26, '6 mois']])).map(([n, l]) => h('button', { 'aria-pressed': String(semaines === n), on: { click: () => choisir(n) } }, l)));
-}
-
-/**
- * 1.5.3 (R39, toile page 31, V1) : changer de page. Une barre claire posée au bas du bandeau, la page choisie en sarcelle ;
+ * 1.5.3 (R39, toile page 31, V1) : changer de page. Depuis la 1.8, dans le bandeau, à la largeur des cartes, la page choisie en vert ;
  * elle reste en haut quand on descend. À mettre en dernier dans l'en-tête, avec la classe « avec-barre ».
  * @param {string} aria @param {string} nom @param {Array<[string, string]>} pages @param {string} choisie @param {(k: string) => void} aller
  */

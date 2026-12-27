@@ -5,7 +5,7 @@
 import { h, afficher, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
-import { ajouter, changer } from '../session.js';
+import { ajouter, changer, ensemble } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { JOUR } from '../noyau/calculs.js';
 import { INCLINAISONS } from '../noyau/echelles.js';
@@ -218,15 +218,17 @@ export function ecranAppliquer(racine, retour, r) {
     h('p.petit', { style: 'margin:0' }, X.rienAvant)
   ].filter(x => x instanceof Node));
   const enregistrer = async () => {
-    for (const x of etats) {
-      const v = { duree: x.duree.apres, effort: x.effort.apres, etapes: x.etapes.map(e => e.texte).filter(Boolean) };
-      if (!x.p) { await ajouter('prevue', { activite: x.act, source: 'moi', coach: '', titre: x.titre, consigne: '', planB: '', salle: '', ...v, jour: x.jour.apres }); continue; }
-      const p = coffre.trouver(x.p.id) ?? x.p, bouge = x.jour.apres !== x.jour.avant;
-      const change = r.code !== 'collees' && JSON.stringify(v.etapes) !== JSON.stringify(PL.etapesDe(p));
-      // 1.6 : une étape changée à la main fait une séance en texte
-      await changer(p, { ...(r.code === 'collees' ? {} : { ...v, allegee: true, ...(change && /** @type {unknown[]} */ (lire(p, 'parties', [])).length ? { parties: [] } : {}) }), ...(bouge ? { jour: x.jour.apres, deplacee: true } : {}) });
-    }
-    await noter(r, t, 'appliquee');
+    await ensemble(async () => {
+      for (const x of etats) {
+        const v = { duree: x.duree.apres, effort: x.effort.apres, etapes: x.etapes.map(e => e.texte).filter(Boolean) };
+        if (!x.p) { await ajouter('prevue', { activite: x.act, source: 'moi', coach: '', titre: x.titre, consigne: '', planB: '', salle: '', ...v, jour: x.jour.apres }); continue; }
+        const p = coffre.trouver(x.p.id) ?? x.p, bouge = x.jour.apres !== x.jour.avant;
+        const change = r.code !== 'collees' && JSON.stringify(v.etapes) !== JSON.stringify(PL.etapesDe(p));
+        // 1.6 : une étape changée à la main fait une séance en texte
+        await changer(p, { ...(r.code === 'collees' ? {} : { ...v, allegee: true, ...(change && /** @type {unknown[]} */ (lire(p, 'parties', [])).length ? { parties: [] } : {}) }), ...(bouge ? { jour: x.jour.apres, deplacee: true } : {}) });
+      }
+      await noter(r, t, 'appliquee');
+    });
     message(X.appliqueeOk); retour();
   };
   dessiner();
