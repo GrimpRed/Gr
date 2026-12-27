@@ -37,7 +37,7 @@ export function grandeTuile(o) {
 }
 
 /** Petits ronds de couleur en bas d'une tuile (G5) : une lettre sur sa couleur. @param {Array<{lettre: string, fond: string, encre?: string}>} l */
-export const pastilles = (l) => l.slice(0, 7).map(x => h('span.pastille', { style: `background:${x.fond};color:${x.encre ?? 'var(--sur-gp)'}` }, x.lettre));
+export const pastilles = (l) => l.slice(0, 7).map(x => h('span.pastille', { style: `background:${x.fond};color:${x.encre ?? 'var(--encre-fixe)'}` }, x.lettre));
 
 /** Les 7 jours (H7) : lettre, puis un point de la couleur de l'activité ; jour sans activité en gris. @param {string[]} couleurs lundi d'abord, '' = rien */
 export function septJours(couleurs) {
@@ -77,6 +77,8 @@ export function segPeriode(semaines, choisir) {
 export const barrePages = (aria, nom, pages, choisie, aller) => h('div.barre-pages', { role: 'group', 'aria-label': aria, 'data-nom': nom },
   ...pages.map(([k, lib]) => h('button', { 'aria-pressed': String(k === choisie), on: { click: () => aller(k) } }, lib)));
 
+/** Ouvrir une section avant d'afficher son écran. @param {string} cle */
+export const ouvrirSection = (cle) => { OUVERTES.add(cle); };
 /** Sections ouvertes (G1), gardées tant que l'app tourne. */
 const OUVERTES = new Set(['infos:moi']);
 /**

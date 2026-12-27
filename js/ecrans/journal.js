@@ -13,7 +13,7 @@ import { passagesDe, panneauDouleur } from './seance.js';
 import { ecranBilan } from './bilan.js';
 import { carteResultats } from './tests.js';
 import { zoneCote } from './monjour.js';
-import { activiteDe, activitesProposees, affiche, choixActivite, classeAct, nomAct } from './plancommun.js';
+import { lettreAct, activiteDe, activitesProposees, affiche, choixActivite, classeAct, nomAct } from './plancommun.js';
 import { carteDoigts } from './doigts.js';
 import { detailsSeance } from '../noyau/activites.js';
 import { ficheCompetition } from './competition.js';
@@ -96,7 +96,7 @@ export function seancePassee(racine, id, retour, o = {}) {
     h('div.contenu',
       // Q61 : en-tête à la couleur de l'activité
       h('section.entete-act', { class: classeAct(act) },
-        h('span.ligne-titre', h('span.pilule-claire', { class: falaise ? 'dehors' : '' }, `${nomAct(act)}${falaise ? ` · ${T.falaise.falaise.toLowerCase()}` : ''}`),
+        h('span.ligne-titre', lettreAct(act), h('b.lib', `${nomAct(act)}${falaise ? ` · ${T.falaise.falaise.toLowerCase()}` : ''}`),
           h('span.petit', [date(Number(lire(s, 'debut', 0)), { weekday: 'short', day: 'numeric', month: 'short' }), `${heure(Number(lire(s, 'debut', 0)))} – ${heure(Number(lire(s, 'fin', 0)))}`, salle ? String(lire(salle, 'nom', '')) : ''].filter(Boolean).join(' · '))),
         h('span.petit', [hm(r.duree), ...detailsSeance(s, activiteDe(act)), lire(s, 'effort', 0) ? J.effortSur10(Number(lire(s, 'effort', 0))) : '', lire(s, 'etoile', false) ? `★ ${J.momentFort}` : ''].filter(Boolean).join(' · '))),
       act === 'tests' && carteResultats(id),

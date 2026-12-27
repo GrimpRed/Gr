@@ -1,4 +1,4 @@
-// Moi › Coachs (Gᴿ 1.4, Q242, Q270, Q406 à Q409, toile page 27, Co1 à Co3) : les périodes, trois côte à côte, ce qui
+// Data › Mes coachs (Gᴿ 1.4, Q242, Q270, Q406 à Q409, toile page 27, Co1 à Co3) : les périodes, trois côte à côte, ce qui
 // fausse la comparaison, et la fiche de chaque coach. Des faits, jamais un verdict. Le ressenti et « Ma note » restent
 // dans l'app : ils n'entrent ni dans un fichier partagé, ni dans le bilan PDF.
 
@@ -46,9 +46,8 @@ export function ecranCoachs(racine, retour) {
   const ici = () => ecranCoachs(racine, retour);
   touteLaCarriere('[data-nom="coachs"]', ici);
   const l = lesPeriodes(), coachs = mesCoachs();
-  const compter = mesPeriodes().length;
   afficher(racine, h('section.ecran', { 'data-nom': 'coachs', 'data-ecran': 'coachs' },
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', C.titre), h('span.sous-titre', C.nPeriodes(compter))),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', C.titre),
       h('button.icone', { 'aria-label': C.nouvelle, 'data-nom': 'nouvelle-periode', on: { click: () => panneauPeriode({}, ici) } }, '+')),
     h('div.contenu',
       !l.length && h('section.vide', h('b', C.vide), h('span', C.videAide), h('button.btn.principal', { on: { click: () => panneauPeriode({}, ici) } }, C.ajouterPeriode)),
@@ -90,27 +89,28 @@ function cartesComparaison(l, ici) {
   const dg = String(lire(/** @type {any} */ (monProfil() ?? { champs: {} }), 'debutGrimpe', '')), debutGrimpe = /^\d{4}-\d{2}$/.test(dg) ? depuisIso(`${dg}-01`) : 0;
   const donnees = { bloc: x.chrono('bloc', 'salle'), voie: x.chrono('voie', 'salle'), faits: x.faits, prevues: mesPrevues(), mesures, episodes: mesEpisodes(), cycles: mesCycles(), debutGrimpe, test, toutes: l };
   const fs = ps.map(p => ({ p, f: K.faitsPeriode(p, donnees) }));
-  const L = C.lignes;
-  /** @param {string} nom @param {string} lib @param {(f: ReturnType<typeof K.faitsPeriode>) => string|null|Array<Node|string>} f @param {() => void} [toucher] */
-  const ligne = (nom, lib, f, toucher) => {
+  const L = C.lignes, colonne = (/** @type {number} */ i) => fs[i].p.enCours ? 'encours' : '';
+  /** @param {string} nom @param {string} lib @param {(f: ReturnType<typeof K.faitsPeriode>) => string|null|Array<Node|string>} f */
+  const ligne = (nom, lib, f) => {
     const vals = fs.map(y => f(y.f));
     if (vals.every(v => v === null)) return null;
-    return h('div.ligne-comparer', { role: 'row', 'data-ligne': nom }, h('span.lib', { role: 'rowheader' }, toucher ? h('button.lien-test', { on: { click: toucher } }, lib, ' ›') : lib), ...vals.map(v => h('span.valeur', { role: 'cell' }, ...(v === null ? ['—'] : Array.isArray(v) ? v : [v]))));
+    return h('div.ligne-comparer', { role: 'row', 'data-ligne': nom }, h('span.lib', { role: 'rowheader' }, lib), ...vals.map((v, i) => h('span.valeur', { role: 'cell', class: colonne(i) }, h('b', ...(v === null ? ['—'] : Array.isArray(v) ? v.slice(0, 1) : [v])), h('span.petit', { 'aria-hidden': 'true' }, lib), Array.isArray(v) && v.slice(1))));
   };
   const niveau = (/** @type {{crans: number, parMois: number, courte: boolean}|null} */ n) => n && [C.crans(n.crans), h('span.petit', { class: n.courte ? 'gris' : '' }, C.parMois(`${n.parMois < 0 ? '−' : ''}${un(Math.abs(n.parMois))}`))];
   const pct = (/** @type {number} */ v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}\u00A0%`;
   const avecValeurs = tests.filter(t => valeurs(t.nom, mesures).length > 1);
   const choisirTest = () => panneau(C.choisirTest, fermer => [h('div.lignes', ...avecValeurs.map(t => h('button.ligne', { 'aria-pressed': String(t.nom === test?.nom), on: { click: () => { etat.test = t.nom; fermer(); ici(); } } }, h('span.lib', t.nom), t.nom === test?.nom && h('span.val', '✓'))))]);
   const table = h('div.comparer', { role: 'table', 'aria-label': C.coteACote, style: `--n:${ps.length}` },
-    h('div.ligne-comparer.noms', { role: 'row' }, h('span', { role: 'columnheader' }), ...ps.map(p => h('b', { role: 'columnheader', class: `t-${teinteDe(p.coach)}` }, nomPeriode(p), ps.filter(q => q.coach === p.coach).length > 1 && h('span.petit', duAu(p))))),
+    h('div.ligne-comparer.noms', { role: 'row' }, h('span', { role: 'columnheader' }), ...ps.map((p, i) => h('span.valeur', { role: 'columnheader', class: colonne(i) }, h('b.nom-col', p.coach ? C.avecNom(nomPeriode(p)) : C.seul), h('span.petit', duAu(p))))),
     ...[ligne('duree', L.duree, f => C.duree(f.jours)), ligne('bloc', L.bloc, f => niveau(f.bloc)), ligne('voie', L.voie, f => niveau(f.voie)),
-      test && ligne('test', L.test(test.nom), f => f.test === null ? null : pct(f.test), avecValeurs.length > 1 ? choisirTest : undefined),
+      test && ligne('test', L.test(test.nom), f => f.test === null ? null : pct(f.test)),
       ligne('seances', L.seances, f => f.seances === null ? null : un(f.seances)), ligne('temps', L.temps, f => f.temps === null ? null : hm(f.temps)),
       ligne('plan', L.plan, f => f.plan === null ? null : `${Math.round(f.plan * 100)}\u00A0%`), ligne('blessures', L.blessures, f => f.blessures === null ? null : String(f.blessures)), ligne('ressenti', L.ressenti, f => f.ressenti === null ? null : C.surCinq(un(f.ressenti)))].filter(n => n instanceof Node));
   const phrase = (/** @type {ReturnType<typeof K.faitsPeriode>['fausse'][number]} */ z) => z.code === 'blessure' ? C.fausse.blessure(z.n ?? 1) : z.code === 'chevauche' && z.avec ? C.fausse.chevauche(nomPeriode(z.avec), z.avec.enCours ? '' : ` (${C.cadres[/** @type {'club'} */ (z.avec.cadre)]}, ${duAu(z.avec)})`) : String(C.fausse[/** @type {'courte'} */ (z.code)]);
   const fausses = fs.filter(y => y.f.fausse.length);
   return [h('section.carte', { 'data-nom': 'cote-a-cote' }, h('div.tete-stat', h('b', C.coteACote), info(C.coteACote, C.aide)),
-    parties.length > 1 && h('button.ligne.choix-comparer', { 'data-nom': 'choisir-periodes', on: { click: () => choisirPeriodes(parties, ps.map(p => p.id), ici) } }, h('span.lib', C.comparees), h('span.val', C.nSur(ps.length, parties.length)), h('span.val', '›')), table),
+    parties.length > 1 && h('button.ligne.choix-comparer', { 'data-nom': 'choisir-periodes', on: { click: () => choisirPeriodes(parties, ps.map(p => p.id), ici) } }, h('span.lib', C.comparees), h('span.val', C.nSur(ps.length, parties.length)), h('span.val', '›')), table,
+    test && avecValeurs.length > 1 && h('button.ligne.choix-comparer', { 'data-nom': 'choisir-test', on: { click: choisirTest } }, h('span.lib', C.choisirTest), h('span.val', test.nom), h('span.val', '›'))),
   ...(fausses.length ? [h('section.carte.carte-fausse', { 'data-nom': 'fausse' }, h('h2', C.fausseTitre), ...fausses.map(y => h('span', h('b', nomPeriode(y.p)), ` : ${y.f.fausse.map(phrase).join(', ')}.`)), h('span.petit', C.pasUnJugement))] : [])];
 }
 
@@ -203,10 +203,14 @@ export function ficheCoach(racine, id, retour, vue = {}) {
       h('button.btn.principal', { 'data-nom': 'comparer', on: { click: retour } }, C.comparer))));
 }
 
-/** La phrase de la carte de Moi : les 3 dernières périodes. */
-export function resumeCoachs() {
-  const l = lesPeriodes().slice(-3);
-  if (l.length) return l.map(p => `${p.coach ? nomPeriode(p) : C.sansCoach} ${p.coach || !p.enCours ? duAu(p) : C.depuis(moisAn(p.de))}`).join(' · ') + '.';
-  const c = mesCoachs();
-  return c.length ? `${c.map(y => nomDe(y.id)).join(', ')} : ${C.aPreciser}.` : C.carteVide;
+/** « s'entraîne avec Léa · avant : Marc », pour la carte de l'athlète ; rien s'il n'a jamais eu de coach. */
+export function phraseCoachs() {
+  const l = lesPeriodes().filter(p => p.coach && p.de <= Date.now()), en = l.filter(p => p.enCours), avant = l.filter(p => !p.enCours).at(-1);
+  if (!l.length) return '';
+  const noms = [...new Set(en.map(p => nomDe(p.coach)))].join(', ');
+  return [noms ? C.sentraineAvec(noms) : C.sentraineSeul, avant && !en.some(p => p.coach === avant.coach) ? C.avant(nomDe(avant.coach)) : ''].filter(Boolean).join(' · ');
 }
+/** Le coach d'un jour, ou ''. @param {number} t */
+export const coachLe = (t) => { const p = lesPeriodes().find(q => q.coach && q.de <= t && q.a > t); return p ? nomDe(p.coach) : ''; };
+/** Les périodes avec un coach, pour la courbe du niveau. */
+export const zonesCoachs = () => lesPeriodes().filter(p => p.coach).map(p => ({ de: p.de, a: Math.min(p.a, Date.now()), lib: C.avecQui(nomDe(p.coach)) }));

@@ -60,3 +60,58 @@ export function escalier(pts, o) {
   s.append(el('path', { d }), el('circle', { cx: x(f.t), cy: y(f.v), r: 4 }));
   return s;
 }
+
+const MOIS_PX = 38;
+/** Les repères sous une courbe : des mois (ou des années) assez espacés pour se lire. @param {number} de @param {number} a @param {number} large */
+function reperes(de, a, large) {
+  const max = Math.max(2, Math.floor(large / MOIS_PX)), mois = (a - de) / (30.44 * 86_400_000), annees = mois > max * 6;
+  const pas = annees ? 12 * Math.max(1, Math.ceil(mois / 12 / max)) : [1, 2, 3, 6].find(p => mois / p <= max) ?? 6, d = new Date(de), l = [];
+  for (let m = new Date(d.getFullYear(), annees ? 0 : d.getMonth(), 1); m.getTime() <= a; m = new Date(m.getFullYear(), m.getMonth() + pas, 1)) if (m.getTime() >= de - 86_400_000 * 4) l.push({ t: Math.max(de, m.getTime()), lib: m.toLocaleDateString('fr-BE', annees ? { year: 'numeric' } : { month: 'short' }) });
+  return l;
+}
+
+/**
+ * Le niveau dans le temps (1.7, Y1 et Y3) : un escalier par discipline, les cotes à gauche ; un objectif daté se rejoint en pointillés.
+ * @param {Array<{classe: string, pts: Array<{t: number, r: number}>, etapes?: Array<{t: number, r: number}>}>} series r : le rang de la cote
+ * @param {{de: number, a: number, cotes: readonly string[], aria: string, but?: {t: number, r: number}|null, zones?: Array<{de: number, a: number, lib: string}>, aujourdhui?: string}} o a : aujourd'hui
+ */
+export function courbeNiveau(series, o) {
+  const W = 326, H = 196, g = 40, haut = 22, bas = 164, fin = o.but && o.but.t > o.a ? o.but.t : o.a;
+  const s = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'courbe-niveau', role: 'img', 'aria-label': o.aria });
+  const rs = series.flatMap(x => x.pts.map(p => p.r)); if (!rs.length) return s;
+  let min = Math.min(...rs), max = Math.max(...rs, o.but?.r ?? 0);
+  max = Math.min(o.cotes.length - 1, max + (o.but ? 0 : 1)); while (max - min < 3 && min > 0) min--;
+  const x = (/** @type {number} */ t) => g + 4 + (Math.max(o.de, Math.min(fin, t)) - o.de) / Math.max(1, fin - o.de) * (W - g - (o.but ? 26 : 12));
+  const y = (/** @type {number} */ r) => bas - (r - min) / Math.max(1, max - min) * (bas - haut);
+  const pasY = Math.max(1, Math.ceil((max - min + 1) / 7));
+  for (const z of o.zones ?? []) { const x0 = x(z.de), l = x(z.a) - x0; if (l < 8) continue; s.append(el('rect', { x: x0.toFixed(1), y: haut - 10, width: l.toFixed(1), height: bas - haut + 16, rx: 6, class: 'cn-zone' })); if (l > z.lib.length * 6.4) { const t = el('text', { x: (x0 + l / 2).toFixed(1), y: bas + 1, 'text-anchor': 'middle', class: 'cn-txt fort' }); t.textContent = z.lib; s.append(t); } }
+  for (let r = min; r <= max; r += pasY) { s.append(el('path', { d: `M${g} ${y(r).toFixed(1)}H${W}`, class: 'cn-ligne' })); const t = el('text', { x: 0, y: (y(r) + 4).toFixed(1), class: 'cn-txt' }); t.textContent = o.cotes[r]; s.append(t); }
+  if (o.aujourdhui && fin > o.a) { s.append(el('path', { d: `M${x(o.a).toFixed(1)} ${haut - 8}V${bas + 8}`, class: 'cn-auj' })); const t = el('text', { x: (x(o.a) + 5).toFixed(1), y: bas + 4, class: 'cn-txt fort' }); t.textContent = o.aujourdhui; s.append(t); }
+  series.forEach(k => { if (!k.pts.length) return;
+    const d = k.pts.map((p, i) => i ? `H${x(p.t).toFixed(1)}V${y(p.r).toFixed(1)}` : `M${x(p.t).toFixed(1)} ${y(p.r).toFixed(1)}`).join('');
+    if (series.length === 1) s.append(el('path', { d: `${d}V${bas + 10}H${x(k.pts[0].t).toFixed(1)}Z`, class: `cn-fond ${k.classe}` }));
+    s.append(el('path', { d, class: `cn-trait ${k.classe}` }));
+    for (const p of k.etapes ?? []) s.append(el('circle', { cx: x(p.t).toFixed(1), cy: y(p.r).toFixed(1), r: 5.5, class: `cn-etape ${k.classe}` }));
+    const der = /** @type {{t: number, r: number}} */ (k.pts.at(-1)); s.append(el('circle', { cx: x(der.t).toFixed(1), cy: y(der.r).toFixed(1), r: 5.5, class: `cn-etape dernier ${k.classe}` })); });
+  const f = series[0].pts.at(-1);
+  if (o.but && f) { const bx = x(o.but.t), by = y(o.but.r); s.append(el('path', { d: `M${x(f.t).toFixed(1)} ${y(f.r).toFixed(1)}L${bx.toFixed(1)} ${by.toFixed(1)}`, class: 'cn-but' }), el('path', { d: `M${bx.toFixed(1)} ${(by + 3).toFixed(1)}v-20h14l-4 5 4 5h-14`, class: 'cn-drapeau' })); }
+  for (const m of reperes(o.de, fin, W - g)) { const t = el('text', { x: Math.min(W - 14, Math.max(g + 8, x(m.t))).toFixed(1), y: H - 6, 'text-anchor': 'middle', class: 'cn-txt' }); t.textContent = m.lib; s.append(t); }
+  return s;
+}
+
+/**
+ * Des colonnes de morceaux à la couleur des activités, le total au-dessus, le nom dessous (1.7, Y9 et Y35) ; une colonne se touche.
+ * @param {Array<{k: string, lib: string, total: string, parts: Array<[string, number]>, aria: string}>} cols parts : classe et nombre @param {string} choisi @param {(k: string) => void} choisir @param {number} [haut]
+ */
+export function colonnes(cols, choisi, choisir, haut = 100) {
+  const max = Math.max(1, ...cols.map(c => c.parts.reduce((n, p) => n + p[1], 0)));
+  const boite = document.createElement('div'); boite.className = 'colonnes';
+  for (const c of cols) {
+    const b = document.createElement('button'); b.className = 'colonne'; b.setAttribute('aria-pressed', String(c.k === choisi)); b.setAttribute('aria-label', c.aria); b.dataset.col = c.k;
+    const t = document.createElement('b'); t.textContent = c.total; b.append(t);
+    const p = document.createElement('span'); p.className = 'pile-col'; for (const [cl, n] of [...c.parts].reverse()) { const m = document.createElement('span'); m.className = cl; m.style.height = `${Math.max(3, n / max * haut).toFixed(1)}px`; p.append(m); } b.append(p);
+    const l = document.createElement('span'); l.className = 'lib-col'; l.textContent = c.lib; b.append(l);
+    b.addEventListener('click', () => choisir(c.k)); boite.append(b);
+  }
+  return boite;
+}

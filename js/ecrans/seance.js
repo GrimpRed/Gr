@@ -8,7 +8,7 @@
 
 import { ICO } from './tuiles.js';
 import { barreFiltres, rienQue } from './filtres.js';
-import { h, afficher, picto, PICTOS, panneau, message } from './dom.js';
+import { h, afficher, fermerRond, picto, PICTOS, panneau, message, titreRond } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet, supprimer } from '../session.js';
@@ -26,9 +26,9 @@ import { disciplinesDe, echelleDe, blocsDe, secteursDe, panneauBloc, couleurSall
 import { vibrer } from '../adaptateurs/vibrer.js';
 import { garderEveille } from '../adaptateurs/eveil.js';
 import { preparerSon, bip, sonVoulu } from '../adaptateurs/son.js';
-import { boutonsForme, cleDuJour, formeDu, noterJour, rondForme } from './monjour.js';
+import { boutonsForme, cleDuJour, formeDu, noterJour } from './monjour.js';
 import { statut, etapesDe, prevuesEntre, minuit, plusJours } from '../noyau/plan.js';
-import { activiteDe, activitesProposees, affiche, choixActivite, mesReussites, nomAct } from './plancommun.js';
+import { activiteDe, activitesProposees, affiche, classeAct, date, initialeAct, lettreAct, mesReussites, nomAct, titrePrevue } from './plancommun.js';
 import { carteDoigts } from './doigts.js';
 import { arreterComptes, lignesAuProgramme } from './programmeseance.js';
 import { ecranMinuteur, ticMinuteur } from './minuteur.js';
@@ -78,15 +78,15 @@ export function demarrerSeance(fini, prevueChoisie) {
   if (prevueChoisie && !prevues.some(p => p.id === prevueChoisie.id)) prevues.unshift(prevueChoisie);
   // 1.4.1 : une activité masquée n'est jamais proposée d'office
   const visibles = activitesProposees().map(a => a.cle), voulue = discipline === 'voie' ? 'voie' : 'bloc', premiere = visibles.includes(voulue) ? voulue : visibles[0] ?? 'bloc';
-  /** @type {{activite: Activite, salle: string, assurage: string, forme: number, prevue: string}} */
-  const etat = { activite: premiere, salle: '', assurage: '', forme: formeDu(), prevue: prevueChoisie?.id ?? prevues[0]?.id ?? '' };
-  const dejaForme = etat.forme > 0;
+  /** @type {{activite: Activite, salle: string, assurage: string, forme: number, prevue: string, douleur: string}} */
+  const etat = { activite: premiere, salle: '', assurage: '', forme: formeDu(), prevue: prevueChoisie?.id ?? prevues[0]?.id ?? '', douleur: '' };
+  const formeDepart = etat.forme;
   const mesSeances = coffre.liste('seance').filter(s => s.carnet === monCarnet());
-  const salleDe = (/** @type {Activite} */ a) => {
-    const derniere = mesSeances.filter(s => String(lire(s, 'activite', '')) === a && lire(s, 'salle', ''))
+  const salleDe = (/** @type {Activite} */ a, dehors = false) => {
+    const derniere = mesSeances.filter(s => String(lire(s, 'activite', '')) === a && lire(s, 'salle', '') && Boolean(lire(s, 'falaise', false)) === dehors)
       .sort((x, y) => Number(lire(y, 'debut', 0)) - Number(lire(x, 'debut', 0)))[0];
     const id = derniere ? String(lire(derniere, 'salle', '')) : '';
-    return salles.some(s => s.id === id) ? id : '';
+    return salles.some(s => s.id === id) ? id : dehors ? salles.find(s => s.type === 'site')?.id ?? '' : '';
   };
   // la dernière activité faite, sinon la discipline du profil
   const derniereAct = mesSeances.sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)))[0];
@@ -104,66 +104,79 @@ export function demarrerSeance(fini, prevueChoisie) {
   suivre(etat.prevue);
   const derniere = mesSeances.filter(s => lire(s, 'prochaineFois', '')).sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)))[0];
   let fermerDepart = () => {};
+  const noterForme = async () => { if (etat.forme && etat.forme !== formeDepart) await noterJour(cleDuJour(), { forme: etat.forme }); };
   const zone = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
   const changerLieu = (/** @type {string} */ id) => { etat.salle = id; etat.assurage = ''; dessiner(); };
   const plusSite = () => nouveauSite(s => { salles = [...salles, s]; changerLieu(s.id); });
   const dessiner = () => {
     const avecSalle = etat.activite === 'bloc' || etat.activite === 'voie';
     const sallesOk = salles.filter(s => s.type === 'site' || disciplinesDe(s).includes(/** @type {any} */ (etat.activite)));
-    if (avecSalle && !sallesOk.some(s => s.id === etat.salle)) etat.salle = sallesOk[0]?.id ?? '';
+    if (avecSalle && !sallesOk.some(s => s.id === etat.salle)) etat.salle = (sallesOk.find(s => s.type !== 'site') ?? sallesOk[0])?.id ?? '';
     const lieu = salles.find(s => s.id === etat.salle), dehors = avecSalle && lieu?.type === 'site';
     const assurages = Object.entries(X.assurages).filter(([k]) => !dehors || k !== 'auto');
     if (!assurages.some(([k]) => k === etat.assurage)) etat.assurage = dehors ? 'tete' : 'moulinette';
+    const libre = (/** @type {() => void} */ f) => () => { etat.prevue = ''; f(); dessiner(); }, estGrimpe_ = etat.activite === 'bloc' || etat.activite === 'voie';
     const acces = dehors ? String(lire(/** @type {Element} */ (lieu), 'acces', '')) : '';
-    const rep = reposParDefaut(etat.activite);
     const choisie = prevues.find(x => x.id === etat.prevue);
     zone.replaceChildren(...[
-      prevues.length > 0 && h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('span.etiquette', X.quelleSeance),
-        h('div.lignes', ...[...prevues, null].map(p => h('button.ligne', { role: 'radio', 'aria-checked': String(p ? etat.prevue === p.id : !etat.prevue), on: { click: () => { if (p) suivre(p.id); else { etat.prevue = ''; if (!visibles.includes(etat.activite)) { etat.activite = premiere; etat.salle = salleDe(premiere); } } dessiner(); } } },
-          h('span.radio-rond', { 'aria-hidden': 'true' }),
-          h('span.lib', p ? X.prevueDe(String(lire(p, 'titre', '')) || nomAct(String(lire(p, 'activite', 'bloc')))) : X.libre,
-            p && h('span.petit', [nomAct(String(lire(p, 'activite', 'bloc'))), etapesDe(p).length ? T.cycle.nEtapes(etapesDe(p).length) : ''].filter(Boolean).join(' · ')))))),
-        choisie && lire(choisie, 'consigne', '') && h('div.rappel', { style: 'padding:10px 12px' }, h('span', String(lire(choisie, 'consigne', ''))))),
-      !choisie && choixActivite(etat.activite, a => { etat.activite = a; etat.salle = salleDe(a); dessiner(); }, X.activite),
-      // 1.1 : la journée tests part aussi de ▶ (Q257)
-      !choisie && h('div.lignes', h('button.ligne', { 'data-nom': 'depart-tests', on: { click: async () => { fermerDepart(); if (!dejaForme && etat.forme) await noterJour(cleDuJour(), { forme: etat.forme }); fini(await nouvelleJourneeTests()); } } }, h('span.lettre-act.tests', { 'aria-hidden': 'true' }, 'T'), h('span.lib', T.tests.titre, h('span.petit', T.tests.departAide)), h('span.val', '›')),
-        affiche('competition') && h('button.ligne', { 'data-nom': 'depart-competition', on: { click: () => { fermerDepart(); panneauCompetition('direct', {}, async s => { if (!dejaForme && etat.forme) await noterJour(cleDuJour(), { forme: etat.forme }); fini(s); }); } } }, h('span.lettre-act.competition', { 'aria-hidden': 'true' }, '◆'), h('span.lib', T.competition.titre, h('span.petit', T.competition.departAide)), h('span.val', '›'))),
+      // la séance prévue d'abord ; choisir autre chose dessous en fait une séance libre
+      ...prevues.map(p => h('button.carte-prevue', { role: 'radio', 'aria-checked': String(etat.prevue === p.id), 'data-nom': 'depart-prevue', on: { click: () => { suivre(p.id); dessiner(); } } }, lettreAct(String(lire(p, 'activite', 'bloc'))),
+        h('span.lib', h('b', titrePrevue(p)), h('span', [minuit(Number(lire(p, 'jour', 0))) === auj ? X.prevueAujourdhui : X.prevueLe(date(Number(lire(p, 'jour', 0)), { weekday: 'long', day: 'numeric' })), Number(lire(p, 'duree', 0)) ? T.dureeTexte(Number(lire(p, 'duree', 0))) : etapesDe(p).length ? T.cycle.nEtapes(etapesDe(p).length) : ''].filter(Boolean).join(' · '))), h('span.coche-prevue', { 'aria-hidden': 'true' }, etat.prevue === p.id ? '✓' : ''))),
+      choisie && lire(choisie, 'consigne', '') && h('div.rappel', { style: 'padding:10px 12px' }, h('span', String(lire(choisie, 'consigne', '')))),
+      casesActivite(visibles, etat.activite, dehors, {
+        choisir: a => libre(() => { etat.activite = a; etat.salle = salleDe(a); })(),
+        falaise: () => libre(() => { if (!estGrimpe_) etat.activite = 'voie'; etat.salle = salleDe(etat.activite, true); if (!etat.salle) plusSite(); })(),
+        competition: () => { fermerDepart(); panneauCompetition('direct', {}, async s => { await noterForme(); fini(s); }); }
+      }),
+      dehors && h('div.segments', { role: 'group', 'aria-label': T.falaise.ou, 'data-nom': 'falaise-quoi' }, ...(/** @type {const} */ (['voie', 'bloc'])).map(k => h('button', { 'aria-pressed': String(etat.activite === k), on: { click: () => { etat.activite = k; dessiner(); } } }, k === 'voie' ? T.stats.voies : T.stats.blocs))),
       avecSalle && (sallesOk.length ? ligneSalle(sallesOk, etat.salle, changerLieu, plusSite) : h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('p.aide', X.sansSalle), affiche('falaise') && h('button.btn.ajout.moyen', { on: { click: plusSite } }, T.falaise.plusSite))),
       acces && h('div.rappel', { style: 'padding:10px 12px;gap:2px' }, h('b', T.falaise.acces), h('span', { style: 'white-space:pre-line' }, acces)),
       etat.activite === 'voie' && h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('span.etiquette', X.assurage),
         h('div.segments', { role: 'group', 'aria-label': X.assurage }, ...assurages.map(([k, lib]) =>
           h('button', { 'aria-pressed': String(etat.assurage === k), on: { click: () => { etat.assurage = k; dessiner(); } } }, lib)))),
-      // la forme : celle de Mon jour ; demandée seulement si elle manque (M10)
-      dejaForme
-        ? h('div.lignes', h('div.ligne', rondForme(etat.forme), h('span.lib', T.jour.forme, h('span.petit', `${T.jour.formes[/** @type {'1'} */ (String(etat.forme))]} · ${X.deMonJour}`))))
-        : h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('span.etiquette', `${T.jour.forme} · ${X.facultatif}`), boutonsForme(etat.forme, n => { etat.forme = n; dessiner(); })),
-      /** @type {string} */ (etat.activite) !== 'tests' && h('div.lignes', h('button.ligne', { on: { click: () => choisirRepos(etat.activite, () => dessiner()) } },
-        picto(PICTOS.minuteur, { taille: 20 }), h('span.lib', X.reposParDefaut), h('span.val', X.minutes(rep)), h('span.val', '›')))
+      // la forme de Mon jour, à noter ou à corriger d'un toucher (M10)
+      h('div.section-depart', titreRond(X.maForme, 'M3 12h4l2-6 4 12 2.500-6H21'), boutonsForme(etat.forme, n => { etat.forme = n; dessiner(); })),
+      // Y20 : facultatif ; sans réponse, le bilan la demande
+      h('div.section-depart.douleur-depart', { 'data-nom': 'douleur-depart' }, h('span.rang', h('b', X.dejaDouleur), h('span.petit', X.sinonAuBilan)),
+        h('div.boites', { role: 'group', 'aria-label': X.dejaDouleur }, ...(/** @type {Array<[string, string]>} */ ([['aucune', X.aucune], ['doigts', X.zones.doigts], ['coude', X.zones.coude], ['autre', X.zones.autre]])).map(([k, lib]) => h('button.boite', { 'aria-pressed': String(etat.douleur === k), on: { click: () => { etat.douleur = etat.douleur === k ? '' : k; dessiner(); } } }, lib))))
     ].filter(x => x instanceof Node));
   };
   dessiner();
   fermerDepart = panneau(X.nouvelle, fermer => [
     zone,
     derniere && h('div.rappel', { style: 'padding:10px 12px;gap:2px' }, h('b', X.pourAujourdhui), h('span', String(lire(derniere, 'prochaineFois', '')))),
-    h('button.btn.principal', { style: 'min-height:56px', on: { click: async () => {
+    h('div.bas.bas-panneau', h('button.btn.principal', { on: { click: async () => {
       const avecSalle = etat.activite === 'bloc' || etat.activite === 'voie';
-      if (!dejaForme && etat.forme) await noterJour(cleDuJour(), { forme: etat.forme });
+      await noterForme();
       preparerSon();
       const p = prevues.find(x => x.id === etat.prevue);
       if (/** @type {string} */ (etat.activite) === 'tests') { const s = await nouvelleJourneeTests(p); fermer(); fini(s); return; }
       if (p && String(lire(p, 'activite', '')) === 'competition') { const s = await commencerPrevue(p); fermer(); fini(s); return; }   // 1.3
       // la séance garde sa copie des étapes : journal et plan restent séparés
       const dehors = avecSalle && salles.find(x => x.id === etat.salle)?.type === 'site';
-      const s = await ajouter('seance', { activite: etat.activite, salle: avecSalle ? etat.salle : '', ...(dehors ? { falaise: true } : {}), debut: Date.now(), pauses: [], assurage: etat.activite === 'voie' ? etat.assurage : '', bilanFait: false,
+      const s = await ajouter('seance', { activite: etat.activite, salle: avecSalle ? etat.salle : '', ...(dehors ? { falaise: true } : {}), debut: Date.now(), pauses: [], assurage: etat.activite === 'voie' ? etat.assurage : '', bilanFait: false, ...(etat.douleur === 'aucune' ? { douleurDepart: 'aucune' } : {}),
         ...(p ? { prevue: p.id, etapes: etapesDe(p), etapesFaites: [], ...(/** @type {unknown[]} */ (lire(p, 'parties', [])).length ? { parties: lire(p, 'parties', []) } : {}) } : {}) });
       fermer(); fini(s);
-    } } }, X.commencer)
+      if (etat.douleur && etat.douleur !== 'aucune') panneauDouleur(s.id, undefined, undefined, etat.douleur);
+    } } }, picto(PICTOS.lancer, { taille: 17, plein: true, trait: 1.5 }), X.commencer))
   ]);
 }
 
-/** Choix de la durée du repos par défaut d'une activité. @param {string} act @param {() => void} apres */
-function choisirRepos(act, apres) {
-  roueRepos(X.reposParDefaut, reposParDefaut(act), m => { fixerRepos(act, m); apres(); }, X.reposAideActivite(nomAct(act)));
+/**
+ * Les 8 cases du départ (Y20) : même forme partout ; « Autre » ouvre les activités de l'athlète, gris s'il n'en a pas.
+ * @param {string[]} visibles @param {string} choisie @param {boolean} dehors @param {{choisir: (a: string) => void, falaise: () => void, competition: () => void}} o
+ */
+function casesActivite(visibles, choisie, dehors, o) {
+  const base = ['bloc', 'voie', 'maison', 'course'], miennes = visibles.filter(a => !base.includes(a)), mienne = miennes.includes(choisie) ? choisie : '';
+  const case_ = (/** @type {string} */ nom, /** @type {string} */ classe, /** @type {Node} */ signe, /** @type {string} */ lib, /** @type {boolean} */ oui, /** @type {() => void} */ f, eteinte = false) => h('button.case-depart', { class: classe, 'data-nom': `depart-${nom}`, 'aria-pressed': String(oui), disabled: eteinte, on: { click: f } }, signe, h('span', lib));
+  const p = (/** @type {string} */ d) => picto(d, { taille: 20, trait: 2.2 });
+  const autre = () => panneau(T.activites.titre, fermer => [h('div.lignes', ...miennes.map(a => h('button.ligne', { 'aria-pressed': String(a === choisie), on: { click: () => { fermer(); o.choisir(a); } } }, lettreAct(a), h('span.lib', nomAct(a)), h('span.val', a === choisie ? '✓' : '›'))))]);
+  return h('div.cases-depart', { role: 'group', 'aria-label': X.activite, 'data-nom': 'activites' },
+    ...base.filter(a => visibles.includes(a)).map(a => case_(a, a, p({ bloc: PICTOS.bloc, voie: PICTOS.hausse, maison: 'M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10', course: PICTOS.minuteur }[/** @type {'bloc'} */ (a)]), nomAct(a), choisie === a && !dehors, () => o.choisir(a))),
+    case_('tests', 'neutre', p('M6 5h12v16H6zM9 3h6v4H9zM9 14l2 2 4-4'), X.testsCourt, choisie === 'tests', () => o.choisir('tests')),
+    affiche('competition') && case_('competition', 'neutre', p('M8 4h8v5a4 4 0 0 1-8 0zM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 13v5M8 20h8'), X.competCourt, false, o.competition),
+    affiche('falaise') && case_('falaise', 'neutre', p(ICO.falaise), T.falaise.falaise, dehors, o.falaise),
+    case_('autre', mienne ? classeAct(mienne) : 'autre', mienne ? h('b', { 'aria-hidden': 'true' }, initialeAct(mienne)) : p('M5 12h.01M12 12h.01M19 12h.01'), mienne ? nomAct(mienne) : X.autre, Boolean(mienne), autre, !miennes.length));
 }
 /** Un repos en minutes et secondes, sans liste fermée (1.5.1). @param {string} titre @param {number} m minutes @param {(m: number) => void} ok @param {string} [aide] */
 export function roueRepos(titre, m, ok, aide) {
@@ -280,7 +293,7 @@ export function bande(racine, seance, act, haut, neuf) {
   const el = h('header.entete.tete-seance', { class: haut.classe ?? '' },
     h('div.rang-titre', h('button.icone', { 'aria-label': X.quitter, on: { click: () => { clearInterval(minuterie); haut.quitter(); } } }, '‹'),
       h('div.titres', h('h1', haut.titre), haut.sous && h('span.sous-titre', haut.sous)), h('button.icone', { 'aria-label': haut.nomMenu ?? X.laSeance, on: { click: haut.menu } }, '⋯')),
-    h('div.rang-temps', grand, h('span.a-cote-temps', h('b', lib), lum?.el, (prevu > 0 || haut.sousTemps) && h('span', prevu > 0 ? X.surDuree(T.dureeTexte(prevu)) : haut.sousTemps)),
+    h('div.rang-temps', grand, h('span.a-cote-temps', (enPause || comp) && h('b', lib), lum?.el, (prevu > 0 || haut.sousTemps) && h('span', prevu > 0 ? X.surDuree(T.dureeTexte(prevu)) : haut.sousTemps)),
       // 1.3 : pas de pause en compétition, le temps ne court que pendant un tour
       !comp && h('button.rond-nuit', { 'aria-label': enPause ? X.reprendre : X.pause, 'aria-pressed': String(enPause), on: { click: pause } }, enPause ? picto(PICTOS.lancer, { taille: 18, plein: true, trait: 1.5 }) : picto(PICTOS.pause, { taille: 18, trait: 3 })),
       btnMinuteur));
@@ -399,7 +412,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
         court(String(b ? lire(b, 'niveau', '') : lire(p, 'cote', ''))), h('span.point', { class: r }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗'));
     }),
     h('span', { style: 'flex:1' }),
-    unParUn.length > 0 && h('button.btn.petit-btn', { 'aria-label': X.annulerDernier, style: 'border-width:1px;border-color:var(--trait)', on: { click: annulerDernier } }, '↶'));
+    unParUn.length > 0 && h('button.btn.petit-btn', { 'aria-label': X.annulerDernier, on: { click: annulerDernier } }, '↶'));
 
   // bas de l'écran : panneau du bloc choisi, ressenti, ou Douleur · Fin
   /** @type {HTMLElement} */
@@ -413,7 +426,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       h('div.tete-panneau',
         h('span.mini.grand', { style: `background:${c.fond};color:${c.encre}` }, court(choisi ? String(lire(choisi, 'niveau', '')) : String(vue.cote))),
         h('span', { style: 'flex:1;display:flex;flex-direction:column;line-height:1.2' }, h('b', choisi ? nomDuBloc(choisi) : X.sansBloc(String(vue.cote))), h('span.petit', choisi ? (ech ? X.dejaEchecs(ech) : X.jamaisTente(act)) : X.coteSeule)),
-        h('button.btn.petit-btn', { style: 'border-width:1px;border-color:var(--trait)', on: { click: () => ici({}) } }, T.fermer)),
+        fermerRond(() => ici({}))),
       h('div.rangee', { style: 'flex-wrap:nowrap' },
         h('button.btn.resultat.ok', { 'aria-label': X.reussi, on: { click: () => noter('ok') } }, '✓'),
         act === 'voie' && h('button.btn.resultat.a-contour', { 'aria-label': X.sec, on: { click: () => noter('sec') } }, 'sec'),
@@ -493,6 +506,7 @@ export function carteAuProgramme(seance, ouvertParDefaut, redessiner) {
   const cle = 'prog-' + seance.id;
   const ouvert = (sessionStorage.getItem(cle) ?? (ouvertParDefaut ? 'oui' : 'non')) === 'oui';
   const basculer = () => { sessionStorage.setItem(cle, ouvert ? 'non' : 'oui'); redessiner(); };
+  const teteProgramme = (/** @type {string} */ t, /** @type {string} */ n) => { const e = h('div.ligne-titre-carte', h('b', t), h('button.compte-programme', { 'aria-expanded': String(ouvert), 'aria-label': `${t} ${n}`, on: { click: basculer } }, n, picto(PICTOS.chevron, { taille: 15, trait: 2.6, classe: ouvert ? 'retourne' : '' }))); return e; };
   const cocher = async (/** @type {number} */ i) => {
     const s = coffre.trouver(seance.id) ?? seance;
     /** @type {number[]} */
@@ -512,13 +526,12 @@ export function carteAuProgramme(seance, ouvertParDefaut, redessiner) {
   // 1.6 : une séance en parties ; ce qu'on ajoute en route reste une étape en texte, après elles
   const lp = lignesAuProgramme(seance, redessiner), nb = lp?.total ?? 0;
   if (lp) return h('section.carte.au-programme.en-parties', { 'data-nom': 'au-programme' },
-    h('button.tete-ligne', { 'aria-expanded': String(ouvert), on: { click: basculer } }, h('b', X.auProgrammeN(lp.faites + faites.filter(i => i >= nb && i < etapes.length).length, etapes.length)), h('span.fleche', ouvert ? '▾' : '›')),
+    teteProgramme(X.auProgramme, X.nSurN(lp.faites + faites.filter(i => i >= nb && i < etapes.length).length, etapes.length)),
     ouvert && h('div.etapes-seance', ...lp.corps, ...etapes.slice(nb).map((e, k) => { const i = nb + k; return h('div.etape-coche', { class: faites.includes(i) ? 'fait' : '' }, h('button.coche-seance', { role: 'checkbox', 'aria-checked': String(faites.includes(i)), 'aria-label': X.cocher(e), on: { click: () => cocher(i) } }, h('span.rond-coche', { 'aria-hidden': 'true' }, faites.includes(i) ? '✓' : '')), h('span.lib', e), boutonFiche(e, redessiner)); }),
       lp.compte && h('p.petit', { style: 'margin:4px 0 0' }, T.parties.aide),
       h('button.btn.ajout.petit-btn', { style: 'align-self:flex-start;margin-top:6px', on: { click: ajouterEtape } }, X.plusEtape)));
-  const titre = etapes.length ? X.auProgrammeN(faites.filter(i => i < etapes.length).length, etapes.length) : X.ceQueJeFais;
   return h('section.carte.au-programme', { 'data-nom': 'au-programme' },
-    h('button.tete-ligne', { 'aria-expanded': String(ouvert), on: { click: basculer } }, h('b', titre), h('span.fleche', ouvert ? '▾' : '›')),
+    teteProgramme(etapes.length ? X.auProgramme : X.ceQueJeFais, etapes.length ? X.nSurN(faites.filter(i => i < etapes.length).length, etapes.length) : ''),
     ouvert && h('div.etapes-seance',
       !etapes.length && h('p.petit', { style: 'margin:0' }, X.ceQueJeFaisAide),
       ...etapes.map((e, i) => h('div.etape-coche', { class: faites.includes(i) ? 'fait' : '' },

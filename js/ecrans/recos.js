@@ -116,8 +116,14 @@ let depliee = '';
 /** Pourquoi : le constat, la règle, et ce que l'app n'est pas. @param {Reco} r */
 const pourquoi = (r) => panneau(X.pourquoi, () => [h('p', { style: 'margin:0;font-weight:700;line-height:1.45' }, phrases(r).fait), ...(r.signal ? raisons(r.signal).map(x => h('p', { style: 'margin:0;line-height:1.5' }, x)) : []), h('p', { style: 'margin:0;line-height:1.5' }, X.regles[r.code]), h('p.petit', { style: 'margin:0' }, X.conventions)]);
 
+/** Combien de choses sont à surveiller : une par douleur, proposition ou constat. */
+export function nASurveiller() {
+  const l = signaux(), { l: props } = propositions(), dits = props.some(r => r.code === 'alleger'), reprise = props.some(r => r.code === 'reprise');
+  return l.filter(s => s.sujet === 'douleur').length + props.length + l.filter(s => s.sujet !== 'douleur' && !(dits && (s.sujet === 'etat' || s.code === 'hausse')) && !(reprise && s.code === 'reprise')).length;
+}
+
 /**
- * « À surveiller », en tête de Moi (Rec1) : les douleurs d'abord, avec un message seulement ; puis deux propositions au
+ * « À surveiller », en tête de Data › Corps (Rec1) : les douleurs d'abord, avec un message seulement ; puis deux propositions au
  * plus, chacune avec son constat ; puis les constats qui n'ont pas de proposition.
  * @param {HTMLElement} racine @param {() => void} revenir @param {(s: Signal) => void} ouvrir
  * @returns {Array<HTMLElement|false>}
@@ -131,13 +137,13 @@ export function carteSurveiller(racine, revenir, ouvrir) {
   const repousser = async (/** @type {Reco} */ r) => { await noter(r, phrases(r), 'repoussee'); message(X.repousseeOk); revenir(); };
   const corps = !l.length && !props.length
     ? h('section.carte.rien-a-surveiller', { 'data-nom': 'surveiller' }, h('span', '✓ ', S.rien))
-    : h('section.carte', { 'data-nom': 'surveiller', style: 'gap:2px' }, h('b.titre-centre', S.titre),
+    : h('section.carte', { 'data-nom': 'surveiller', style: 'gap:2px' }, h('h2', S.titre),
       ...l.filter(s => s.sujet === 'douleur').map(s => ligneSignal(s, ouvrir)),
       // 1.5.1 (N5) : la première proposition ouverte, la seconde en une ligne à toucher
       ...props.map((r, i) => { const t = phrases(r); if (i > 0 && depliee !== r.cle) return h('button.reco-fermee', { 'data-reco': r.code, on: { click: () => { depliee = r.cle; revenir(); } } }, r.signal ? pastilleMot(r.signal.niveau) : h('span.mot.prop', X.proposition), h('b', t.titre), h('span.fleche', '›')); return h('div.une-reco', { 'data-reco': r.code },
         h('span.tete-reco', r.signal ? pastilleMot(r.signal.niveau) : h('span.mot.prop', X.proposition), h('button.btn.petit-btn.pourquoi-reco', { on: { click: () => pourquoi(r) } }, `${X.pourquoi} ⓘ`)),
         h('span', t.fait), h('div.bloc-reco', h('b', t.titre), h('span.petit', t.sous)),
-        h('div.rangee.deux', h('button.btn', { on: { click: () => repousser(r) } }, X.pasMaintenant), h('button.btn.contour', { on: { click: () => appliquer(racine, revenir, r) } }, X.appliquer))); }),
+        h('div.rangee.deux', h('button.btn', { on: { click: () => repousser(r) } }, X.pasMaintenant), h('button.btn.principal', { on: { click: () => appliquer(racine, revenir, r) } }, X.appliquer))); }),
       ...autres.map(s => ligneSignal(s, ouvrir)));
   return [corps, (reste > 0 || journal.length > 0) && h('div.lignes', { 'data-nom': 'recos-suite' },
     reste > 0 && h('div.ligne', h('span.lib', X.autres(reste), h('span.petit', reste > 1 ? X.autresAide : X.autreAide))),

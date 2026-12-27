@@ -5,9 +5,9 @@
 
 import { panneauResultat } from './passage.js';
 import { premiereReussite } from '../noyau/calculs.js';
-import { h, afficher, picto, PICTOS, panneau, message } from './dom.js';
+import { h, afficher, ligneSigne, picto, PICTOS, panneau, message } from './dom.js';
 import { T } from '../textes.js';
-import { crayon, section } from './tuiles.js';
+import { crayon, ouvrirSection, section } from './tuiles.js';
 import { roue } from './roue.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet, supprimer } from '../session.js';
@@ -101,6 +101,14 @@ export function ongletSalles(racine, revenir) {
   ];
 }
 
+/** Un lieu en une ligne, à sa couleur ; ✎ = modifier toute la salle (R8). @param {HTMLElement} racine @param {Element} s @param {() => void} revenir */
+export function ligneSalle(racine, s, revenir) {
+  const ds = disciplinesDe(s), nb = blocsDe(s.id).filter(b => !lire(b, 'archive', false)).length;
+  return h('div.carte-salle', { style: `background:${couleurSalle(s)}` },
+    h('button.corps-salle', { on: { click: () => ficheSalle(racine, s.id, revenir) } }, h('b', String(lire(s, 'nom', ''))), h('span', `${ds.map(d => d === 'bloc' ? 'Bloc' : 'Voie').join(' · ')} · ${S.nbBlocs(nb, ds.length === 1 && ds[0] === 'voie')}`)),
+    crayon(S.modifierSalle(String(lire(s, 'nom', ''))), () => ecranModifierSalle(racine, s.id, revenir)));
+}
+
 /**
  * « En bref » en tête d'une salle (0.6.1, Red) : par niveau, les blocs réussis,
  * les projets (essayés sans réussite) et les jamais essayés.
@@ -170,18 +178,6 @@ function etatsDesBlocs() {
   const mesPs = coffre.liste('passage').filter(p => p.carnet === monCarnet());
   /** @param {Element} b */
   return (b) => { const ps = mesPs.filter(p => lire(p, 'bloc') === b.id); return ps.some(p => lire(p, 'resultat') === 'ok') ? 'ok' : ps.length ? 'projet' : 'jamais'; };
-}
-
-/**
- * Écran « Mes salles » (ouvert depuis Réglages, D12 : plus d'onglet Salles).
- * @param {HTMLElement} racine @param {() => void} retour
- */
-export function ecranSalles(racine, retour) {
-  const ici = () => ecranSalles(racine, retour);
-  const [, contenu] = ongletSalles(racine, ici);
-  afficher(racine, h('section.ecran',
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', S.titre)),
-    contenu));
 }
 
 /**
@@ -270,16 +266,17 @@ export function ficheSalle(racine, id, retour, vue = {}) {
   // Q107 : démonter tout un secteur d'un coup (l'historique des essais est gardé)
   const demonterSecteur = () => panneau(S.demonterSecteur, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, S.demonterSecteurAide),
     h('button.btn.danger', { on: { click: async () => { for (const b of tous.filter(x => lire(x, 'secteur', '') === secteur && !lire(x, 'archive', false))) await changer(b, { archive: true }); fermer(); message(S.secteurDemonte); ici({}); } } }, S.demonterSecteurOui)]);
-  const nbOk = tous.filter(b => !lire(b, 'archive', false) && etatDe(b) === 'ok').length;
+  const enPlace = tous.filter(b => !lire(b, 'archive', false)), nbOk = enPlace.filter(b => etatDe(b) === 'ok').length, reste = (/** @type {string} */ cle) => () => { ouvrirSection(`salle:${id}:${cle}`); options(); };
   const libSecteur = secteur ? `${repereDe(/** @type {Element} */ (secteurs.find(x => x.id === secteur)))}${lire(/** @type {Element} */ (secteurs.find(x => x.id === secteur)), 'nom', '') ? ' · ' + lire(/** @type {Element} */ (secteurs.find(x => x.id === secteur)), 'nom', '') : ''}` : S.tous;
   const cotesCourantes = groupes.flatMap(g => g.echelle.map(x => ({ v: `${g.d}:${x.n}`, t: `${lesDeux ? (g.d === 'bloc' ? 'Bloc ' : 'Voie ') : ''}${x.n}${estCommune(g.echelle) ? '' : ' · ≈' + x.eq}` })));
   const libCote = cotes.length === 1 ? (cotesCourantes.find(x => x.v === cotes[0])?.t ?? cotes[0]) : cotes.length > 1 ? S.nCotes(cotes.length) : S.toutes;
   // R10 (0.7.1, Q172 B) : bandeau de l'app sans répéter le nom ; carte à la couleur de la salle avec le graphe
-  afficher(racine, h('section.ecran', { 'data-ecran': `salle:${id}` },
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', S.salle), h('button.icone', { 'aria-label': S.modifierSalle(String(lire(salle, 'nom', ''))), on: { click: options } }, '⋯')),
+  afficher(racine, h('section.ecran', { 'data-ecran': `salle:${id}`, 'data-barre': '1' },
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', String(lire(salle, 'nom', ''))), h('button.icone', { 'aria-label': S.modifierSalle(String(lire(salle, 'nom', ''))), on: { click: options } }, '⋯')),
     h('div.contenu',
+      // 1.7 (Y28) : la grande carte à la couleur de la salle
       h('section.entete-salle.avec-graphe', { style: `background:${couleurSalle(salle)}` },
-        h('span.titre-salle', h('b', String(lire(salle, 'nom', ''))), h('span.petit', [ds.map(x => x === 'bloc' ? 'Bloc' : 'Voie').join(' · '), S.nbBlocs(tous.filter(b => !lire(b, 'archive', false)).length, ds.length === 1 && ds[0] === 'voie'), S.reussisN(nbOk)].join(' · '))),
+        h('div.trois-salle', ...(/** @type {Array<[number, string]>} */ ([[enPlace.length, S.enPlace], [nbOk, S.reussisMot], [enPlace.filter(b => etatDe(b) === 'projet').length, S.projetsMot]])).map(([v, l]) => h('span', h('b', String(v)), h('span', l)))),
         enBref(groupes, vue, ici, id) ?? h('span.petit', S.echelle(estCommune(echelle) ? (d === 'bloc' ? 'Fontainebleau' : 'Française') : `${echelle[0]?.n ?? ''} à ${echelle[echelle.length - 1]?.n ?? ''}`))),
       ds.length > 1 && h('div.segments', { role: 'group', 'aria-label': S.disciplines },
         ...ds.map(x => h('button', { 'aria-pressed': String(!lesDeux && x === d), on: { click: () => ici({ discipline: x, secteur: '', cotes: [], filtre: '' }) } }, x === 'bloc' ? 'Blocs' : 'Voies')),
@@ -298,16 +295,18 @@ export function ficheSalle(racine, id, retour, vue = {}) {
             h('b', { style: 'flex:1;text-align:left' }, g.titre), h('span.petit', T.seance.blocsTentes(g.blocs.length, g.blocs.filter(b => etatDe(b) !== 'jamais').length, d)), h('span', { 'aria-hidden': 'true', style: 'width:14px' }, ouvert ? '▾' : '▸')),
           ouvert && h('div.grille', ...g.blocs.map(tuileDe)));
       }) : []),
-      h('div.grille',
-        ...(!secteur && !lesDeux && secteurs.length > 0 ? [] : visibles.map(tuileDe)),
-        h('button.tuile-ajout', { on: { click: () => panneauBloc({ salle, discipline: d, secteur }, () => ici({})) } }, d === 'bloc' ? S.plusBloc : S.plusVoie)),
+      visibles.length > 0 && (secteur || lesDeux || !secteurs.length) && h('div.grille', ...visibles.map(tuileDe)),
       visibles.length === 0 && h('p.petit', d === 'bloc' ? S.aucunBloc : S.aucuneVoie),
+      h('button.btn.principal', { 'data-nom': 'plus-bloc', on: { click: () => panneauBloc({ salle, discipline: d, secteur }, () => ici({})) } }, d === 'bloc' ? S.ajouterBloc : S.ajouterVoie),
       demontes.length > 0 && h('div.repli', vue.demontes ? { 'open-repli': '' } : {},
         h('button.tete', { 'aria-expanded': String(!!vue.demontes), on: { click: () => ici({ demontes: !vue.demontes }) } },
           h('span', { style: 'color:var(--gris)' }, vue.demontes ? '▾' : '▸'), h('span', { style: 'flex:1' }, S.demontes), h('span.resume', S.historiqueGarde(demontes.length))),
-        vue.demontes && h('div.corps-repli', h('div.grille', ...demontes.map(tuileDe))))),
-    h('div.bas.rangee',
-      h('button.btn.ajout', { on: { click: () => panneauBloc({ salle, discipline: d, secteur }, () => ici({})) } }, d === 'bloc' ? S.plusBlocBtn : S.plusVoieBtn))));
+        vue.demontes && h('div.corps-repli', h('div.grille', ...demontes.map(tuileDe)))),
+      h('section.carte', { 'data-nom': 'regler-salle' }, h('h2', S.regler),
+        ligneSigne(PICTOS.progres, S.cotesSalle, groupes.map(g => estCommune(g.echelle) ? (g.d === 'bloc' ? 'Fontainebleau' : 'Française') : `${g.echelle[0]?.n ?? ''} à ${g.echelle[g.echelle.length - 1]?.n ?? ''}`).join(' · '), reste('echelle'), { nom: 'regler-cotes' }),
+        ligneSigne('M12 4l9 4.500-9 4.500-9-4.500zM3 12.500l9 4.500 9-4.500M3 16.500l9 4.500 9-4.500', S.secteurs, S.nSecteurs(secteursDe(id, d).length), reste(`secteurs:${d}`), { nom: 'regler-secteurs' }),
+        ligneSigne('M9 9h11v11H9zM5 15H4V4h11v1', S.partager, S.sansResultats, reste('partage'), { nom: 'regler-partage' }),
+        ligneSigne(PICTOS.outils, S.modifierTitre, S.nomCouleur, reste('salle'), { nom: 'regler-salle' })))));
 }
 
 /**

@@ -10,7 +10,7 @@ import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, monCarnet } from '../session.js';
 import { lire } from '../noyau/modele.js';
 import { resume, hm, premiereReussite } from '../noyau/calculs.js';
-import { FORME, batterie, jourDe, cleDuJour, panneauForme } from './monjour.js';
+import { jourDe, cleDuJour, panneauForme } from './monjour.js';
 import { passagesDe, ecranSeance, panneauDouleur } from './seance.js';
 import { nomDuBloc, court, couleurDe } from './tuile.js';
 import { carteJournee, carteStyles, journeeDe } from './falaise.js';
@@ -78,9 +78,6 @@ export function ecranBilan(racine, id, retour, o = {}) {
   // forme : celle de Mon jour, le jour de la séance ; un toucher la change
   const jour = jourDe(cleDuJour(Number(lire(seance, 'debut', Date.now()))));
   const forme = jour ? Number(lire(jour, 'forme', 0)) : 0;
-  const ligneForme = h('button.ligne', { on: { click: () => panneauForme(cleDuJour(Number(lire(seance, 'debut', Date.now()))), garderEtRevenir) } },
-    forme ? h('span.pastille-forme', { style: `background:${FORME[forme - 1].fond}` }, batterie(FORME[forme - 1].w)) : null,
-    h('span.lib', B.forme, h('span.petit', forme ? T.jour.formes[/** @type {'1'} */ (String(forme))] : T.jour.pasNotee)), h('span.val', '›'));
 
   // compléter les passages
   // Q31 : le plus récent en haut
@@ -107,7 +104,7 @@ export function ecranBilan(racine, id, retour, o = {}) {
     const choix = ok ? T.seance.ressentis : B.causes;
     const cible = ok ? etat.ressentis : etat.causes;
     const groupe = h('div.rangee', { role: 'group', 'aria-label': ok ? B.aisance : B.cause, style: 'gap:6px' });
-    groupe.append(...Object.entries(choix).map(([k, lib]) => h('button.boite', { 'aria-pressed': 'false', style: 'flex:none;padding:0 12px;min-height:40px;font-size:calc(13px*var(--t))',
+    groupe.append(...Object.entries(choix).map(([k, lib]) => h('button.boite', { 'aria-pressed': String(cible[p.id] === k), style: 'flex:none;padding:0 12px;min-height:40px;font-size:calc(13px*var(--t))',
       on: { click: (/** @type {Event} */ e) => { cible[p.id] = cible[p.id] === k ? '' : k; groupe.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === e.currentTarget && cible[p.id] === k))); } } }, lib)));
     return h('div', { style: 'padding:10px 14px;border-top:1px solid var(--sep);display:flex;flex-direction:column;gap:8px' },
       h('div', { style: 'display:flex;align-items:center;gap:10px;font-size:calc(14px*var(--t))' },
@@ -121,17 +118,29 @@ export function ecranBilan(racine, id, retour, o = {}) {
 
   // projets à retenter : les blocs échoués de la séance
   const echoues = [...new Set(ps.filter(p => lire(p, 'resultat') === 'echec' && lire(p, 'bloc', '')).map(p => String(lire(p, 'bloc'))))];
-  const projetsZone = h('div.rangee', { style: 'gap:8px' }, ...echoues.map(idb => {
+  for (const idb of echoues) etat.projets[idb] = Boolean(mesProjets.find(p => lire(p, 'bloc') === idb && lire(p, 'actif', false)));
+  const projetsZone = () => h('div.rangee', { style: 'gap:8px' }, ...echoues.map(idb => {
     const b = /** @type {Element} */ (coffre.trouver(idb));
-    const deja = mesProjets.find(p => lire(p, 'bloc') === idb);
-    etat.projets[idb] = deja ? Boolean(lire(deja, 'actif', false)) : false;
     const btn = h('button.boite', { 'aria-pressed': String(etat.projets[idb]), style: 'flex:none;padding:0 12px', on: { click: () => { etat.projets[idb] = !etat.projets[idb]; btn.setAttribute('aria-pressed', String(etat.projets[idb])); } } }, nomDuBloc(b));
     return btn;
   }));
 
-  const appris = /** @type {HTMLTextAreaElement} */ (h('textarea.texte', { rows: 3, maxlength: act === 'competition' ? 4000 : 500, 'aria-label': act === 'competition' ? T.competition.ressenti : B.appris, on: { input: (/** @type {Event} */ e) => { etat.appris = /** @type {HTMLTextAreaElement} */ (e.target).value; } } }));
-  appris.value = etat.appris;
-  const prochaine = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 120, value: etat.prochaineFois, 'aria-label': B.prochaineFois, on: { input: (/** @type {Event} */ e) => { etat.prochaineFois = /** @type {HTMLInputElement} */ (e.target).value; } } }));
+  /** 1.7 (Y22) : une ligne de « Pour finir » ; ce qui est écrit s'y lit, un toucher l'ouvre. @param {string} nom @param {string} ico @param {string} lib @param {() => string} sous @param {(rafraichir: () => void) => void} ouvrir */
+  const ligneFin = (nom, ico, lib, sous, ouvrir) => {
+    const petit = h('span.petit', sous());
+    return h('button.ligne-signe', { 'data-nom': nom, on: { click: () => ouvrir(() => { petit.textContent = sous(); }) } }, h('span.signe-ligne', { 'aria-hidden': 'true' }, picto(ico, { taille: 17, trait: 2.2 })), h('span.lib', h('b', lib), petit), h('span.fleche', '›'));
+  };
+  const okPanneau = (/** @type {() => void} */ f) => h('button.btn.principal', { 'data-nom': 'ok-bilan', on: { click: f } }, B.ok);
+  const ecrirePhrase = (/** @type {() => void} */ fini) => panneau(B.prochaineFois, fermer => {
+    const c = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 120, value: etat.prochaineFois, 'aria-label': B.prochaineFois, on: { input: () => { etat.prochaineFois = c.value; fini(); } } }));
+    return [c, h('p.petit', { style: 'margin:0' }, B.prochaineAide), okPanneau(() => { fermer(); fini(); })];
+  });
+  const nomAppris = comp ? T.competition.ressenti : B.appris;
+  const ecrireAppris = (/** @type {() => void} */ fini) => panneau(nomAppris, fermer => {
+    const c = /** @type {HTMLTextAreaElement} */ (h('textarea.texte', { rows: 5, maxlength: comp ? 4000 : 500, 'aria-label': nomAppris, on: { input: () => { etat.appris = c.value; fini(); } } }));
+    c.value = etat.appris;
+    return [c, h('p.petit.prive', picto(PICTOS.cadenas, { taille: 12 }), B.prive), okPanneau(() => { fermer(); fini(); })];
+  });
   // 1.4.1 (Ac4) : ce que l'activité note en plus de la durée et de l'effort
   const note = activiteDe(act);
   const champNote = (/** @type {'distance'|'denivele'|'nombre'} */ k, /** @type {string} */ lib) => h('label.champ', { style: 'flex:1 1 40%' }, lib, h('input.texte', { type: 'text', inputmode: 'decimal', maxlength: 8, value: etat[k], on: { input: (/** @type {Event} */ e) => { etat[k] = /** @type {HTMLInputElement} */ (e.target).value; } } }));
@@ -206,47 +215,44 @@ export function ecranBilan(racine, id, retour, o = {}) {
     h('div.contenu',
       // Q72 : on a fini trop tôt
       !lire(seance, 'groupe', '') && h('button.ligne-rappels', { on: { click: reprendre } }, h('b', { style: 'flex:1' }, B.reprendre), h('span.fleche', '›')),
-      // Q78 : en-tête à la couleur de l'activité
+      // 1.7 (C6) : l'en-tête aubergine, l'activité dans sa pastille
       h('section.entete-act', { class: classeAct(act) },
-        h('span.ligne-titre', { style: 'justify-content:space-between' }, h('b', new Date(debut).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'short' })),
-          comp ? h('span.petit', finT ? `${heure(debut)} – ${heure(finT)}` : '') : h('button.btn.contour-blanc.petit-btn', { 'aria-label': B.heures, on: { click: corrigerHeures } }, `${heure(debut)} – ${finT ? heure(finT) : '…'} ✎`)),
+        h('span.ligne-titre', lettreAct(act), h('b.lib', new Date(debut).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })),
+          comp ? h('span.petit', finT ? `${heure(debut)} – ${heure(finT)}` : '') : h('button.btn.petit-btn', { 'aria-label': B.heures, on: { click: corrigerHeures } }, `${heure(debut)} – ${finT ? heure(finT) : '…'} ✎`)),
         comp ? h('b.titre-act', nomCompetition(seance)) : !estGrimpe(act) && act !== 'tests' && h('b.titre-act', nomAct(act)),
-        salle && h('span.petit', String(lire(salle, 'nom', ''))),
         h('div.chiffres-act',
           chiffre(hm(r.duree), B.duree),
-          (act === 'bloc' || act === 'voie') && chiffre(`${r.ok}/${r.passages}`, B.reussisEssayes),
+          (act === 'bloc' || act === 'voie') && chiffre(`${r.ok} / ${r.passages}`, B.reussis),
           r.meilleure && chiffre(r.meilleure.eq, falaise && act === 'voie' ? T.falaise.meilleure : B.meilleureCourt),
           // 0.2 : « Plan : n étapes sur N » (Q75 repris)
-          etapes.length > 0 && chiffre(`${faitesEt}/${etapes.length}`, B.etapesFaites)),
-        prevue && h('span.petit', B.suivie(String(lire(prevue, 'titre', '')) || nomAct(act)))),
+          etapes.length > 0 && chiffre(`${faitesEt} / ${etapes.length}`, B.etapesCourt)),
+        (salle || prevue) && h('span.petit', [salle ? String(lire(salle, 'nom', '')) : '', prevue ? String(lire(prevue, 'titre', '')) || nomAct(act) : ''].filter(Boolean).join(' · '))),
       act === 'tests' && carteResultats(id),
       comp && carteResultatsComp(id),
       comp && ligneClassement(id),
       lire(seance, 'finAuto', false) && h('div.rappel', { style: 'padding:10px 12px' }, h('span', comp ? T.competition.finAuto : falaise ? T.falaise.finAuto : B.finAuto)),
       // K3 : l'effort en tête du bilan ; la forme est celle de Mon jour
-      h('section.carte', h('h2', B.effort, h('span.petit', B.facultatif)),
-        jauge, h('div', { style: 'display:flex;justify-content:space-between', class: 'petit' }, h('span', B.tresFacile), h('span', B.maximal)),
-        h('div.lignes.lignes-plates', ligneForme)),
+      h('section.carte', h('h2', B.effort),
+        jauge, h('div', { style: 'display:flex;justify-content:space-between', class: 'petit' }, h('span', B.tresFacile), h('span', B.maximal))),
       cartePrevuFait(seance),
       gros && carteEnGros(gros, !ps.length || ps.every(p => lire(p, 'enGros', false))),
       grimpe && !ps.length && o.unParUn && h('div.lignes', h('button.ligne', { 'data-nom': 'un-par-un', on: { click: async () => { await ecrire(false); o.unParUn?.(); } } }, h('span.lib', T.enGros.unParUn, h('span.petit', T.enGros.unParUnAide)), h('span.val', '›'))),
       falaise && carteStyles(ps, styles),
       falaise && carteJournee(journee, act === 'bloc' ? 'bloc' : 'voie'),
-      // Q79 : douleurs
-      h('section.carte', { style: 'flex-direction:row;align-items:center;gap:10px' },
-        h('b', { style: 'flex:1' }, douleurs.length ? `${T.seance.douleur} : ${douleurs.map(d => `${T.seance.zones[/** @type {keyof typeof T.seance.zones} */ (lire(d, 'zone', 'autre'))].toLowerCase()} ${lire(d, 'intensite', 0)}/10`).join(', ')}` : B.aucuneDouleur),
-        h('button.btn.ajout.petit-btn', { 'aria-label': T.seance.noterDouleur, on: { click: () => panneauDouleur(id, garderEtRevenir, finT || debut) } }, '+')),
       notes.length > 0 && h('section.carte', { 'data-nom': 'ce-que-jai-fait' }, h('h2', T.activites.ceQueJaiFait), h('div.rangee', { style: 'align-items:flex-end' }, ...notes)),
-      aPreciser.length > 0 && h('section.repli', { 'open-repli': '' }, h('div.tete', { style: 'min-height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--tete);font-weight:700' }, h('span', { style: 'flex:1' }, B.completer), h('span.resume', B.aPreciser(aPreciser.length))), ...aPreciser.map(lignePassage)),
       // Q154 : les premières réussites de la séance, avec flash, à vue ou après travail
       premieres.length > 0 && h('section.carte', { style: 'gap:6px' }, h('h2', B.premieres),
         ...premieres.map(p => { const b = coffre.trouver(String(lire(p, 'bloc', ''))); return h('div', { style: 'display:flex;align-items:center;gap:10px;font-size:calc(14px*var(--t));min-height:32px' },
           h('span', { style: 'flex:1;font-weight:600' }, b ? nomDuBloc(b) : ''), h('span.pilule-style', styleDe(p))); })),
-      echoues.length > 0 && h('section.carte', h('h2', B.projets), h('p.petit', { style: 'margin:0' }, B.projetsAide), projetsZone),
-      // Q80 : « Pour la prochaine fois » avant « Ce que j'ai appris »
-      h('section.carte', h('h2', B.prochaineFois), h('p.petit', { style: 'margin:0' }, B.prochaineAide), prochaine),
-      h('section.carte', h('h2', comp ? T.competition.ressenti : B.appris, h('span.petit', { style: 'display:flex;align-items:center;gap:4px' }, picto(PICTOS.cadenas, { taille: 12 }), B.prive)), appris),
-      changeable(seance, ps.length) && h('div.lignes', h('button.ligne', { 'data-nom': 'changer-activite', on: { click: changerActivite } }, lettreAct(act), h('span.lib', T.activites.changer, h('span.petit', nomAct(act))), h('span.val', '›')))),
+      // tout est facultatif : une ligne par chose, avec ce qui est déjà noté
+      h('section.carte', { 'data-nom': 'pour-finir' }, h('h2', B.pourFinir),
+        aPreciser.length > 0 && ligneFin('completer', 'M4 6l1.500 1.500L8 5M4 12l1.500 1.500L8 11M4 18l1.500 1.500L8 17M11 6h9M11 12h9M11 18h9', B.completer, () => B.aPreciser(aPreciser.filter(p => !etat.causes[p.id] && !etat.ressentis[p.id]).length), fini => panneau(B.completer, fermer => [h('div.a-completer', ...aPreciser.map(lignePassage)), okPanneau(() => { fermer(); fini(); })])),
+        echoues.length > 0 && ligneFin('projets', PICTOS.bloc, B.projets, () => B.nCoches(Object.values(etat.projets).filter(Boolean).length), fini => panneau(B.projets, fermer => [h('p.petit', { style: 'margin:0' }, B.projetsAide), projetsZone(), okPanneau(() => { fermer(); fini(); })])),
+        ligneFin('prochaine', 'M4 12h15M13 6l6 6-6 6', B.prochaineFois, () => etat.prochaineFois.trim() || B.unePhrase, ecrirePhrase),
+        ligneFin('appris', 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 11c.6.500 1 1.200 1 2h5c0-.8.4-1.500 1-2A6 6 0 0 0 12 3z', nomAppris, () => etat.appris.trim() || B.prive, ecrireAppris),
+        ligneFin('douleur', PICTOS.douleur, T.seance.douleur, () => douleurs.length ? douleurs.map(d => `${T.seance.zones[/** @type {keyof typeof T.seance.zones} */ (lire(d, 'zone', 'autre'))].toLowerCase()} ${lire(d, 'intensite', 0)}/10`).join(', ') : String(lire(seance, 'douleurDepart', '')) === 'aucune' ? B.aucuneAuDepart : B.aNoter, () => panneauDouleur(id, garderEtRevenir, finT || debut)),
+        ligneFin('forme', 'M3 12h4l2-6 4 12 2.500-6H21', B.forme, () => forme ? T.jour.formes[/** @type {'1'} */ (String(forme))] : T.jour.pasNotee, () => panneauForme(cleDuJour(debut), garderEtRevenir)),
+        changeable(seance, ps.length) && ligneFin('changer-activite', PICTOS.hausse, T.activites.changer, () => nomAct(act), changerActivite))),
     h('div.bas.rangee',
       h('button.btn', { on: { click: () => enregistrer(false) } }, B.plusTard),
       h('button.btn.principal', { on: { click: () => enregistrer(true) } }, T.enregistrer))));

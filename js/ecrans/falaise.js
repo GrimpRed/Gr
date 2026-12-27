@@ -4,7 +4,7 @@
 // - « à vue ou flash ? » au premier essai réussi (Q353), le bilan de la journée (Q358).
 // Une voie ou un bloc de falaise est une « ligne » ; ses passages la désignent par « bloc », comme en salle.
 
-import { h, afficher, panneau, message, picto, PICTOS } from './dom.js';
+import { h, afficher, fermerRond, panneau, message, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import * as fichiers from '../adaptateurs/fichiers.js';
@@ -94,20 +94,10 @@ function avecTout(racine, suite) {
 
 // ---------- Les sites ----------
 
-/** Mes falaises (Outils › Lieux). @param {HTMLElement} racine @param {() => void} retour */
-export function ecranSites(racine, retour) {
-  const ici = () => ecranSites(racine, retour);
-  const sites = mesSites(true);
-  afficher(racine, h('section.ecran', { 'data-nom': 'sites' },
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', F.falaises)),
-    h('div.contenu',
-      !sites.length && h('div.vide', picto(ICO.falaise, { taille: 28 }), h('strong', F.aucunSite), h('span', F.aucunSiteAide)),
-      ...sites.map(s => { const l = lignesDuSite(s.id); return h('div.carte-salle.carte-site', { class: lire(s, 'archive', false) ? 'archive' : '' },
-        h('button.corps-salle', { on: { click: () => ficheSite(racine, s.id, ici) } }, h('b', nomDe(s)), h('span', { style: 'font-size:calc(12.5px*var(--t))' }, resumeTopo(s, l))),
-        crayon(T.salles.modifierSalle(nomDe(s)), () => modifierSite(racine, s.id, ici))); }),
-      h('button.btn.ajout.moyen', { 'data-nom': 'plus-site', on: { click: () => nouveauSite(s => ficheSite(racine, s.id, ici)) } }, F.plusSite),
-      h('p.petit', F.topoAide))));
-}
+/** Un site en une ligne (Outils › Mes lieux). @param {HTMLElement} racine @param {Element} s @param {() => void} ici */
+export const ligneSite = (racine, s, ici) => h('div.carte-salle.carte-site', { class: lire(s, 'archive', false) ? 'archive' : '' },
+  h('button.corps-salle', { on: { click: () => ficheSite(racine, s.id, ici) } }, h('b', nomDe(s)), h('span', resumeTopo(s, lignesDuSite(s.id)))),
+  crayon(T.salles.modifierSalle(nomDe(s)), () => modifierSite(racine, s.id, ici)));
 /** « calcaire · 3 secteurs · 41 voies ». @param {Element} s @param {Element[]} l */
 function resumeTopo(s, l) {
   const n = secteursDuSite(s.id).length;
@@ -173,9 +163,9 @@ export function ficheSite(racine, id, retour) {
   const acces = String(lire(site, 'acces', ''));
   const plus = (/** @type {Sorte} */ d) => h('button.btn.ajout', { on: { click: () => panneauLigne({ site: id, sorte: d, secteur: secteurs.at(-1)?.id ?? '' }, ici) } }, F.plusLigne[d]);
   afficher(racine, h('section.ecran', { 'data-ecran': `site:${id}|${vue}` },
-    h('header.entete.falaise', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', F.site), h('button.icone', { 'aria-label': T.salles.modifierSalle(nomDe(site)), on: { click: () => modifierSite(racine, id, ici) } }, '⋯')),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', nomDe(site)), h('button.icone', { 'aria-label': T.salles.modifierSalle(nomDe(site)), on: { click: () => modifierSite(racine, id, ici) } }, '⋯')),
     h('div.contenu',
-      h('section.entete-act.falaise', h('b.titre-act', nomDe(site)), h('span.petit', resumeTopo(site, lignes)), h('span.petit', [F.sorties(sorties), F.nFaites(faites), F.nProjets(projets)].join(' · ')), infos && h('span.petit', infos)),
+      h('section.entete-salle.avec-graphe.carte-site', h('b', resumeTopo(site, lignes)), h('span', [F.sorties(sorties), F.nFaites(faites), F.nProjets(projets)].join(' · ')), infos && h('span', infos)),
       acces && h('div.rappel', { style: 'padding:10px 12px;gap:2px' }, h('b', F.acces), h('span', { style: 'white-space:pre-line' }, acces)),
       lignes.length > 0 && h('div.segments', { role: 'group', 'aria-label': F.ranger }, ...(/** @type {const} */ (['secteur', 'cote', 'miennes'])).map(k => h('button', { 'aria-pressed': String(vue === k), on: { click: () => { VUES.set(id, k); ici(); } } }, F.vues[k]))),
       !lignes.length && !secteurs.length && h('div.vide', picto(ICO.falaise, { taille: 28 }), h('strong', F.aucuneLigne), h('span', F.topoAide)),
@@ -493,7 +483,7 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
       return h('div.bas.panneau-noter', { role: 'region', 'aria-label': X.noter }, b.repos,
         h('div.tete-panneau', pastilleCote(l), h('span', { style: 'flex:1;display:flex;flex-direction:column;line-height:1.2;min-width:0' }, h('b', nomLigne(l)), h('span.petit', [F.essaisAvant(bl.essais), phraseHaut(l, bl)].filter(Boolean).join(' · '))),
           h('button.btn.petit-btn', { 'aria-pressed': String(pr), class: pr ? 'projet-oui' : '', on: { click: async () => { await basculerMarque(l.id, 'actif'); ici(vue); } } }, F.projet),
-          h('button.btn.petit-btn', { on: { click: () => ici({}) } }, T.fermer)),
+          fermerRond(() => ici({}))),
         h('div.rangee', { style: 'flex-wrap:nowrap' }, ...boutonsResultat(act, r => noter(l, r))),
         act === 'voie' && h('span.petit', F.pointHautAide),
         act === 'voie' && rangeePoint(l, vue.point ?? 0, k => ici({ ...vue, point: vue.point === k ? 0 : k })),
@@ -523,7 +513,7 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
       carteAuProgramme(seance, false, () => ici(vue)),
       unParUn.length > 0 && h('div.fil', { 'aria-label': X.fil },
         ...unParUn.slice(-7).reverse().map(p => { const l = coffre.trouver(String(lire(p, 'bloc', ''))), r = String(lire(p, 'resultat', '')); return h('span.mini.falaise', { title: l ? nomLigne(l) : '' }, String(l ? longueursDe(l)[numeroDe(p) - 1]?.cote ?? lire(l, 'niveau', '') : '') || '?', h('span.point', { class: r }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗')); }),
-        h('span', { style: 'flex:1' }), h('button.btn.petit-btn', { 'aria-label': X.annulerDernier, style: 'border-width:1px;border-color:var(--trait)', on: { click: annulerDernier } }, '↶')),
+        h('span', { style: 'flex:1' }), h('button.btn.petit-btn', { 'aria-label': X.annulerDernier, on: { click: annulerDernier } }, '↶')),
       h('div.filtres.une-ligne', { role: 'group', 'aria-label': F.secteurs }, ...secteurs.map(s => h('button.puce', { 'aria-pressed': String(secteur === s.id), on: { click: () => choisirSecteur(s.id) } }, nomDe(s))),
         secteurs.length > 0 && sansSecteur && h('button.puce', { 'aria-pressed': String(secteur === ''), on: { click: () => choisirSecteur('') } }, F.sansSecteur),
         h('button.puce.plus-secteur', { on: { click: () => editeurSecteur(idSite, undefined, s => { if (s) sessionStorage.setItem(cle, s.id); ici({}); }) } }, F.plusSecteur)),

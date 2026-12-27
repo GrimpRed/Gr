@@ -3,7 +3,7 @@
 // Aujourd'hui : Mon jour, la séance du jour, ce qui attend, puis la suite. Appui long sur un jour prévu : le déplacer, avec les
 // jours conseillés en pointillés. Cycles : la saison en haut, le cycle choisi, ses semaines, ses feux verts. « + » : ajouter.
 
-import { h, panneau, picto, PICTOS, message } from './dom.js';
+import { h, ligneSigne, panneau, picto, PICTOS, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { monCarnet, seanceEnCours, changer } from '../session.js';
@@ -21,7 +21,7 @@ import { fichePrevue, editeurPrevue, lignePrevue, deplacer, deplacerVers, iso, s
 import { assistant, ficheCycle, ecranModeles, recevoirProgramme, texteAlerte } from './assistant.js';
 import { choisirFichier } from '../adaptateurs/fichiers.js';
 import { butDeSaison, contexte as contexteCap, ficheObjectif, ficheSaison, majObjectifs, nomSaison } from './cap.js';
-import { aConfirmer, cyclesDeSaison, saisonDe } from '../noyau/cap.js';
+import { aConfirmer, avancement, cyclesDeSaison, saisonDe } from '../noyau/cap.js';
 import { barrePages } from './tuiles.js';
 import { mesBilans, mesObjectifs, moisSaison, signaux } from './plancommun.js';
 import { prevoirTests } from './tests.js';
@@ -32,9 +32,10 @@ import { ecranFinCycle, finsADecider } from './fincycle.js';
 import { pauseJusqua } from '../noyau/recos.js';
 import { etatsFeux, texteFeu } from './feux.js';
 import { carteReprise } from './reprise.js';
+import { ecranProgramme } from './programme.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
-/** @typedef {{revenir: () => void, carnet: () => void, moi: () => void, ouvrirSeance: (id: string) => void, bilan: (id: string) => void, effacer: () => Promise<void>}} Nav */
+/** @typedef {{revenir: () => void, carnet: () => void, corps: () => void, ouvrirSeance: (id: string) => void, bilan: (id: string) => void, effacer: () => Promise<void>}} Nav */
 
 /** La page choisie et ses repères, gardés tant que l'app tourne. `decalage` : la première semaine montrée, comptée depuis celle-ci. */
 const etat = { vue: /** @type {'calendrier'|'cycles'} */ ('calendrier'), vuLe: 0, decalage: 0, ouvert: false, jour: 0, cycle: '', deplacer: '', semaineDe: '', semaine: -1 };
@@ -59,11 +60,11 @@ export function rappels(racine, nav) {
     r.push({ titre: T.jour.encoreMal(zone.toLowerCase()), sous: ((/** @type {import('../noyau/surveiller.js').Signal|undefined} */ s) => s ? phraseSignal(s) : P.noteeLe(date(Number(lire(d, 'heure', 0)), { weekday: 'long' }), Number(lire(d, 'intensite', 0))))(importants.find(x => x.douleur?.id === d.id)), f: () => panneauEncoreMal(d.id, nav.revenir) });
   }
   // 1.1 (Q269) : ce qui est « important » dans À surveiller a une ligne ici
-  // 1.5 (Q427) : les douleurs importantes, puis une seule ligne pour la fatigue ou la charge, qui mène à la proposition dans Moi
+  // 1.5 (Q427) : les douleurs importantes, puis une seule ligne pour la fatigue ou la charge, qui mène à la proposition dans Data › Corps
   for (const s of importants.filter(x => x.sujet === 'douleur' && !demandees.some(d => d.id === x.douleur?.id)))   // 1.5.1 (AU15) : une seule ligne par douleur
     r.push({ titre: phraseSignal(s), court: titreSignal(s), sous: T.surveiller.titre, f: () => ecranSante(racine, nav.revenir) });
   const autre = importants.find(x => x.sujet !== 'douleur');
-  if (autre) { const p = propositions().l.find(x => x.code === 'alleger'); r.push({ titre: phraseSignal(autre, !p), court: titreSignal(autre), sous: p ? phrasesReco(p).titre : T.surveiller.titre, f: nav.moi }); }
+  if (autre) { const p = propositions().l.find(x => x.code === 'alleger'); r.push({ titre: phraseSignal(autre, !p), court: titreSignal(autre), sous: p ? phrasesReco(p).titre : T.surveiller.titre, f: nav.corps }); }
   // 1.5 (Q426.2) : un cycle qui finit attend un choix
   for (const { c, verts } of finsADecider()) r.push({ titre: T.recos.fin.rappel(nomCycle(c)), court: T.recos.fin.titre, sous: verts && Date.now() < PL.plusJours(PL.finCycle(c), -7) ? T.recos.fin.rappelVerts : T.recos.fin.rappelAide, f: () => ecranFinCycle(racine, c.id, nav.revenir) });
   const aCompleter = mesSeances().filter(s => lire(s, 'fin', 0) && !lire(s, 'bilanFait', false) && Number(lire(s, 'fin', 0)) > Date.now() - 14 * JOUR)
@@ -174,7 +175,7 @@ function ligneSeance(racine, nav, s) {
 }
 
 /** « février 2027 », ou « févr. – mars 2027 » à cheval. @param {number} de @param {number} a dernier jour */
-function titreCal(de, a) {
+export function titreCal(de, a) {
   const x = new Date(de), y = new Date(a), grand = (/** @type {string} */ t) => t.slice(0, 1).toUpperCase() + t.slice(1);
   if (x.getMonth() === y.getMonth() && x.getFullYear() === y.getFullYear()) return grand(date(de, { month: 'long', year: 'numeric' }));
   if (x.getFullYear() !== y.getFullYear()) return grand(`${date(de, { month: 'short', year: 'numeric' })} – ${date(a, { month: 'short', year: 'numeric' })}`);
@@ -242,7 +243,7 @@ function calendrier(nav, l0, n, aDeplacer) {
     ...lignes,
     h('div.pied-cal', !ici && !aDeplacer && h('button.btn-texte', { 'data-nom': 'retour-aujourdhui', on: { click: () => { etat.decalage = 0; etat.jour = auj; nav.revenir(); } } }, P.aujourdhuiBtn),
       h('button.btn-texte', { 'data-nom': 'deplier', 'aria-expanded': String(etat.ouvert), on: { click: () => { etat.ouvert = !etat.ouvert; if (!etat.ouvert && !aDeplacer) { // en repliant, on garde la semaine du jour choisi
-        etat.decalage = Math.round((lundi(etat.jour) - lundi(auj)) / (7 * JOUR)); } nav.revenir(); } } }, `${etat.ouvert ? P.uneSemaine : P.voirN(N_SEMAINES)} `, h('span', { 'aria-hidden': 'true' }, etat.ouvert ? '⌃' : '⌄'))));
+        etat.decalage = Math.round((lundi(etat.jour) - lundi(auj)) / (7 * JOUR)); } nav.revenir(); } } }, etat.ouvert ? P.uneSemaine : P.voirN(N_SEMAINES), picto(PICTOS.chevron, { taille: 16, trait: 2.6, classe: etat.ouvert ? 'retourne' : '' }))));
 }
 
 /** Poser la séance prise sur un autre jour, après un oui. @param {Nav} nav @param {Element} p @param {number} jt */
@@ -264,8 +265,7 @@ function pageJour(racine, nav) {
   const seances = mesSeances(), l = entreesEntre(etat.jour, PL.plusJours(etat.jour, 1)), passe = etat.jour < PL.minuit(Date.now());
   return [h('h2.titre-section', { 'data-nom': 'jour-choisi' }, majuscule(date(etat.jour, { weekday: 'long', day: 'numeric', month: 'long' }))),
     l.length ? h('div.lignes-semaine', ...l.map(e => e.seance ? ligneSeance(racine, nav, e.seance) : lignePrevue(/** @type {Element} */ (e.prevue), seances, () => fichePrevue(racine, /** @type {Element} */ (e.prevue).id, nav.revenir, nav.ouvrirSeance)))) : h('p.petit', { style: 'margin:0' }, P.jourVide),
-    h('button.btn.ajout', { 'data-nom': 'prevoir-jour', on: { click: () => passe ? nouvelleSeancePassee(racine, nav.revenir) : editeurPrevue(racine, nav.revenir, { jour: etat.jour }) } }, passe ? P.ajouterPasse : P.prevoirJour),
-    h('p.petit', { style: 'margin:0' }, P.legende)];
+    h('button.btn.ajout', { 'data-nom': 'prevoir-jour', on: { click: () => passe ? nouvelleSeancePassee(racine, nav.revenir) : editeurPrevue(racine, nav.revenir, { jour: etat.jour }) } }, passe ? P.ajouterPasse : P.prevoirJour)];
 }
 const majuscule = (/** @type {string} */ t) => t.slice(0, 1).toUpperCase() + t.slice(1);
 
@@ -320,20 +320,18 @@ function carteDuJour(racine, nav) {
     const salle = coffre.trouver(String(lire(p, 'salle', '')));
     const cycle = coffre.trouver(String(lire(p, 'cycle', '')));
     const ec = cycle ? PL.etatCycle(cycle, prevuesDu(cycle), seances) : null;
-    const etapes = PL.etapesDe(p);
+    const etapes = PL.etapesDe(p), parties = /** @type {unknown[]} */ (lire(p, 'parties', []));
     const src = sourceDe(p);
     const duree = Number(lire(p, 'duree', 0));
     const planB = String(lire(p, 'planB', ''));
     const sert = cycle ? String(lire(cycle, 'objectif', '')) : '';
-    const sous = [nomAct(act), salle ? String(lire(salle, 'nom', '')) : String(lire(p, 'lieu', '')), duree ? P.environ(duree) : '', lire(p, 'effort', 0) ? T.prevue.effortVise(Number(lire(p, 'effort', 0))) : '',
+    const sous = [nomAct(act), salle ? String(lire(salle, 'nom', '')) : String(lire(p, 'lieu', '')), duree ? P.environ(duree) : '', parties.length ? P.nParties(parties.length) : etapes.length ? C.nEtapes(etapes.length) : '', lire(p, 'effort', 0) ? T.prevue.effortVise(Number(lire(p, 'effort', 0))) : '',
       ec ? P.semaineDe(Number(lire(p, 'semaine', ec.semaine)) + 1, ec.semaines) : '', ec ? nomPhase(String(ec.phases[Number(lire(p, 'semaine', ec.semaine))] ?? '')) : ''].filter(Boolean).join(' · ');
     return h('section.carte-jour.avec-prevue', { 'data-nom': 'aujourdhui' },
       h('button.zone-jour', { on: { click: () => fichePrevue(racine, p.id, nav.revenir, nav.ouvrirSeance) } },
-        (src.coach || cycle) && h('span.source-nuit', rondSource(p), cycle ? `${src.court} · ${nomCycle(cycle)}` : src.court),
+        src.coach && h('span.source-nuit', rondSource(p), src.court),
         h('span.ligne-titre-jour', lettreAct(act), h('b.titre-jour', titrePrevue(p)), h('span.fleche', { 'aria-hidden': 'true' }, '›')),
         h('span.sous-jour', sous),
-        etapes.length > 0 && h('ul.etapes-nuit', ...etapes.slice(0, 4).map(e => h('li', e))),
-        etapes.length > 4 && h('span.sous-jour', P.etapesPlus(etapes.length - 4)),
         sert && h('span.sert', h('b', P.sert), ` ${sert}`)),
       h('button.btn.commencer-jour', { on: { click: () => demarrerSeance(s => nav.ouvrirSeance(s.id), p) } }, picto(PICTOS.lancer, { taille: 18, plein: true, trait: 1.5 }), P.commencer),
       // 1.5.1 (AU26) : l'heure de fin, si on part maintenant
@@ -355,7 +353,7 @@ function carteDuJour(racine, nav) {
 }
 
 /** La phase (et le cycle) d'une semaine, d'après le premier cycle qui la couvre. @param {number} l lundi */
-function phaseDeLaSemaine(l) {
+export function phaseDeLaSemaine(l) {
   for (const c of mesCycles()) {
     if (Number(lire(c, 'termine', 0)) && Number(lire(c, 'termine', 0)) < l) continue;
     const d = Number(lire(c, 'debut', 0));
@@ -374,9 +372,12 @@ function carteSaison(racine, nav, choisi) {
   const m = moisSaison(), s = saisonDe(choisi ? Math.max(Number(lire(choisi, 'debut', 0)), 0) : Date.now(), m), l = cyclesDeSaison(mesCycles(), s), but = butDeSaison(s);
   const bilans = l.filter(c => String(lire(c, 'bilan', '')).trim()).length + mesBilans().filter(b => Number(lire(b, 'saison', 0)) === s.nom && String(lire(b, 'horizon', 'saison')) === 'saison').length;
   const mois = (/** @type {Element} */ c) => { const a = Number(lire(c, 'debut', 0)), b = PL.finCycle(c) - JOUR / 2, f = (/** @type {number} */ t) => date(t, { month: 'short' }); return f(a) === f(b) ? f(a) : `${f(a)}-${f(b)}`; };
-  const sous = [bilans ? P.nBilans(bilans) : '', but ? P.but(`${String(lire(but, 'titre', ''))}, ${date(Number(lire(but, 'echeance', 0)), { month: 'long' })}`) : ''].filter(Boolean).join(' · ');
-  return h('section.carte.carte-saison', { 'data-nom': 'saison' },
-    h('button.tete-saison', { 'data-nom': 'ouvrir-saison', on: { click: () => ficheSaison(racine, s.nom, nav.revenir) } }, h('span.signe-titre', { 'aria-hidden': 'true' }, picto('M6 21V4h12l-3 4 3 4H6', { taille: 17, trait: 2.2 })), h('span.lib', h('b', P.saisonDe(nomSaison(s.nom))), sous && h('span.petit', sous)), h('span.fleche', { 'aria-hidden': 'true' }, '›')),
+  const av = but ? avancement(but, contexteCap()) : null, compte = !av?.evalue ? '' : av.criteres.length === 1 ? av.criteres[0].compte : `${av.criteres.filter(c => c.atteint).length} / ${av.criteres.length}`;
+  return h('section.carte.carte-auber.carte-saison', { 'data-nom': 'saison' },
+    h('button.tete-saison', { 'data-nom': 'ouvrir-saison', on: { click: () => ficheSaison(racine, s.nom, nav.revenir) } },
+      h('span.nom-saison', h('b', P.saisonDe(nomSaison(s.nom))), h('span.fleche', { 'aria-hidden': 'true' }, '›')),
+      but && h('span.ligne-but', picto('M6 21V4h12l-3 4 3 4H6', { taille: 17, trait: 2.2 }), h('b.lib', String(lire(but, 'titre', ''))), compte && h('b', compte)), av?.evalue && h('span.barre-obj.epaisse', { 'aria-hidden': 'true' }, h('span', { style: `width:${Math.round(Math.min(1, av.part) * 100)}%` })),
+      bilans > 0 && h('span.petit', P.nBilans(bilans))),
     l.length ? h('div.cases-saison', ...l.map(c => {
       const g = PL.genreCycle(c), vide = Boolean(lire(c, 'aConstruire', false)), k = vide ? 'acreer' : g, mot = vide ? P.aCreer : g === 'passe' ? P.finiMot : g === 'encours' ? P.enCoursMot : P.aVenirMot;
       return h('button.case-cycle', { class: k, 'aria-pressed': String(c.id === choisi?.id), 'aria-label': `${nomCycle(c)}, ${mot}, ${mois(c)}`, on: { click: () => { etat.cycle = c.id; nav.revenir(); } } }, h('span.etat', mot), h('b', nomCycle(c)), h('span.mois', mois(c)));
@@ -386,7 +387,7 @@ function carteSaison(racine, nav, choisi) {
 /** La page Cycles (W17). @param {HTMLElement} racine @param {Nav} nav */
 function pageCycles(racine, nav) {
   const cycles = mesCycles(), ici = nav.revenir;
-  const construire = h('button.btn.ajout', { 'data-nom': 'construire-cycle', on: { click: () => assistant(racine, ici) } }, P.construireCycle);
+  const construire = h('section.carte', { 'data-nom': 'construire' }, h('h2', P.construire), ligneSigne(PICTOS.plan, P.unCycle, P.unCycleAide, () => assistant(racine, ici), { nom: 'construire-cycle' }), ligneSigne(PICTOS.cap, P.monProgramme, P.monProgrammeAide, () => ecranProgramme(racine, ici), { nom: 'mon-programme' }));
   if (!cycles.length) return [carteSaison(racine, nav, undefined), h('section.vide', { 'data-nom': 'aucun-cycle' }, picto(PICTOS.plan, { taille: 28 }), h('b', P.aucunCycle), h('span', P.aucunCycleAide),
     h('button.btn.principal', { on: { click: () => assistant(racine, nav.revenir) } }, P.construireCycle))];
   const vivants = cycles.filter(c => PL.genreCycle(c) !== 'passe');
@@ -400,7 +401,7 @@ function pageCycles(racine, nav) {
   const mot = vide ? P.aCreer : genre === 'encours' ? P.cycleEnCours : genre === 'avenir' ? P.cycleAVenir : P.cycleFini;
   return [
     carteSaison(racine, nav, c),
-    h('section.carte-cycle-nuit', { 'data-nom': 'cycle' },
+    h('section.carte-lilas.carte-cycle', { 'data-nom': 'cycle' },
       h('span.sur-nuit', [mot, src.coach ? src.long : '', P.du(jourMois(debut), jourMois(fin - JOUR))].filter(Boolean).join(' · ')),
       h('b.titre-jour', nomCycle(c)),
       h('span.sous-jour', genre === 'encours' && !vide ? P.surSemaines(e.semaine + 1, e.semaines, nomPhase(e.phase)) : P.nSemaines(e.semaines)),
@@ -410,7 +411,7 @@ function pageCycles(racine, nav) {
         h('span', h('b', x.feux.length ? `${x.verts} / ${x.feux.length}` : '—'), h('span.petit', P.feux)),
         h('span', h('b', effort), h('span.petit', P.effortMoyen))),
       vide ? h('button.btn.principal', { 'data-nom': 'construire-celui-ci', on: { click: () => assistant(racine, ici, { cycle: c, etape: 0 }) } }, P.construireCelui)
-        : h('button.btn.fiche-cycle', { 'data-nom': 'fiche-cycle', on: { click: () => ficheCycle(racine, c.id, ici) } }, P.ficheEtReglages, h('span', { 'aria-hidden': 'true' }, '›'))),
+        : h('button.btn', { 'data-nom': 'fiche-cycle', on: { click: () => ficheCycle(racine, c.id, ici) } }, P.ficheEtReglages, ' ›')),
     !vide && semaineParSemaine(racine, nav, c, e, ps, seances),
     x.feux.length > 0 && h('section.carte', { 'data-nom': 'feux', style: 'gap:2px' }, h('h2', C.etapes[5], h('span.petit', P.surN(x.verts, x.feux.length))),
       ...x.feux.map((f, i) => { const y = x.etats[i], sous = [f.type !== 'texte' ? y.compte : '', x.feux.length > 1 && x.regle ? f.obligatoire ? T.programme.obligatoire : T.programme.facultatif : ''].filter(Boolean).join(' · ');

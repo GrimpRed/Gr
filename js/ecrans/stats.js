@@ -1,4 +1,4 @@
-// Moi › Stats (Gᴿ 1.4, Q401 à Q405, toile page 26, St1 à St4) : ce qui explique la grimpe, du général au détail.
+// Data › Toutes mes stats (Gᴿ 1.4, Q401 à Q405, toile page 26, St1 à St4) : ce qui explique la grimpe, du général au détail.
 // Chaque chiffre dit sa tendance, ou qu'il n'y a pas assez de données (D13). L'objectif reste dans Cap, le corps
 // dans Santé et Capacités, l'historique dans le Carnet (D16).
 
@@ -16,7 +16,8 @@ import { colonneTaux, nombres, roueEnLigne } from './roue.js';
 import * as N from '../noyau/stats.js';
 import { moisSaison } from './cap.js';
 import { affiche, classeAct, date, horsCharge, mesActivites, mesCycles, mesPrevues, mesReussites, mesSeances, nomAct, nomCycle, pastilleMot, touteLaCarriere } from './plancommun.js';
-import { escalier } from './graphes.js';
+import { listeVoir } from './filtres.js';
+import { ecranNiveau } from './niveau.js';
 import { iso, depuisIso } from './prevue.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
@@ -88,25 +89,25 @@ export function ecranStats(racine, retour) {
   const ouvre = !coffre.estToutOuvert();
   const x = analyse();
   const { de, a, nom } = periode();
-  const choisir = (/** @type {typeof etat.sorte} */ k) => { if (k === 'choisir') { choisirPeriode(ici); return; } etat.sorte = k; etat.barre = -1; ici(); };
+  const choisir = (/** @type {string} */ k) => { if (k === 'choisir') { choisirPeriode(ici); return; } etat.sorte = /** @type {typeof etat.sorte} */ (k); etat.barre = -1; ici(); };
   const cadre = (/** @type {Array<Node|false|null>} */ ...corps) => afficher(racine, h('section.ecran', { 'data-nom': 'stats', 'data-ecran': 'stats' },
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', S.titre), h('span.sous-titre', [nom, dates(de, a)].filter(Boolean).join(' · ')))),
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', S.titre)),
     h('div.contenu',
-      h('div.segments.cinq', { role: 'group', 'aria-label': S.periode, 'data-nom': 'periode' }, ...(/** @type {const} */ (['4s', '3m', '1a', 'tout', 'choisir'])).map(k => h('button', { 'aria-pressed': String(etat.sorte === k), on: { click: () => choisir(k) } }, S.raccourcis[k]))),
+      listeVoir('periode', (/** @type {const} */ (['4s', '3m', '1a', 'tout', 'choisir'])).map(k => ({ k, lib: T.data.voirPeriodes[k] })), etat.sorte, choisir, etat.sorte === 'choisir' ? nom || dates(de, a) : undefined),
       ouvre && h('p.petit', { role: 'status', style: 'margin:0' }, S.ouverture), ...corps)));
   if (!x.faits.length && !x.notes.length) { cadre(h('section.vide', h('span', S.vide))); return; }
 
   const pratique = quoiPratique(x);
   const quoi = /** @type {Quoi} */ (pratique.includes(/** @type {Quoi} */ (etat.quoi)) ? etat.quoi : principale(x, de, a, pratique));
   cadre(
-    carteNiveau(x, de, a, ici),
     // Q417 (Red) : la réussite suit ce qu'on regarde plus bas
     ...cartesChiffres(x, de, a, quoi),
     carteSemaines(x, de, a, ici),
     cartePlan(x, de, a),
     pratique.length > 1 && h('div.segments.grands', { role: 'group', 'aria-label': S.discipline, 'data-nom': 'quoi' }, ...pratique.map(k => h('button', { class: k, 'aria-pressed': String(k === quoi), on: { click: () => { etat.quoi = k; ici(); } } }, S[k]))),
     pratique.length === 1 && h('h2.titre-quoi', S[pratique[0]]),
-    ...(pratique.length ? cartesGrimpe(x, quoi, de, a, ici) : []));
+    ...(pratique.length ? cartesGrimpe(x, quoi, de, a, ici) : []),
+    x.notes.length > 0 && h('section.carte', { 'data-nom': 'vers-niveau' }, h('button.ligne-signe', { on: { click: () => ecranNiveau(racine, ici) } }, h('span.lib', h('b', S.monNiveau), h('span.petit', T.data.versNiveauAide)), h('span.fleche', '›'))));
 }
 
 /** Ce que l'athlète pratique, d'après tous ses essais. @param {ReturnType<typeof analyse>} x @returns {Quoi[]} */
@@ -117,38 +118,10 @@ function principale(x, de, a, l) {
   return [...l].sort((p, q) => n(q) - n(p))[0] ?? 'bloc';
 }
 
-// ---- Le niveau ----
-
-/** Les niveaux à montrer : la salle, puis la falaise si elle existe. @param {ReturnType<typeof analyse>} x */
-function niveaux(x) {
-  const l = /** @type {Array<{lib: string, classe: string, d: 'bloc'|'voie', lieu: 'salle'|'falaise'}>} */ ([
-    { lib: S.bloc, classe: 'bloc', d: 'bloc', lieu: 'salle' }, { lib: S.voie, classe: 'voie', d: 'voie', lieu: 'salle' }, { lib: S.falaise, classe: 'falaise', d: 'voie', lieu: 'falaise' }, { lib: S.blocFalaise, classe: 'falaise', d: 'bloc', lieu: 'falaise' }]);
-  return l.filter(k => (k.lieu === 'salle' || affiche('falaise')) && x.notes.some(n => n.d === k.d && n.falaise === (k.lieu === 'falaise')));
-}
-
-/** @param {ReturnType<typeof analyse>} x @param {number} de @param {number} a @param {() => void} ici */
-function carteNiveau(x, de, a, ici) {
-  const l = niveaux(x);
-  const ligne = (/** @type {typeof l[number]} */ k) => {
-    const e = N.etatNiveau(x.chrono(k.d, k.lieu), de, a, N.plateauDe(monProfil())), gris = e.mot === 'ancien' || e.mot === 'gris';
-    return h('div.ligne-niveau', { 'data-niveau': `${k.d}-${k.lieu}`, class: gris ? 'grise' : '' },
-      h('span.haut-niveau', h('span.pilule-act', { class: k.classe }, k.lib), e.cote ? h('b.cote-niveau', e.cote) : h('b.cote-niveau', '—'),
-        h('span.mot-niveau', { class: e.mot }, e.mot === 'ancien' ? S.auLe(jm(e.derniere)) : S.mots[e.mot]),
-        e.courbe.length > 1 ? escalier(e.courbe.map(p => ({ t: p.t, v: p.r })), { classe: `${k.classe}${gris ? ' ancien' : ''}`, de, a, aria: S.courbe(k.lib) }) : null),
-      h('span.bas-niveau', e.manque ? S.pasEncore(e.manque.n, e.manque.sur, k.d === 'voie') : e.mot === 'ancien' ? S.ancien : S.depuis(jm2(e.depuis, a)),
-        !gris && e.vers && h('span.vers-niveau', `${S.vers(e.vers.cote, e.vers.n, e.vers.sur)}${e.vers.taux && e.vers.pct !== null ? S.versTaux(e.vers.pct, e.vers.taux) : ''}`, h('span.barre-obj.nuit', h('span', { style: `width:${Math.round(e.vers.n / e.vers.sur * 100)}%` })))));
-  };
-  const rb = maRegle('bloc'), rv = maRegle('voie');
-  return h('section.carte-nuit-niveau', { 'data-nom': 'niveau' },
-    h('div.tete-stat', h('b', S.monNiveau), h('button.info.nuit', { 'aria-label': `${T.aide.commentCalcule} : ${S.monNiveau}`, on: { click: () => panneau(S.monNiveau, () => S.niveauAide(`${S.bloc.toLowerCase()}, ${S.regleTexte(rb.n, rb.semaines, false)}${T.auTaux(rb.taux)}`, `${S.voie.toLowerCase()}, ${S.regleTexte(rv.n, rv.semaines, true)}${T.auTaux(rv.taux)}`, N.plateauDe(monProfil())).map(t => h('p', { style: 'margin:0;line-height:1.5' }, t))) } }, 'ⓘ'),
-      h('button.btn.petit-btn.contour-nuit', { 'data-nom': 'ma-regle', on: { click: () => panneauRegle(x, a, ici) } }, `${S.maRegle} ›`)),
-    ...(l.length ? l.map(ligne) : [h('span.bas-niveau', S.pasEncore(0, rb.n, false))]));
-}
-/** La date, avec l'année si ce n'est pas celle de la fin. @param {number} t @param {number} a */
-const jm2 = (t, a) => new Date(t).getFullYear() === new Date(a).getFullYear() ? jm(t) : jma(t);
+// ---- Ma règle ----
 
 /** « Ma règle » (St3) : le résultat se voit avant d'enregistrer. @param {ReturnType<typeof analyse>} x @param {number} a @param {() => void} ici */
-function panneauRegle(x, a, ici) {
+export function panneauRegle(x, a, ici) {
   const avant = { bloc: maRegle('bloc'), voie: maRegle('voie') };
   const r = structuredClone(avant);
   let plateau = N.plateauDe(monProfil());
@@ -331,16 +304,3 @@ function choisirPeriode(ici) {
 }
 
 // ---- La carte de Moi ----
-
-/** Le résumé pour Moi : un mot et une phrase, sur 3 mois. @returns {{mot: string, phrase: string}} */
-export function resumeStats() {
-  const x = analyse();
-  if (!x.faits.length) return { mot: '', phrase: S.carteVide };
-  const { de, a } = N.periodeDe('3m', x.faits[0].t), pratique = quoiPratique(x);
-  const c = N.chiffres(x.faits, [], de, a), debut = `${un(c.parSemaine)} ${S.seancesSem(un(c.parSemaine))}`;
-  if (!pratique.length) return { mot: '', phrase: `${debut}.` };
-  const quoi = principale(x, de, a, pratique), d = quoi === 'bloc' ? 'bloc' : 'voie', lieu = quoi === 'falaise' ? 'falaise' : 'salle';
-  const ch = x.chrono(d, lieu), e = N.etatNiveau(ch, de, a, N.plateauDe(monProfil())), i = N.inclinaisons(N.entre(N.essaisDe(x.notes, d, lieu), de, a), N.connuA(ch, a));
-  const niveau = e.cote ? `${S.carteNiveau(S[quoi], e.cote)} ${e.mot === 'ancien' ? S.auLe(jm(e.derniere)) : S.depuis(jm2(e.depuis, a))}` : '';
-  return { mot: e.mot === 'ancien' ? 'gris' : e.mot, phrase: [niveau, debut, i.faible ? S.faible(INCLINAISONS[/** @type {'dalle'} */ (i.faible)].nom) : ''].filter(Boolean).join(' · ') + '.' };
-}

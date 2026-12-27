@@ -36,11 +36,38 @@ export function h(balise, attrs, ...enfants) {
   return el;
 }
 
-/** 1.5.3 (R31) : le signe du titre d'une carte ; la feuille de style ne le montre que dans une carte. @param {HTMLElement} el */
+/**
+ * Le signe d'un titre de section (1.7, R44, toile page 33) : un rond prune, et un trait qui en sort, passe sous le titre et
+ * continue un peu après lui. La feuille de style ne les montre que pour le titre d'une carte ou d'une section.
+ * @param {HTMLElement} el
+ */
 function poserSigne(el) {
-  const titre = el.tagName === 'H2' ? el.firstChild?.textContent : el.querySelector(':scope > b')?.textContent;
-  if (titre) el.prepend(h('span.signe-titre', { 'aria-hidden': 'true' }, picto(signeDe(titre), { taille: 17, trait: 2.2 })));
+  let mot = /** @type {HTMLElement|null} */ (el.tagName === 'H2' ? null : el.querySelector(':scope > b'));
+  if (el.tagName === 'H2') { const t = el.firstChild; if (!t?.textContent || t.nodeType !== 3) return; mot = document.createElement('span'); t.replaceWith(mot); mot.append(t); }
+  if (!mot?.textContent) return;
+  const signe = h('span.signe-titre', { 'aria-hidden': 'true' }, picto(signeDe(mot.textContent), { taille: 17, trait: 2.2 }));
+  souligner(mot);
+  el.prepend(signe);
 }
+/** Le trait sous un titre, et le raccord avec son rond. @param {HTMLElement} mot */
+function souligner(mot) {
+  mot.classList.add('mot-titre');
+  const svg = document.createElementNS(SVG, 'svg'), p = document.createElementNS(SVG, 'path');
+  svg.setAttribute('viewBox', '0 0 34 20'); p.setAttribute('d', 'M5.1 12.5C3.5 14.9 10 17 30 17V20H-6V12.5Z'); svg.append(p);
+  const trait = document.createElement('span'); trait.className = 'trait-titre'; trait.setAttribute('aria-hidden', 'true'); trait.append(svg);
+  mot.append(trait);
+}
+/** Un titre de section hors d'une carte, ou avec un signe choisi. @param {string} titre @param {string} [ico] @param {...Enfant} droite */
+export function titreRond(titre, ico, ...droite) {
+  const mot = h('span', titre); souligner(mot);
+  const el = document.createElement('h2'); el.className = 'titre-rond';
+  el.append(h('span.signe-titre', { 'aria-hidden': 'true' }, picto(ico || signeDe(titre), { taille: 17, trait: 2.2 })), mot);
+  ajouter(el, droite);
+  return el;
+}
+/** Une ligne avec un signe, dans une carte. @param {string} ico @param {string} lib @param {Enfant} sous @param {() => void} f @param {{nom?: string, droite?: Enfant}} [o] */
+export const ligneSigne = (ico, lib, sous, f, o = {}) => h('button.ligne-signe', { 'data-nom': o.nom, on: { click: f } }, h('span.signe-ligne', { 'aria-hidden': 'true' }, picto(ico, { taille: 17, trait: 2.2 })),
+  h('span.lib', h('b', lib), sous ? h('span.petit', sous) : null), o.droite, h('span.fleche', { 'aria-hidden': 'true' }, '›'));
 
 /** « mot » ne se coupe pas à la fin d'une ligne (1.6) : une espace insécable à côté des guillemets. @param {string} t */
 const guillemets = (t) => t.includes('«') || t.includes('»') ? t.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»') : t;
@@ -98,8 +125,13 @@ export const PICTOS = {
   lune: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
   cap: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z',
   plan: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4',
-  carnet: 'M6 3h11a2 2 0 0 1 2 2v16H8a2 2 0 0 1-2-2zM6 17h13M10 7h6M10 11h6',
-  moi: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6',
+  carnet: 'M6 3h13v18H6zM6 8H4M6 12H4M6 16H4M10 8h5M10 12h5',
+  moi: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-5 4-7 8-7s8 2 8 7',
+  outils: 'M14 6a4 4 0 0 0 5 5l-8 8a2 2 0 0 1-3-3l8-8a4 4 0 0 0-2-2z',
+  hausse: 'M3 17l6-6 4 4 8-9M15 6h6v6',
+  etoile: 'M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2 6.4 20.300l1.200-6.300L3 9.600l6.300-.800z',
+  chevron: 'M6 9l6 6 6-6',
+  loupe: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.2 16.2L21 21',
   pause: 'M8 5v14M16 5v14',
   minuteur: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2 2M10 2h4'
 };
@@ -169,7 +201,7 @@ function situer(racine) {
     const b = tete.querySelector(':scope > button.icone'); b?.setAttribute('aria-label', `${b.getAttribute('aria-label') ?? ''} : ${avant[avant.length - 1]}`);
   }
   // une page où l'on écrit garde ses propres boutons : la barre du bas ferait partir sans enregistrer
-  if (barreDuBas && avant.length && !e.querySelector('.bas, .onglets, .btn.principal, textarea, select, input:not([type="search"])')) e.append(barreDuBas());
+  if (barreDuBas && avant.length && !e.querySelector('.bas, .onglets') && (e.dataset.barre || !e.querySelector('.btn.principal, textarea, select, input:not([type="search"])'))) e.append(barreDuBas());
 }
 /** @type {(() => HTMLElement)|null} */
 let barreDuBas = null;
@@ -178,10 +210,10 @@ export function fixerBarre(f) { barreDuBas = f; }
 
 /**
  * Où placer l'écran qui vient d'être dessiné. @param {string} cle @param {number} avant défilement de l'écran quitté
- * @param {string[]} noms
+ * @param {string[]} noms @param {boolean} [onglet] un onglet est toujours le début du chemin (1.7)
  * @returns {number}
  */
-function position(cle, avant, noms) {
+function position(cle, avant, noms, onglet = false) {
   const haut = pile[pile.length - 1];
   if (haut) haut.y = avant;
   if (!cle) return 0;   // attente, verrou : rien à retenir
@@ -192,6 +224,7 @@ function position(cle, avant, noms) {
   const y = !haut && !versLeHaut ? laisses.get(cle) ?? 0 : 0;
   versLeHaut = false;
   laisses.delete(cle);
+  if (onglet) pile.length = 0;
   pile.push({ cle, y, noms });
   return y;
 }
@@ -205,7 +238,7 @@ export function afficher(racine, ...contenu) {
   const avant = window.scrollY;
   racine.replaceChildren();
   ajouter(racine, contenu);
-  const y = position(cleEcran(racine), avant, nomsEcran(racine));
+  const y = position(cleEcran(racine), avant, nomsEcran(racine), Boolean(racine.querySelector('.ecran[data-onglet]')));
   if (racine.querySelector('.ecran.nuit, .verrou')) barreDuBas = null;
   situer(racine);
   document.documentElement.style.setProperty('--haut-entete', `${/** @type {HTMLElement|null} */ (racine.querySelector('.ecran > header.entete'))?.offsetHeight ?? 60}px`);
@@ -250,6 +283,9 @@ export function message(texte, o = {}) {
 }
 let fermerMessage = () => {};
 
+/** 1.7 (R51) : fermer une fenêtre, le même ✕ rond partout. @param {() => void} f */
+export const fermerRond = (f) => h('button.fermer-rond', { 'aria-label': 'Fermer', on: { click: f } }, picto('M6 6l12 12M18 6L6 18', { taille: 18, trait: 2.6 }));
+
 /**
  * Panneau flottant par-dessus l'écran (avec voile). Renvoie de quoi le fermer.
  * @param {string} titre
@@ -260,7 +296,7 @@ export function panneau(titre, contenu) {
   const fermer = retenir(() => { voile.remove(); boite.remove(); document.removeEventListener('keydown', echap); });
   const echap = (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape') fermer(); };
   const boite = h('section.panneau', { role: 'dialog', 'aria-modal': 'true', 'aria-label': titre },
-    h('div.tete-panneau', h('b', titre), h('button.btn.petit-btn', { style: 'border-width:1px;border-color:var(--trait)', on: { click: () => fermer() } }, 'Fermer')),
+    h('div.tete-panneau', h('b', titre), fermerRond(() => fermer())),
     ...contenu(fermer));
   document.body.append(voile, boite);
   document.addEventListener('keydown', echap);

@@ -2,7 +2,7 @@
 // filtres, le suivi de chaque fiche, les favoris, les routines, et les exercices à soi. Une fiche citée entre
 // « » dans une étape s'ouvre depuis la séance ; cocher l'étape compte l'exercice comme fait.
 
-import { h, afficher, panneau, message } from './dom.js';
+import { h, afficher, ligneSigne, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, supprimer } from '../session.js';
@@ -11,6 +11,7 @@ import { FICHES, ROUTINES } from '../noyau/bibliotheque.js';
 import { QUALITES } from '../noyau/capacites.js';
 import { section } from './tuiles.js';
 import { roue } from './roue.js';
+import { barreFiltres } from './filtres.js';
 import { date, mesExercices } from './plancommun.js';
 
 /** @typedef {import('../noyau/fiches.js').FicheSuivie} FicheSuivie */
@@ -29,48 +30,65 @@ export const ligneFiche = (f, racine, retour, choisir) => h('button.ligne', { on
 /** Les fiches qui passent les filtres. @param {FicheSuivie[]} l @param {ReturnType<typeof f0>} f */
 const filtrer = (l, f) => l.filter(x => (!f.texte || normal([x.nom, x.categorie, x.but, ...x.qualites.map(q => T.capacites.qualites[/** @type {'doigts'} */ (q)] ?? q)].join(' ')).includes(normal(f.texte)))
   && (!f.discipline || x.disciplines.includes(f.discipline) || (f.discipline === 'maison' && x.disciplines.includes('course'))) && (!f.niveau || x.niveau === f.niveau)
-  && (!f.etat || x.etat === f.etat) && (!f.favori || x.favori) && (!f.qualite || x.qualites.includes(f.qualite)));
+  && (!f.etat || x.etat === f.etat || (f.etat === 'essaye' && x.etat === 'reussi')) && (!f.favori || x.favori) && (!f.qualite || x.qualites.includes(f.qualite)));
 
-/** Familles, catégories puis fiches (repliables ; tout ouvert quand on filtre). @param {FicheSuivie[]} l @param {(f: FicheSuivie) => HTMLElement} ligne @param {boolean} ouvert */
-function rangees(l, ligne, ouvert) {
-  if (ouvert) return [h('div.lignes', ...l.map(ligne))];
-  return FAMILLES.map(fam => {
-    const ici = l.filter(x => x.famille === fam);
-    if (!ici.length) return null;
-    const cats = [...new Set(ici.map(x => x.categorie))];
-    const lignes = (/** @type {string} */ c) => ici.filter(x => x.categorie === c).sort((a, b) => a.niveau - b.niveau).map(ligne);
-    return section(`biblio:${fam}`, B.familles[fam], String(ici.length), () => cats.length > 1 ? cats.map(c => section(`biblio:${fam}:${c}`, c, String(ici.filter(x => x.categorie === c).length), () => lignes(c))) : lignes(cats[0]));
-  });
+/** Les catégories d'une famille, repliables (une seule : ses fiches). @param {string} cle @param {FicheSuivie[]} l @param {(f: FicheSuivie) => HTMLElement} ligne */
+function rangees(cle, l, ligne) {
+  const cats = [...new Set(l.map(x => x.categorie))], fiches = (/** @type {string} */ c) => l.filter(x => x.categorie === c).sort((a, b) => a.niveau - b.niveau).map(ligne);
+  return cats.length > 1 ? cats.map(c => section(`biblio:${cle}:${c}`, c, String(l.filter(x => x.categorie === c).length), () => fiches(c))) : [h('div.lignes', ...fiches(cats[0]))];
 }
+/** Une famille et ses catégories. @param {HTMLElement} racine @param {string} fam @param {() => void} retour */
+function ecranFamille(racine, fam, retour) {
+  const ici = () => ecranFamille(racine, fam, retour), l = mesExercices().filter(x => x.famille === fam);
+  if (!l.length) { retour(); return; }
+  afficher(racine, h('section.ecran', { 'data-nom': 'famille', 'data-ecran': `famille:${fam}` },
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', B.familles[/** @type {'force'} */ (fam)])),
+    h('div.contenu', ...rangees(fam, l, f => ligneFiche(f, racine, ici)))));
+}
+/** Les routines, par genre. @param {HTMLElement} racine @param {() => void} retour */
+function ecranRoutines(racine, retour) {
+  const ici = () => ecranRoutines(racine, retour);
+  afficher(racine, h('section.ecran', { 'data-nom': 'routines', 'data-ecran': 'routines' },
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('h1', B.routines)),
+    h('div.contenu', ...Object.entries(B.genres).map(([g, lib]) => { const r = ROUTINES.filter(x => x.genre === g); return section(`biblio:routines:${g}`, lib, String(r.length), () => r.map(x => h('button.ligne', { on: { click: () => ecranRoutine(racine, x.id, ici) } }, h('span.lib', x.nom), h('span.val', '›')))); }))));
+}
+const SIGNE_FAMILLE = { technique: 'M4 19l3-9 5-4 6 3 2 10z', force: 'M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10', methode: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2 2M10 2h4', prevention: 'M12 21c0-6 2-10 8-12 0 7-3 11-8 12zM12 21c0-4-2-7-7-8 0 5 3 7 7 8z', tests: 'M4 20V11M10 20V4M16 20v-6M22 20H2', amoi: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-5 4-7 8-7s8 2 8 7' };
 
 /**
- * @param {HTMLElement} racine @param {() => void} retour @param {{qualite?: string}} [o]
+ * Exercices (1.7, R49, toile page 33, Y27) : chercher, filtrer (Tout, ★ Favoris, et le reste derrière « Plus »), mon suivi en trois
+ * cases qui filtrent aussi, puis les familles. @param {HTMLElement} racine @param {() => void} retour @param {{qualite?: string}} [o]
  */
 export function ecranBibliotheque(racine, retour, o = {}) {
   if (o.qualite) filtre = { ...f0(), qualite: o.qualite };
   const ici = () => ecranBibliotheque(racine, retour);
   const toutes = mesExercices();
-  const zone = h('div', { style: 'display:flex;flex-direction:column;gap:10px' });
+  const zone = h('div', { style: 'display:flex;flex-direction:column;gap:11px' });
   const actif = () => Object.values(filtre).some(Boolean);
   const dessiner = () => {
-    const l = filtrer(toutes, filtre);
-    const nb = Object.fromEntries(ETATS.map(e => [e, toutes.filter(x => x.etat === e).length]));
-    const bascule = (/** @type {Partial<typeof filtre>} */ v) => () => { filtre = { ...filtre, ...v }; dessiner(); };
+    const l = filtrer(toutes, filtre), n = (/** @type {string[]} */ ...e) => toutes.filter(x => e.includes(x.etat)).length;
+    const mettre = (/** @type {Partial<typeof filtre>} */ v) => { filtre = { ...f0(), texte: filtre.texte, ...v }; dessiner(); };
+    const nb = (/** @type {Partial<typeof filtre>} */ v) => filtrer(toutes, { ...f0(), ...v }).length;
+    const plus = [...Object.entries(B.disciplines).map(([k, lib]) => ({ k: `d:${k}`, lib, n: nb({ discipline: k }) })), ...B.niveaux.map((lib, i) => ({ k: `n:${i + 1}`, lib, n: nb({ niveau: i + 1 }) })), { k: 'q', lib: filtre.qualite ? T.capacites.qualites[/** @type {'doigts'} */ (filtre.qualite)] : B.uneQualite }];
+    const choisi = filtre.favori ? 'fav' : filtre.discipline ? `d:${filtre.discipline}` : filtre.niveau ? `n:${filtre.niveau}` : filtre.qualite ? 'q' : filtre.etat ? '-' : '';
+    const choisir = (/** @type {string} */ k) => { const [t, v] = k.split(':'); if (k === 'q') roue(B.qualites, [{ valeurs: QUALITES.map(q => ({ v: q, t: T.capacites.qualites[q] })), choix: filtre.qualite || QUALITES[0] }], ([q]) => mettre({ qualite: String(q) })); else mettre(k === 'fav' ? { favori: true } : t === 'd' ? { discipline: v } : t === 'n' ? { niveau: Number(v) } : {}); };
+    const case_ = (/** @type {string} */ k, /** @type {string} */ lib, /** @type {number} */ v) => h('button.etat-suivi', { class: k, 'aria-pressed': String(filtre.etat === k), on: { click: () => mettre({ etat: filtre.etat === k ? '' : k }) } }, h('b', String(v)), lib);
+    const part = (/** @type {number} */ v) => `width:${(v / Math.max(1, toutes.length) * 100).toFixed(1)}%`;
     zone.replaceChildren(...[
-      h('div.segments', { role: 'group', 'aria-label': B.discipline }, ...Object.entries(B.disciplines).map(([k, x]) => h('button', { 'aria-pressed': String(filtre.discipline === k), on: { click: bascule({ discipline: filtre.discipline === k ? '' : k }) } }, x))),
-      h('div.segments', { role: 'group', 'aria-label': B.niveau }, ...B.niveaux.map((x, i) => h('button', { 'aria-pressed': String(filtre.niveau === i + 1), on: { click: bascule({ niveau: filtre.niveau === i + 1 ? 0 : i + 1 }) } }, x))),
-      h('section.carte', { style: 'gap:8px' }, h('h2', B.monSuivi), h('div.boites', { style: 'grid-template-columns:1fr 1fr' }, ...ETATS.map(e => h('button.boite', { 'aria-pressed': String(filtre.etat === e), style: 'min-height:44px', on: { click: bascule({ etat: filtre.etat === e ? '' : e }) } }, `${B.etats[e]} ${nb[e]}`))),
-        h('div.boites', { style: 'grid-template-columns:1fr 1fr' }, h('button.boite', { 'aria-pressed': String(filtre.favori), style: 'min-height:44px', on: { click: bascule({ favori: !filtre.favori }) } }, `★ ${B.favoris} ${toutes.filter(x => x.favori).length}`),
-          h('button.boite', { 'aria-pressed': String(!!filtre.qualite), style: 'min-height:44px', on: { click: () => roue(B.qualites, [{ valeurs: [{ v: '', t: '—' }, ...QUALITES.map(q => ({ v: q, t: T.capacites.qualites[q] }))], choix: filtre.qualite }], ([q]) => { filtre = { ...filtre, qualite: String(q) }; dessiner(); }) } }, filtre.qualite ? T.capacites.qualites[/** @type {'doigts'} */ (filtre.qualite)] : B.qualites.split(' ')[0] + '…'))),
-      actif() && h('div.ligne-titre-carte', h('span.petit', B.nFiches(l.length)), h('button.btn.petit-btn', { on: { click: () => { filtre = f0(); champ.value = ''; dessiner(); } } }, B.toutEffacer)),
-      ...(l.length ? rangees(l, f => ligneFiche(f, racine, ici), actif()) : [h('p.aide', B.aucun)]),
-      !actif() && section('biblio:routines', B.routines, String(ROUTINES.length), () => Object.entries(B.genres).map(([g, lib]) => { const r = ROUTINES.filter(x => x.genre === g); return section(`biblio:routines:${g}`, lib, String(r.length), () => r.map(x => h('button.ligne', { on: { click: () => ecranRoutine(racine, x.id, ici) } }, h('span.lib', x.nom), h('span.val', '›')))); }))
+      barreFiltres({ aria: B.filtrer, visibles: [{ k: '', lib: T.carnet.tout }, { k: 'fav', lib: `★ ${B.favoris}` }], plus, choisi, choisir }),
+      h('section.carte', { 'data-nom': 'mon-suivi' }, h('h2', B.monSuivi, h('span.petit', B.nFiches(toutes.length))),
+        h('div.barre-suivi', { 'aria-hidden': 'true' }, h('span.maitrise', { style: part(n('maitrise')) }), h('span.essaye', { style: part(n('essaye', 'reussi')) })),
+        h('div.etats-suivi', case_('maitrise', B.maitrises, n('maitrise')), case_('essaye', B.essayes, n('essaye', 'reussi')), case_('decouvrir', B.aDecouvrir, n('decouvrir')))),
+      ...(actif() ? [h('div.ligne-titre-carte', h('span.petit', B.nFiches(l.length)), h('button.btn.petit-btn', { on: { click: () => { filtre = f0(); champ.value = ''; dessiner(); } } }, B.toutEffacer)),
+        l.length ? h('div.lignes', ...l.map(f => ligneFiche(f, racine, ici))) : h('p.aide', B.aucun)]
+        : [h('section.carte', { 'data-nom': 'familles' }, h('h2', B.lesFamilles),
+          ...FAMILLES.map(fam => { const m = toutes.filter(x => x.famille === fam).length; return m ? ligneSigne(SIGNE_FAMILLE[fam], B.familles[fam], B.nFiches(m), () => ecranFamille(racine, fam, ici), { nom: `famille-${fam}` }) : null; }),
+          ligneSigne('M4 6l1.500 1.500L8 5M4 12l1.500 1.500L8 11M4 18l1.500 1.500L8 17M11 6h9M11 12h9M11 18h9', B.routines, B.nRoutines(ROUTINES.length), () => ecranRoutines(racine, ici), { nom: 'routines' }))])
     ].filter(x => x instanceof Node));
   };
   const champ = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'search', placeholder: B.chercher, value: filtre.texte, 'aria-label': B.chercher, on: { input: () => { filtre = { ...filtre, texte: champ.value }; dessiner(); } } }));
   dessiner();
-  afficher(racine, h('section.ecran', { 'data-nom': 'bibliotheque' },
-    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: () => { if (o.qualite) filtre = f0(); retour(); } } }, '‹'), h('div.titres', h('h1', B.titre), h('span.sous-titre', B.nFiches(toutes.length))), h('button.icone', { 'aria-label': B.plus, on: { click: () => editeurFiche(racine, ici) } }, '+')),
+  afficher(racine, h('section.ecran', { 'data-nom': 'bibliotheque', 'data-ecran': 'exercices' },
+    h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: () => { if (o.qualite) filtre = f0(); retour(); } } }, '‹'), h('h1', B.titre), h('button.icone', { 'aria-label': B.plus, on: { click: () => editeurFiche(racine, ici) } }, '+')),
     h('div.contenu', champ, zone)));
 }
 
@@ -153,7 +171,8 @@ export function choisirExercice(choisir) {
       const fav = toutes.filter(x => x.favori);
       zone.replaceChildren(...[
         !champ.value.trim() && fav.length > 0 && h('div.groupe', h('span.titre', B.favoris), h('div.lignes', ...fav.map(f => ligneFiche(f, racineApp(), () => {}, pris(f))))),
-        ...(l.length ? rangees(l, f => ligneFiche(f, racineApp(), () => {}, pris(f)), !!champ.value.trim()) : [h('p.aide', B.aucun)])
+        ...(!l.length ? [h('p.aide', B.aucun)] : champ.value.trim() ? [h('div.lignes', ...l.map(f => ligneFiche(f, racineApp(), () => {}, pris(f))))]
+          : FAMILLES.filter(fam => l.some(x => x.famille === fam)).map(fam => { const m = l.filter(x => x.famille === fam); return section(`biblio:${fam}`, B.familles[fam], String(m.length), () => rangees(fam, m, f => ligneFiche(f, racineApp(), () => {}, pris(f)))); }))
       ].filter(x => x instanceof Node));
     };
     const champ = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'search', placeholder: B.chercher, 'aria-label': B.chercher, on: { input: () => dessiner() } }));

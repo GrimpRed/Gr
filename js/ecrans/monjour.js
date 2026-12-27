@@ -211,11 +211,12 @@ export function signesDuJour(cle, douleursDuJour) {
   const j = jourDe(cle);
   const nuit = j ? Number(lire(j, 'nuit', 0)) : 0;
   const forme = j ? Number(lire(j, 'forme', 0)) : 0;
+  const heures = j ? Number(lire(j, 'heures', 0)) : 0;
   const dmax = Math.max(0, ...douleursDuJour.map(d => Number(lire(d, 'intensite', 0))));
-  if (!nuit && !forme && !douleursDuJour.length) return null;
+  if (!nuit && !heures && !forme && !douleursDuJour.length) return null;
   return h('span.signes-jour', { 'aria-label': J.signes(nuit, forme, douleursDuJour.length) },
-    nuit ? h('span.signe', picto(PICTOS.lune, { taille: 13 }), String(nuit)) : null,
-    forme ? h('span.signe.rond', { style: `background:${FORME[forme - 1].fond}` }) : null,
+    heures || nuit ? h('span.signe', picto(PICTOS.lune, { taille: 15, trait: 2.2 }), heures ? `${String(heures).replace('.', ',')} h` : `${nuit}/5`) : null,
+    forme ? h('span.signe', rondForme(forme), J.formes[/** @type {'1'} */ (String(forme))]) : null,
     douleursDuJour.length ? h('span.signe.douleur', picto(ICO.eclair, { taille: 13, plein: true, trait: 1.2 }), String(dmax)) : null);
 }
 

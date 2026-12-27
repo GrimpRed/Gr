@@ -4,7 +4,7 @@
 // Fiche d'un objectif (Cap2), Nouvel objectif (Cap3, critères selon la sorte, Q264),
 // Construire la saison (Cap5, Q265 : à rebours, cycles « à construire », Q267.2 et Q267.3).
 
-import { h, afficher, panneau, message, picto } from './dom.js';
+import { h, afficher, panneau, message, picto, titreRond } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { proprietaire, ajouter, changer, supprimer } from '../session.js';
@@ -81,17 +81,13 @@ const titreDe = (o) => String(lire(o, 'titre', '')) || K_.nouvelTitre;
 const servis = (o) => (/** @type {string[]} */ (lire(o, 'sert', []))).map(i => coffre.trouver(i)).filter(x => x && !lire(x, 'supprime', false)).map(x => /** @type {Element} */ (x));
 
 /**
- * L'onglet Cap.
+ * La page Cap de Data (1.7, R42) : seulement son contenu, sous l'en-tête de Data.
  * @param {HTMLElement} racine @param {Nav} nav
- * @returns {HTMLElement[]}
+ * @returns {Array<HTMLElement|false|null>}
  */
 export function ongletCap(racine, nav) {
-  majObjectifs().then(c => { if (c && document.querySelector('.ecran[data-onglet="cap"]')) nav.revenir(); }).catch(() => {});
-  return [
-    h('header.entete', h('h1.grand', K_.titre),
-      h('button.icone', { 'aria-label': K_.nouvelTitre, 'data-nom': 'nouvel-objectif', on: { click: () => editeurObjectif(racine, nav.revenir) } }, '+')),
-    h('div.contenu', ...vueObjectifs(racine, nav))
-  ];
+  majObjectifs().then(c => { if (c && document.querySelector('.ecran[data-onglet="data"] [data-page="cap"]')) nav.revenir(); }).catch(() => {});
+  return vueObjectifs(racine, nav);
 }
 
 /** Toucher ouvre, appui long fait autre chose (relier). @param {HTMLElement} el @param {() => void} court @param {() => void} long */
@@ -151,7 +147,7 @@ function vueObjectifs(racine, nav) {
   return [
     aConf.length > 0 && blocAConfirmer(racine, nav, aConf),
     ...K.HORIZONS.map(g => { const l = vivants.filter(o => groupeDe(o) === g).sort(ordre); if (!l.length) return null;
-      return h('section.groupe-cap', { class: g, 'data-horizon': g }, h('div.tete-groupe-cap', h('span.signe-titre', { 'aria-hidden': 'true' }, picto(SIGNES[g], { taille: 17, trait: 2.2 })), h('h2', nomGroupe(g)), boutonDuree(g, nav.revenir)), ...l.map(o => carteObjectif(racine, nav, o, x))); }).filter(y => y !== null),
+      return h('section.groupe-cap', { class: g, 'data-horizon': g }, titreRond(nomGroupe(g), SIGNES[g], boutonDuree(g, nav.revenir)), ...l.map(o => carteObjectif(racine, nav, o, x))); }).filter(y => y !== null),
     vivants.length > 0 ? null : h('p.aide', K_.aucunVivant),
     construire,
     passes.length > 0 && h('section.repli', { 'data-nom': 'objectifs-passes', ...(etat.passes ? { 'open-repli': true } : {}) },
@@ -343,11 +339,11 @@ export function ficheObjectif(racine, id, retour) {
     if (c.type === 'auto') plus.push(h('div.boites', { style: 'grid-template-columns:repeat(5,1fr)', role: 'group', 'aria-label': K_.autoEval },
       ...[1, 2, 3, 4, 5].map(n => h('button.boite', { 'aria-pressed': String(Number(lire(o, 'auto', 0)) === n), on: { click: async () => { await changer(coffre.trouver(id) ?? o, { auto: n }); ici(); } } }, String(n)))));
     const coche = c.type === 'coche' || c.type === 'acquis';
-    const corps = [h('span.feu', { class: ec.atteint ? 'vert' : '' }, ec.atteint ? '✓' : ''), h('span.lib', phraseCritere(c), h('span.petit', infoDe(c))), !coche && h('b', ec.compte)];
+    const corps = [h('span.feu', { class: ec.atteint ? 'vert' : '' }, ec.atteint ? '✓' : ''), h('span.lib', phraseCritere(c)), !coche && h('b', ec.compte)];
     return h('div.critere-obj', { 'data-critere': c.type },
       coche
         ? h('button.ligne-feu', { role: 'switch', 'aria-checked': String(ec.atteint), on: { click: () => c.type === 'coche' ? changerCritere(i, { fait: !c.fait }) : changer(coffre.trouver(id) ?? o, { acquis: !lire(o, 'acquis', false) }).then(ici) } }, ...corps)
-        : h('div.ligne-feu', ...corps),
+        : h('div.ligne-feu', ...corps, h('button.info', { 'aria-label': T.aide.commentCalcule, on: { click: () => panneau(T.aide.commentCalcule, () => [h('p', { style: 'margin:0;line-height:1.5' }, infoDe(c))]) } }, 'ⓘ')),
       ...plus);
   };
 
@@ -358,17 +354,17 @@ export function ficheObjectif(racine, id, retour) {
     h('button.ligne', { on: { click: async () => { fermer(); await changer(coffre.trouver(id) ?? o, { abandonne: !lire(o, 'abandonne', false) }); ici(); } } }, h('span.lib', lire(o, 'abandonne', false) ? K_.reprendre : K_.abandonner)),
     h('button.ligne', { on: { click: () => { fermer(); supprimerObjectif(o, retour); } } }, h('span.lib', { style: 'color:var(--echec-texte)' }, K_.supprimer)))]);
 
-  afficher(racine, h('section.ecran', { 'data-ecran': `objectif:${id}` },
+  afficher(racine, h('section.ecran', { 'data-ecran': `objectif:${id}`, 'data-barre': '1' },
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'),
-      h('div.titres', h('h1', K_.fiche), h('span.sous-titre', `${K_.horizonsCourt[groupeDe(o)]} · ${K_.sorteCourt[sorte]}`)),
+      h('h1', K_.fiche),
       h('button.icone', { 'aria-label': K_.fiche, 'data-nom': 'menu-objectif', on: { click: menu } }, '⋯')),
     h('div.contenu',
       h('section.carte-obj-tete', { class: e },
-        h('span.sur-nuit', K_.sortes[sorte][0]),
+        h('span.sous-jour', `${nomGroupe(groupeDe(o))} · ${K_.sorteCourt[sorte]}`),
         h('b.titre-jour', titreDe(o)),
-        h('span.sous-jour', [ech ? date(ech, { day: 'numeric', month: 'long', year: 'numeric' }) : K_.sansDate, dans, `${K_.horizon.toLowerCase()} : ${K_.horizonsCourt[groupeDe(o)]}`].filter(Boolean).join(' · ')),
+        a.evalue && h('span.barre-obj.epaisse', { 'aria-hidden': 'true' }, h('span', { style: `width:${Math.round(Math.max(0, Math.min(1, a.part)) * 100)}%` })),
+        h('span.compte-dans', a.evalue && h('b', a.criteres.length === 1 ? a.criteres[0].compte : `${a.criteres.filter(c => c.atteint).length} / ${a.criteres.length}`), h('span', [ech ? date(ech, { day: 'numeric', month: 'long', year: 'numeric' }) : K_.sansDate, dans].filter(Boolean).join(' · '))),
         h('span.tete-obj', pastilleEtat(e), fini ? h('span.sous-jour', K_.atteintLe(date(fini, { day: 'numeric', month: 'short', year: 'numeric' }))) : null),
-        a.evalue && barre(a.part, 'nuit'),
         e === 'aconfirmer' && h('div.confirmer-fiche', h('span.sous-jour', K_.confirmerAide),
           h('button.btn.principal', { 'data-nom': 'confirmer-atteint', on: { click: async () => { await confirmerAtteint(o); ici(); } } }, K_.confirmerAtteint)),
         sert.length > 0 && h('span.sous-jour', `${K_.sert} : ${sert.map(titreDe).join(' · ')}`),

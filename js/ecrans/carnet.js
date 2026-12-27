@@ -1,9 +1,8 @@
-// Carnet (D16, Q260 à Q262, toile page 22, J1) : le fil daté de tout ce qui a été fait
-// et vécu. Quatre zooms (1.3, Q261) : Semaine (ici), Saison, Année et Carrière (memoire.js).
-// Semaine : un en-tête par jour avec Mon jour en petits signes (nuit, forme, douleur), puis les
-// entrées du jour : séances, compétitions, tests, douleurs, épisodes, journal de vie, moments forts.
+// Carnet (D16, Q260 à Q262 ; 1.7, R48, toile page 33, Y7 à Y9 et Y35) : ce qui a été fait et vécu. Deux pages.
+// Journal : la semaine en haut, qui se déplie sur 5, la plus récente d'abord ; seulement le passé. Dessous, un en-tête par jour
+// (nuit et forme en petit) puis ses entrées : séances, compétitions, tests, douleurs, épisodes, journal de vie, moments forts.
+// Un jour touché se lit seul ; touché encore, tout revient. Bilans (memoire.js) : par saison, ou toute la carrière.
 // Moments forts : repérés par l'app (un toucher sur ★ les retire) ou marqués par l'athlète (Q262, Q381).
-// Filtres (1.5.3) : Tout · Séances, et derrière « Plus » : ★ Moments forts · Corps · Tests · Vie. ⌕ cherche dans tout le Carnet ; + ajoute (J4).
 
 import { h, panneau, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
@@ -23,9 +22,11 @@ import { activiteDe, lettreAct, mesEpisodes, nomAct } from './plancommun.js';
 import { detailsSeance } from '../noyau/activites.js';
 import { ecrire } from '../noyau/capacites.js';
 import { detailCompetition, ecranTours, nomCompetition, panneauCompetition } from './competition.js';
-import { ecranChercher, editeurEntree, estRetire, lettreEntree, ligneEntree, ligneMoment, memoire, panneauRetires, versBilan, vueMemoire, vueResume } from './memoire.js';
+import { ecranChercher, editeurEntree, estRetire, lettreEntree, ligneEntree, ligneMoment, memoire, panneauRetires, pageBilans, vueMemoire } from './memoire.js';
 import { SORTES_ENTREE } from '../noyau/memoire.js';
-import { affiche, mesCycles, mesEntrees, touteLaCarriere } from './plancommun.js';
+import { affiche, classeAct, mesEntrees, mesSeances, nomCycle, touteLaCarriere } from './plancommun.js';
+import { phaseDeLaSemaine, titreCal } from './plan.js';
+import { minuit, plusJours } from '../noyau/plan.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {'tout'|'etoile'|'seances'|'corps'|'tests'|'vie'} Filtre */
@@ -33,8 +34,9 @@ import { affiche, mesCycles, mesEntrees, touteLaCarriere } from './plancommun.js
 const C = T.carnet;
 /** @type {Filtre[]} */
 const FILTRES_CARNET = ['tout', 'etoile', 'seances', 'corps', 'tests', 'vie'];
-/** La semaine affichée (décalage en semaines depuis celle-ci) et le filtre, gardés tant que l'app tourne. */
-const vue = { zoom: /** @type {'semaine'|'saison'|'annee'|'carriere'} */ ('semaine'), decalage: 0, filtre: /** @type {Filtre} */ ('tout') };
+/** La page, la semaine la plus récente affichée (décalage depuis celle-ci), le jour choisi et le filtre, gardés tant que l'app tourne. */
+const N_SEMAINES = 5;
+const vue = { page: /** @type {'journal'|'bilans'} */ ('journal'), decalage: 0, ouvert: false, jour: 0, filtre: /** @type {Filtre} */ ('tout') };
 
 /** @param {number} t @param {Intl.DateTimeFormatOptions} o */
 const date = (t, o) => new Date(t).toLocaleDateString('fr-BE', o);
@@ -45,9 +47,11 @@ const date = (t, o) => new Date(t).toLocaleDateString('fr-BE', o);
  * @returns {HTMLElement[]}
  */
 export function ongletCarnet(racine, nav) {
-  const maintenant = Date.now();
+  const maintenant = Date.now(), n = vue.ouvert ? N_SEMAINES : 1;
   // au milieu de la semaine, puis son lundi : un changement d'heure ne décale rien
-  const debut = lundi(lundi(maintenant) + (vue.decalage * 7 + 3) * JOUR);
+  const recente = lundi(lundi(maintenant) + (vue.decalage * 7 + 3) * JOUR), l0 = plusJours(recente, -7 * (n - 1)), l1 = plusJours(recente, 7);
+  if (vue.jour && (vue.jour < l0 || vue.jour >= l1)) vue.jour = 0;
+  const debut = vue.jour || l0, fin = vue.jour ? plusJours(vue.jour, 1) : l1;
   const X = T.memoire;
   const ajouter = () => panneau(C.ajouter, fermer => {
     const ligneAjout = (/** @type {Node} */ ico, /** @type {string} */ lib, /** @type {string} */ sous, /** @type {() => void} */ f, /** @type {string} */ nom) => h('button.ligne', { 'data-nom': nom, on: { click: () => { fermer(); f(); } } }, ico, h('span.lib', lib, h('span.petit', sous)), h('span.val', '›'));
@@ -59,23 +63,21 @@ export function ongletCarnet(racine, nav) {
       ligneAjout(h('span.lettre-act.douleur', '+'), T.sante.ouvrirEpisode, C.episodeAide, () => editeurEpisode(racine, nav.revenir), 'ajout-episode')),
       h('span.petit', C.ajouterAide)];
   });
-  const vues = /** @type {const} */ (['semaine', 'saison', 'annee', 'carriere']);
-  const tete = () => h('header.entete.avec-barre', h('div.titres', h('h1.grand', C.titre)),
-    h('button.icone', { 'aria-label': X.chercher, 'data-nom': 'chercher', on: { click: () => ecranChercher(racine, nav.revenir) } }, picto('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.2 16.2L21 21', { taille: 20, trait: 2.4 })),
-    h('button.icone', { 'aria-label': C.ajouter, on: { click: ajouter } }, '+'),
-    barrePages(X.vuesTitre, 'vues-carnet', vues.map(k => [k, X.vues[k]]), vue.zoom, k => { vue.zoom = /** @type {'semaine'} */ (k); vueMemoire.saison = 0; vueMemoire.annee = 0; nav.revenir(); }));
-  if (vue.zoom !== 'semaine') return [tete(), h('div.contenu', ...vueResume(vue.zoom, racine, {
+  const pages = /** @type {Array<[string, string]>} */ (Object.entries(C.pages));
+  const tete = () => h('header.entete.avec-barre',
+    h('button.icone', { 'aria-label': X.chercher, 'data-nom': 'chercher', on: { click: () => ecranChercher(racine, nav.revenir) } }, picto(PICTOS.loupe, { taille: 20, trait: 2.4 })),
+    h('div.titres', h('h1.grand', C.titre)), h('button.icone', { 'aria-label': C.ajouter, 'data-nom': 'ajouter-carnet', on: { click: ajouter } }, '+'),
+    barrePages(C.pagesTitre, 'vues-carnet', pages, vue.page, k => { vue.page = /** @type {'journal'} */ (k); Object.assign(vueMemoire, { saison: 0, mois: '', tous: false }); nav.revenir(); }));
+  if (vue.page === 'bilans') return [tete(), h('div.contenu', { 'data-page': 'bilans' }, ...pageBilans(racine, {
     revenir: nav.revenir,
-    versSemaine: l => { vue.zoom = 'semaine'; vue.decalage = Math.round((l - lundi(maintenant)) / (7 * JOUR)); nav.revenir(); },
-    versAnnee: a => { vue.zoom = 'annee'; vueMemoire.annee = a; nav.revenir(); }
-  }).filter(x => x instanceof Node).map(x => /** @type {HTMLElement} */ (x)))];
+    versSemaine: l => { Object.assign(vue, { page: 'journal', ouvert: false, jour: 0, decalage: Math.round((l - lundi(maintenant)) / (7 * JOUR)) }); nav.revenir(); }
+  }).filter(x => x instanceof Node))];
   // Q246 : une semaine d'une autre année se déchiffre à la demande
-  const annees = [new Date(debut).getFullYear(), new Date(debut + 6 * JOUR).getFullYear()];
+  const annees = [...new Set([new Date(l0).getFullYear(), new Date(l1 - 1).getFullYear()])];
   if (annees.some(a => !coffre.anneeOuverte(a))) {
     Promise.all(annees.map(a => coffre.ouvrirAnnee(a))).then(nav.revenir);
     return [tete(), h('div.contenu', h('p.aide', { role: 'status' }, T.attente))];
   }
-  const fin = lundi(debut + 8 * JOUR);
   // les moments repérés par l'app regardent toute la carrière : ils arrivent dès que toutes les années sont ouvertes
   touteLaCarriere('.ecran[data-onglet="carnet"]', nav.revenir);
   const mem = coffre.estToutOuvert() ? memoire() : null;
@@ -157,31 +159,44 @@ export function ongletCarnet(racine, nav) {
     const aujourdhui = cleDuJour(maintenant) === cle;
     return h('section.jour-fil', { 'data-jour': cle },
       h('button.tete-jour', { 'aria-label': C.monJourDe(date(d0, { weekday: 'long', day: 'numeric' })), on: { click: () => panneauJour(cle, nav.revenir) } },
-        h('b', date(d0, { weekday: 'long', day: 'numeric' }), aujourdhui ? ` · ${C.aujourdhui}` : ''),
-        signesDuJour(cle, dsJour) ?? h('span.petit', C.monJourVide)),
+        h('b', date(d0, { weekday: 'long', day: 'numeric', ...(vue.ouvert || vue.decalage ? { month: 'long' } : {}) }), aujourdhui ? ` · ${C.aujourdhui}` : ''),
+        signesDuJour(cle, dsJour) ?? h('span.petit', C.noter)),
       vide ? h('span.petit.rien-fil', C.rien) : null,
       ...ss.map(entreeSeance), ...fs.map(m => ligneMoment(racine, m, nav.revenir, nav.ouvrirSeance)), ...vs.map(e => ligneEntree(racine, e, nav.revenir)), ...ds.map(entreeDouleur), ...es.map(entreeEpisode), ms.length ? entreeMesures(ms) : null);
   }).filter(x => x instanceof Node);
 
-  const nbSeances = seances.filter(s => lire(s, 'fin', 0)).length;
-  const temps = seances.filter(s => lire(s, 'fin', 0)).reduce((n, s) => n + duree(s), 0);
   const noms = { tout: C.tout, etoile: `★ ${C.momentsForts}`, seances: C.seances, corps: C.corps, tests: C.tests, vie: C.vie };
   const filtrer = (/** @type {string} */ k) => { vue.filtre = /** @type {Filtre} */ (k); nav.revenir(); };
   const choix = (/** @type {Filtre} */ k) => ({ k, lib: noms[k], n: combien[k] });
   return [
     tete(),
     h('div.contenu',
-      h('div.nav-semaine',
-        h('button.btn.petit-btn.fleche-nav', { 'aria-label': C.semainePrecedente, on: { click: () => { vue.decalage--; nav.revenir(); } } }, '‹'),
-        h('span.resume-semaine', h('b', vue.decalage === 0 ? C.cetteSemaine : C.semaineDu(date(debut, { day: 'numeric', month: 'short' }))), h('span.petit', C.resume(nbSeances, hm(temps)))),
-        vue.decalage < 0 ? h('button.btn.petit-btn.fleche-nav', { 'aria-label': C.semaineSuivante, on: { click: () => { vue.decalage++; nav.revenir(); } } }, '›') : h('span', { style: 'width:44px' })),
+      calendrier(l0, l1, n, nav.revenir),
       barreFiltres({ aria: C.filtrer, visibles: [choix('tout'), choix('seances')], plus: FILTRES_CARNET.filter(k => !['tout', 'seances'].includes(k) && (k !== 'vie' || affiche('journal'))).map(choix), choisi: vue.filtre, choisir: filtrer }),
       vue.filtre !== 'tout' && rienQue(noms[vue.filtre], combien.tout - combien[vue.filtre], () => filtrer('tout')),
-      ...(blocs.length ? blocs : [h('div.vide', picto(PICTOS.carnet, { taille: 28 }), h('strong', C.videTitre), h('span', vue.filtre === 'etoile' ? C.videEtoiles : C.vide))]),
-      vue.filtre === 'etoile' && mem && mem.otes.length > 0 && h('button.btn.petit-btn.discret', { 'data-nom': 'retires', on: { click: () => panneauRetires(nav.revenir) } }, X.retires(mem.otes.length)),
-      vue.decalage < 0 && h('button.btn.moyen', { on: { click: () => { vue.decalage = 0; nav.revenir(); } } }, C.revenirCetteSemaine),
-      versBilan(racine, nav.revenir, { periode: mesCycles().length ? 'cycle' : 'saison' }))
+      ...(blocs.length ? blocs : vue.jour ? [h('section.carte.jour-vide-carnet', { 'data-nom': 'jour-vide' }, h('b', majuscule(date(vue.jour, { weekday: 'long', day: 'numeric', month: 'long' }))), h('span', C.rienCeJour))]
+        : [h('div.vide', picto(PICTOS.carnet, { taille: 28 }), h('strong', C.videTitre), h('span', vue.filtre === 'etoile' ? C.videEtoiles : C.vide))]),
+      vue.filtre === 'etoile' && mem && mem.otes.length > 0 && h('button.btn.petit-btn', { 'data-nom': 'retires', style: 'align-self:center', on: { click: () => panneauRetires(nav.revenir) } }, X.retires(mem.otes.length)),
+      h('button.btn', { 'data-nom': 'plus-passee', on: { click: () => vue.jour ? ajouter() : nouvelleSeancePassee(racine, nav.revenir) } }, vue.jour ? C.ajouterCeJour : C.ajouterPassee))
   ];
+}
+
+const majuscule = (/** @type {string} */ t) => t.slice(0, 1).toUpperCase() + t.slice(1);
+/** La semaine la plus récente en haut ; « Voir 5 semaines » déplie vers le passé. @param {number} l0 @param {number} l1 @param {number} n @param {() => void} ici */
+function calendrier(l0, l1, n, ici) {
+  const auj = minuit(Date.now()), l = mesSeances().filter(s => { const t = Number(lire(s, 'debut', 0)); return t >= l0 && t < l1; });
+  const jour = (/** @type {number} */ jt) => {
+    const f = l.filter(s => minuit(Number(lire(s, 'debut', 0))) === jt), pts = f.map(s => `${classeAct(String(lire(s, 'activite', '')))} fait`);
+    return h('button.jour-mois', { class: [jt === auj ? 'aujourdhui' : '', jt === vue.jour ? 'choisi' : ''].filter(Boolean).join(' '), 'data-jour': cleDuJour(jt), disabled: jt > auj, 'aria-pressed': String(jt === vue.jour), 'aria-label': [date(jt, { weekday: 'long', day: 'numeric', month: 'long' }), f.length ? T.plan.nFaitesCourt(f.length) : ''].filter(Boolean).join(', '), on: { click: () => { vue.jour = vue.jour === jt ? 0 : jt; ici(); } } },
+      h('b', String(new Date(jt).getDate())), h('span.points-jour', ...pts.slice(0, pts.length > 3 ? 2 : 3).map(c => h('span', { class: c }))), pts.length > 3 && h('b.points-plus', `+${pts.length - 2}`));
+  };
+  const aller = (/** @type {number} */ d) => () => { vue.decalage = Math.min(0, vue.decalage + d * n); vue.jour = 0; ici(); };
+  return h('section.carte.cal-mois', { 'data-nom': 'calendrier-carnet', class: vue.ouvert ? 'ouvert' : '' },
+    h('div.tete-mois', h('button.fleche-nav', { 'aria-label': C.semainePrecedente, on: { click: aller(-1) } }, '‹'), h('b', titreCal(l0, plusJours(l1, -1))), h('button.fleche-nav', { 'aria-label': C.semaineSuivante, disabled: vue.decalage >= 0, on: { click: aller(1) } }, '›')),
+    h('div.ligne-cal.entete-cal', { 'aria-hidden': 'true' }, h('span'), ...['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => h('span', x))),
+    ...Array.from({ length: n }, (_, k) => { const x = plusJours(l1, -7 * (k + 1)), ph = phaseDeLaSemaine(x); return h('div.ligne-cal', h('span.num-semaine', ph && h('span.num-phase', { class: ph.phase, 'aria-label': `${nomCycle(ph.cycle)}, S${ph.k + 1}` }, `S${ph.k + 1}`)), ...Array.from({ length: 7 }, (_y, i) => jour(plusJours(x, i)))); }),
+    h('div.pied-cal', vue.decalage < 0 && h('button.btn-texte', { 'data-nom': 'cette-semaine', on: { click: () => { Object.assign(vue, { decalage: 0, jour: 0 }); ici(); } } }, C.cetteSemaine),
+      h('button.btn-texte', { 'data-nom': 'deplier-carnet', 'aria-expanded': String(vue.ouvert), on: { click: () => { vue.ouvert = !vue.ouvert; ici(); } } }, vue.ouvert ? T.plan.uneSemaine : T.plan.voirN(N_SEMAINES), picto(PICTOS.chevron, { taille: 16, trait: 2.6, classe: vue.ouvert ? 'retourne' : '' }))));
 }
 
 /** 1.5.1 : un jour vide n'a plus de ligne ; on choisit la date pour noter sa nuit ou sa forme. @param {() => void} apres */
