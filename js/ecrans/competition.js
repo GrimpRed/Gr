@@ -16,8 +16,10 @@ import { etatObjectif } from '../noyau/cap.js';
 import * as K from '../noyau/competition.js';
 import { phraseTour } from '../noyau/bilanPdf.js';
 import { ICO } from './tuiles.js';
-import { roue } from './roue.js';
-import { bande, panneauDouleur, reposAuto, reposParDefaut } from './seance.js';
+import { nombres, roue, roueEnLigne } from './roue.js';
+import { bande, panneauDouleur, reposParDefaut } from './seance.js';
+import { monReglage } from './reglerici.js';
+import { choixImportance } from './rendezvous.js';
 import { preparerSon } from '../adaptateurs/son.js';
 import { date, mesObjectifs } from './plancommun.js';
 import { contexte, ficheObjectif } from './cap.js';
@@ -43,10 +45,12 @@ const enFile = (f) => (file = file.then(f, f));
 /** « Open de Namur ». @param {Element} s */
 export const nomCompetition = (s) => String(lire(s, 'titre', '')).trim() || X.sansNom;
 const heure = (/** @type {number} */ t) => new Date(t).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' });
+/** « · 84,6 points », s'il y a un barème (1.9, PR7). @param {Tour} t @param {K.Bareme} b */
+const pts = (t, b) => b.type === 'simple' || !K.compteTour(t, 'bloc').notees ? '' : ` · ${X.points(K.pointsTour(t, b))}`;
 /** « 2 tops · 3 zones · 4e sur 32 », pour une ligne du Carnet ou du Plan. @param {Element} s */
 export function detailCompetition(s) {
   const f = K.formatDe(s), rempli = K.toursDe(s).filter(K.tourRempli), dernier = rempli[rempli.length - 1];
-  const r = dernier && f !== 'autre' ? (f === 'bloc' ? (() => { const c = K.compteTour(dernier, f); return c.notees ? X.compteCourt(c.tops, c.zones) : ''; })() : phraseTour(dernier, f)) : '';
+  const r = dernier && f !== 'autre' ? (f === 'bloc' ? (() => { const c = K.compteTour(dernier, f); return c.notees ? X.compteCourt(c.tops, c.zones) + pts(dernier, K.baremeDe(s)) : ''; })() : phraseTour(dernier, f)) : '';
   return [String(lire(s, 'lieu', '')), dernier && r ? `${X.toursCourt[dernier.cle]} ${r}` : '', Number(lire(s, 'rang', 0)) ? X.rang(Number(lire(s, 'rang', 0)), Number(lire(s, 'sur', 0))) : ''].filter(Boolean).join(' · ');
 }
 
@@ -58,7 +62,7 @@ export function detailCompetition(s) {
 export function panneauCompetition(mode, o, fini) {
   const e = o.existante;
   const txt = (/** @type {string} */ k) => e ? String(lire(e, k, '')) : '';
-  const v = { format: e ? K.formatDe(e) : /** @type {Format} */ ('bloc'), objectifs: [...(e ? lire(e, 'objectifs', /** @type {string[]} */ ([])) : [])] };
+  const v = { format: e ? K.formatDe(e) : /** @type {Format} */ ('bloc'), objectifs: [...(e ? lire(e, 'objectifs', /** @type {string[]} */ ([])) : [])], bareme: e ? K.baremeDe(e) : /** @type {K.Bareme} */ ({ type: 'simple', top: 0, zone: 0, essai: 0 }), importance: txt('importance') };
   const depart = v.format;
   const avecDate = mode === 'prevoir' || mode === 'apres';
   const champ = (/** @type {string} */ lib, /** @type {string} */ val, /** @type {string} */ aide, max = 80) => /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: max, value: val, placeholder: aide, autocomplete: 'off', 'aria-label': lib }));
@@ -75,6 +79,11 @@ export function panneauCompetition(mode, o, fini) {
       h('div.segments', { role: 'group', 'aria-label': X.format }, ...K.FORMATS.map(f => h('button', { 'aria-pressed': String(v.format === f), on: { click: () => {
         if (mode === 'infos' && e && f !== depart && K.toursDe(e).some(t => t.lignes.some(l => !K.ligneVide(l)) || (t.texte ?? '').trim())) { err.textContent = X.changerFormat; return; }
         v.format = f; dessiner(); } } }, X.formats[f]))), h('span.petit', X.formatsAide[v.format])),
+    v.format === 'bloc' ? h('div', { style: 'display:flex;flex-direction:column;gap:6px', 'data-nom': 'bareme' }, h('span.etiquette', X.bareme),
+      h('div.segments.quatre', { role: 'group', 'aria-label': X.bareme }, ...K.BAREMES.map(b => h('button', { 'aria-pressed': String(v.bareme.type === b), 'data-bareme': b, on: { click: () => { v.bareme = b === 'simple' ? { type: b, top: 0, zone: 0, essai: 0 } : { ...K.MONDE, type: b }; dessiner(); } } }, X.baremes[b]))),
+      h('span.petit', v.bareme.type === 'moi' ? X.baremeAMoi : X.baremesAide[v.bareme.type]),
+      v.bareme.type === 'moi' && roueEnLigne(X.bareme, [{ valeurs: nombres(0, 100), choix: v.bareme.top }, { valeurs: nombres(0, 100), choix: v.bareme.zone }, { valeurs: [0, .1, .2, .5, 1, 2, 5].map(n => ({ v: n, t: String(n).replace('.', ',') })), choix: v.bareme.essai }], x => { v.bareme = { type: 'moi', top: Number(x[0]), zone: Number(x[1]), essai: Number(x[2]) }; }, { entetes: [X.top, X.zone, X.parEssai], nom: 'mon-bareme' })) : '',
+    mode === 'prevoir' ? choixImportance(v.importance, k => { v.importance = k; dessiner(); }) : '',
     h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('span.etiquette', X.sert),
       objs.length ? h('div.lignes', ...objs.map(k => h('button.ligne', { role: 'checkbox', 'aria-checked': String(v.objectifs.includes(k.id)), on: { click: () => { v.objectifs = v.objectifs.includes(k.id) ? v.objectifs.filter(i => i !== k.id) : [...v.objectifs, k.id]; dessiner(); } } },
         h('span.case-cochee', { class: v.objectifs.includes(k.id) ? 'oui' : '', 'aria-hidden': 'true' }, v.objectifs.includes(k.id) ? '✓' : ''), h('span.lib', String(lire(k, 'titre', '')))))) : h('span.petit', X.sertAucun)));
@@ -85,11 +94,11 @@ export function panneauCompetition(mode, o, fini) {
     mode === 'prevoir' && h('label.champ', X.consigne, consigne),
     h('button.btn.principal', { 'data-nom': 'ok-competition', on: { click: async () => {
       if (avecDate && !jour.value) { err.textContent = X.dateManque; return; }
-      const base = { titre: nom.value.trim(), lieu: lieu.value.trim(), categorie: cat.value.trim(), format: v.format, objectifs: v.objectifs };
+      const base = { titre: nom.value.trim(), lieu: lieu.value.trim(), categorie: cat.value.trim(), format: v.format, objectifs: v.objectifs, ...(v.format === 'bloc' && (v.bareme.type !== 'simple' || (e && lire(e, 'bareme', null))) ? { bareme: v.bareme } : {}) };
       /** @type {Element} */
       let r;
       if (mode === 'prevoir') {
-        const champs = { ...base, consigne: consigne.value.trim(), jour: depuisIso(jour.value) };
+        const champs = { ...base, ...(v.importance ? { importance: v.importance } : {}), consigne: consigne.value.trim(), jour: depuisIso(jour.value) };
         r = e ? await changer(coffre.trouver(e.id) ?? e, champs) : await ajouter('prevue', { ...champs, activite: 'competition', source: 'moi', etapes: [], planB: '', duree: 0, salle: '' });
         message(X.prevue);
       } else if (mode === 'infos' && e) r = await changer(coffre.trouver(e.id) ?? e, { ...base, ...(v.format !== depart ? { tours: [K.tourNeuf(v.format, 'qualif')] } : {}) });
@@ -110,7 +119,7 @@ async function creerApresCoup(base, jour) {
   return ajouter('seance', { activite: 'competition', salle: '', ...base, debut: midi, fin: midi, pauses: [], bilanFait: false, ajoutee: true, tours: [K.tourNeuf(/** @type {Format} */ (base.format), 'qualif')] });
 }
 /** Ce que la compétition reprend d'une compétition prévue. @param {Element} p */
-const depuisPrevue = (p) => ({ prevue: p.id, titre: String(lire(p, 'titre', '')), lieu: String(lire(p, 'lieu', '')), categorie: String(lire(p, 'categorie', '')), format: K.formatDe(p), objectifs: lire(p, 'objectifs', /** @type {string[]} */ ([])) });
+const depuisPrevue = (p) => ({ prevue: p.id, titre: String(lire(p, 'titre', '')), lieu: String(lire(p, 'lieu', '')), categorie: String(lire(p, 'categorie', '')), format: K.formatDe(p), objectifs: lire(p, 'objectifs', /** @type {string[]} */ ([])), ...(lire(p, 'bareme', null) ? { bareme: K.baremeDe(p) } : {}) });
 /** ▶ depuis une compétition prévue. @param {Element} p */
 export const commencerPrevue = (p) => creerCompetition(depuisPrevue(p));
 /** Une compétition prévue, passée, dont on note les résultats après coup. @param {Element} p */
@@ -177,19 +186,31 @@ function corpsTour(s, cle, o) {
       fermer(); void ligne(k => ({ ...k, hauteur: y.replace('.', ','), top: false })); o.essai?.();
     } } }, T.enregistrer)];
   });
+  // 1.9 (PR8) : personne ne note entre deux essais chronométrés ; le tour se note après, une ligne par bloc. En direct : à un toucher
+  const cleMode = `comp-direct-${s.id}`, enDirect = f === 'voie' || sessionStorage.getItem(cleMode) === 'oui', bareme = K.baremeDe(s);
+  const noterBloc = (/** @type {number} */ k) => panneau(X.unBloc(k + 1), fermer => {
+    const y = t.lignes[k], z = K.compteLigne(y), w = { essais: z.essais, zone: z.zone, top: z.top, cote: y.cote ?? '' }, dit = h('b', { role: 'status', 'data-nom': 'dit-bloc' });
+    const essaiN = (/** @type {string} */ non) => [{ v: 0, t: non }, ...nombres(1, 30, 1, X.auEssai)];
+    const dire = () => { const u = { suite: K.suiteDe(w.essais, w.zone, w.top) }, c2 = K.compteLigne(u); dit.textContent = [X.essais(c2.essais), c2.top ? X.topAu(c2.top) : c2.zone ? X.zoneAu(c2.zone) : '', bareme.type !== 'simple' && c2.essais ? X.points(K.pointsLigne(u, bareme)) : ''].filter(Boolean).join(' · '); };
+    dire();
+    return [roueEnLigne(X.unBloc(k + 1), [{ valeurs: nombres(0, 30), choix: w.essais }, { valeurs: essaiN(X.pasEu), choix: w.zone }, { valeurs: essaiN(X.pasEu), choix: w.top }], v => { [w.essais, w.zone, w.top] = v.map(Number); dire(); }, { entetes: [X.nEssaisTete, X.zone, X.top], nom: 'noter-bloc' }), dit, h('p.petit', { style: 'margin:0' }, X.apresAide),
+      h('div.lignes', h('button.ligne', { 'data-nom': 'cote-bloc', on: { click: (/** @type {Event} */ ev) => { const b2 = /** @type {HTMLElement} */ (ev.currentTarget); roue(X.coteFacultative, [{ valeurs: [{ v: '', t: X.sansCote }, ...COMMUNE.bloc.map(q => ({ v: q, t: q }))], choix: w.cote }], ([q]) => { w.cote = String(q); const el = b2.querySelector('.val'); if (el) el.textContent = w.cote || X.sansCote; }); } } }, h('span.lib', X.coteFacultative, h('span.petit', X.coteAide)), h('span.val', w.cote || X.sansCote))),
+      h('button.btn.principal', { 'data-nom': 'garder-bloc', on: { click: () => { fermer(); void maj(u => ({ ...u, lignes: u.lignes.map((q, i2) => { if (i2 !== k) return q; const { suite, cote, ...reste } = q; void suite; void cote; const n2 = K.suiteDe(w.essais, w.zone, w.top); return { ...reste, ...(n2.length ? { suite: n2 } : {}), ...(w.cote ? { cote: w.cote } : {}) }; }) })); } } }, T.enregistrer)];
+  });
   const vides = t.lignes.length > 1 && K.ligneVide(t.lignes[t.lignes.length - 1]);
   return [
-    h('section.carte', { style: 'gap:0', 'data-nom': 'blocs' }, h('div.ligne-titre-carte', h('b', X.mes[f]), h('span.petit', f === 'bloc' ? X.compteCourt(c.tops, c.zones) : '')),
+    h('section.carte', { style: 'gap:0', 'data-nom': 'blocs' }, h('div.ligne-titre-carte', h('b', X.mes[f]), h('span.petit', { 'data-nom': 'compte-tour' }, f === 'bloc' ? X.compteCourt(c.tops, c.zones) + pts(t, bareme) : '')),
       h('div.lignes.lignes-plates.lignes-comp', ...t.lignes.map((y, k) => {
         const z = K.compteLigne(y);
         const etat = f === 'voie' ? (y.top ? 'top' : y.hauteur ? 'zone' : '') : z.top ? 'top' : z.zone ? 'zone' : '';
-        return h('button.ligne', { 'aria-pressed': String(k === i), on: { click: () => choisir(k) } }, h('span.num-comp', { 'aria-hidden': 'true' }, String(k + 1)),
+        return h('button.ligne', { 'aria-pressed': enDirect ? String(k === i) : undefined, 'data-bloc': String(k), on: { click: () => enDirect ? choisir(k) : noterBloc(k) } }, h('span.num-comp', { 'aria-hidden': 'true' }, String(k + 1)),
           h('span.lib', nomL(k + 1), h('span.petit', [f === 'bloc' ? X.essais(z.essais) : '', z.top ? X.topAu(z.top) : z.zone ? X.zoneAu(z.zone) : '', y.cote ?? ''].filter(Boolean).join(' · ') || X.sansCote)),
           h('span.etat-comp', { class: etat }, etat === 'top' ? X.top : f === 'voie' ? y.hauteur || '—' : etat === 'zone' ? X.zone : '—'));
       })),
       h('div.rangee', { style: 'gap:8px;padding-top:6px' }, h('button.btn.ajout.petit-btn', { on: { click: () => maj(u => ({ ...u, lignes: [...u.lignes, {}] })) } }, f === 'voie' ? X.plusVoie : X.plusBloc),
         vides && h('button.btn.petit-btn.discret', { on: { click: () => { sessionStorage.removeItem(cleLigne(s.id, cle)); void maj(u => ({ ...u, lignes: K.ligneVide(u.lignes[u.lignes.length - 1]) ? u.lignes.slice(0, -1) : u.lignes })); } } }, X.retirerDernier))),
-    l && h('section.carte', { 'data-nom': 'noter-comp' }, h('h2', f === 'voie' ? X.noterVoie(nomL(i + 1)) : X.noterEssai(nomL(i + 1))),
+    f === 'bloc' && h('button.btn', { 'data-nom': 'noter-en-direct', on: { click: () => { sessionStorage.setItem(cleMode, enDirect ? 'non' : 'oui'); o.ici(); } } }, enDirect ? X.noterApres : X.noterDirect),
+    l && enDirect && h('section.carte', { 'data-nom': 'noter-comp' }, h('h2', f === 'voie' ? X.noterVoie(nomL(i + 1)) : X.noterEssai(nomL(i + 1))),
       f === 'bloc'
         ? (n.top ? h('span.petit', X.dejaTop) : h('div.rangee', { style: 'flex-wrap:nowrap;gap:8px' },
           h('button.btn.resultat.ok', { on: { click: () => essai('top') } }, X.top), h('button.btn.resultat.zone', { on: { click: () => essai('zone') } }, X.zone), h('button.btn.resultat.echec', { on: { click: () => essai('rate') } }, X.rate)))
@@ -276,7 +297,7 @@ export function ecranCompetition(racine, id, nav) {
     b.el,
     h('div.contenu', { style: 'gap:10px' }, segTours(s, vu, ici),
       !enCours && h('p.petit', { style: 'margin:0' }, X.entreTours),
-      ...corpsTour(s, vu, { direct: true, ici, essai: () => { if (reposAuto()) { preparerSon(); b.lancer(reposParDefaut('competition') * 60_000); } } }),
+      ...corpsTour(s, vu, { direct: true, ici, essai: () => { if (monReglage('reposComp')) { preparerSon(); b.lancer(reposParDefaut('competition') * 60_000); } } }),
       ligneClassement(id)),
     h('div.bas.rangee', b.repos,
       enCours ? h('button.btn.douleur', { on: { click: () => panneauDouleur(id) } }, picto(ICO.eclair, { taille: 18, plein: true, trait: 1.5 }), S.douleur) : h('button.btn', { class: suivant ? '' : 'principal', on: { click: finir } }, X.fin),
@@ -319,7 +340,7 @@ export function ficheCompetition(racine, id, retour) {
   /** @param {Tour} t */
   const carteTour = (t) => h('button.carte.carte-sujet', { 'data-nom': `tour-${t.cle}`, on: { click: () => modifierTours(t.cle) } },
     h('span.ligne-titre-carte', h('b', X.tours[t.cle]), h('span.petit', t.debut && t.fin ? X.tourDe(heure(t.debut), heure(t.fin)) : ''), h('span.fleche', '›')),
-    phraseTour(t, f) && h('span', { style: 'white-space:pre-line;font-size:calc(15px*var(--t));line-height:1.45' }, phraseTour(t, f)),
+    phraseTour(t, f) && h('span', { style: 'white-space:pre-line;font-size:calc(15px*var(--t));line-height:1.45' }, phraseTour(t, f, K.baremeDe(s))),
     f === 'bloc' && h('span.pastilles-comp', ...t.lignes.map((l, i) => { const c = K.compteLigne(l); return h('span.etat-comp', { class: c.top ? 'top' : c.zone ? 'zone' : '', 'aria-label': X.ligneBloc(i + 1, c.essais, c.zone, c.top) }, `${i + 1}${c.essais ? ` · ${c.top || c.essais}` : ''}`); })));
   const debut = Number(lire(s, 'debut', 0)), duree = K.dureeTours(s);
   afficher(racine, h('section.ecran', { 'data-ecran': `competition:${id}` },
@@ -344,6 +365,6 @@ export function ficheCompetition(racine, id, retour) {
 /** Les résultats dans le bilan : une ligne par tour. @param {string} id */
 export function carteResultatsComp(id) {
   const s = coffre.trouver(id);
-  const l = s ? K.toursDe(s).filter(K.tourRempli).map(t => [X.tours[t.cle], phraseTour(t, K.formatDe(s))]).filter(x => x[1]) : [];
+  const l = s ? K.toursDe(s).filter(K.tourRempli).map(t => [X.tours[t.cle], phraseTour(t, K.formatDe(s), K.baremeDe(s))]).filter(x => x[1]) : [];
   return h('section.carte', { 'data-nom': 'resultats-comp', style: 'gap:6px' }, h('h2', X.resultats), ...(l.length ? l.map(([a, b]) => h('div', { style: 'font-size:calc(15px*var(--t));line-height:1.4' }, h('b', `${a} : `), b)) : [h('span.petit', X.aucunResultat)]));
 }

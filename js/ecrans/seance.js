@@ -6,6 +6,11 @@
 // et repliables (R22), « + bloc », « + cote sans bloc », ressenti 5 s après ✓, douleur,
 // « En gros », fin de séance → bilan. Jamais de message après un passage.
 
+import { ANGLES, angleDe, estPan } from '../noyau/pan.js';
+import { choixZone } from './zones.js';
+import { ecrirePhrase, methodeEnSeance, rangeeMouvements } from './projet.js';
+import { totalDe } from '../noyau/projet.js';
+import { ligneForce } from './charges.js';
 import { ICO } from './tuiles.js';
 import { barreFiltres, rienQue } from './filtres.js';
 import { h, afficher, fermerRond, picto, PICTOS, panneau, message } from './dom.js';
@@ -206,6 +211,8 @@ function ligneSalle(salles, choisie, choisir, plusSite) {
  */
 export const passagesDe = (idSeance) => coffre.liste('passage').filter(p => lire(p, 'seance') === idSeance).sort((a, b) => Number(lire(a, 'heure', 0)) - Number(lire(b, 'heure', 0)));
 
+/** L'inclinaison d'un pan tant qu'on n'a rien choisi. */
+const PENTE = 40;
 /** @param {string} idBloc */
 const passagesDuBloc = (idBloc) => coffre.liste('passage').filter(p => lire(p, 'bloc') === idBloc && p.carnet === monCarnet());
 
@@ -306,7 +313,7 @@ export function bande(racine, seance, act, haut, neuf) {
  * @param {HTMLElement} racine
  * @param {string} id
  * @param {{retour: () => void, bilan: (id: string) => void}} nav
- * @param {{choisi?: string, cote?: string, ressenti?: string, filtre?: string}} [vue]
+ * @param {{choisi?: string, cote?: string, ressenti?: string, filtre?: string, jusquou?: string}} [vue]
  */
 export function ecranSeance(racine, id, nav, vue = {}) {
   clearInterval(minuterie);
@@ -320,6 +327,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   const grimpe = act === 'bloc' || act === 'voie';
   const salle = grimpe ? coffre.trouver(String(lire(seance, 'salle', ''))) : undefined;
   const echelle = salle ? echelleDe(salle, /** @type {any} */ (act)) : [];
+  const pan = estPan(salle), angle = pan ? angleDe(seance) ?? PENTE : null;   // 1.9 (PR14)
   const ps = passagesDe(id), unParUn = ps.filter(p => !lire(p, 'enGros', false));   // 1.5.1 : « En gros » se corrige dans son panneau
   const ici = (/** @type {typeof vue} */ v = {}) => ecranSeance(racine, id, nav, { filtre: vue.filtre, ...v });
 
@@ -331,12 +339,13 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   /** @param {'ok'|'sec'|'echec'} r */
   const noter = async (r) => {
     /** @type {Record<string, unknown>} */
-    const v = { seance: id, resultat: r, heure: Date.now(), discipline: act, salle: salle?.id ?? '' };
+    const v = { seance: id, resultat: r, heure: Date.now(), discipline: act, salle: salle?.id ?? '', ...(angle === null ? {} : { angle }) };
     if (vue.choisi) v.bloc = vue.choisi; else v.cote = vue.cote;
     if (act === 'voie') v.assurage = lire(seance, 'assurage', '');
     const p = await ajouter('passage', v);
     if (reposAuto()) { preparerSon(); lancerRepos(); }   // Q258 : le repos part seul
-    ici(r === 'ok' ? { ressenti: p.id } : {});
+    const bl = vue.choisi ? coffre.trouver(vue.choisi) : undefined;
+    ici(r === 'ok' ? { ressenti: p.id } : bl && totalDe(bl) ? { jusquou: p.id } : {});   // 1.9 (PR5) : jusqu'où, si le nombre de mouvements est dit
   };
   const annulerDernier = async () => {
     const d = unParUn[unParUn.length - 1];
@@ -373,7 +382,9 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   const commune = grimpe ? COMMUNE[/** @type {'bloc'|'voie'} */ (act)] : [];
   const iNiveau = niveau ? commune.indexOf(niveau) : -1;
   /** @param {Element} b */
-  const essaisDe = (b) => parBloc.get(b.id) ?? [];
+  const essaisDe = (b) => { const l = parBloc.get(b.id) ?? []; return angle === null ? l : l.filter(p => angleDe(p) === angle); };
+  /** Ceux d'aujourd'hui, à la même inclinaison sur un pan. @param {Element} b */
+  const essaisIci = (b) => ps.filter(p => lire(p, 'bloc') === b.id && (angle === null || angleDe(p) === angle));
   /** @type {Record<string, (b: Element) => boolean>} */
   const FILTRES = {
     macote: b => { const eq = echelle.find(x => x.n === lire(b, 'niveau'))?.eq; const i = eq ? commune.indexOf(eq) : -1; return i >= 0 && Math.abs(i - iNiveau) <= 1; },
@@ -413,6 +424,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
         court(String(b ? lire(b, 'niveau', '') : lire(p, 'cote', ''))), h('span.point', { class: r }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗'));
     }),
     h('span', { style: 'flex:1' }),
+    unParUn.length > 0 && h('button.btn.petit-btn', { 'aria-label': T.projet.phraseDernier, 'data-nom': 'phrase-dernier', on: { click: () => ecrirePhrase(unParUn[unParUn.length - 1].id, () => ici({})) } }, '✎'),
     unParUn.length > 0 && h('button.btn.petit-btn', { 'aria-label': X.annulerDernier, on: { click: annulerDernier } }, '↶'));
 
   // bas de l'écran : panneau du bloc choisi, ressenti, ou Douleur · Fin
@@ -420,7 +432,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   let bas;
   const choisi = vue.choisi ? coffre.trouver(vue.choisi) : undefined;
   if (choisi || vue.cote) {
-    const tous = choisi ? passagesDuBloc(choisi.id) : [];
+    const tous = choisi ? essaisDe(choisi) : [];
     const ech = tous.filter(p => lire(p, 'resultat') === 'echec').length;
     const c = teinte(String(choisi ? lire(choisi, 'couleur', 'blanc') : 'blanc'), String(choisi ? lire(choisi, 'nuance', '') : ''));
     bas = h('div.bas.panneau-noter', { role: 'region', 'aria-label': X.noter }, b.repos,
@@ -428,19 +440,25 @@ export function ecranSeance(racine, id, nav, vue = {}) {
         h('span.mini.grand', { class: priseConfondue(c.fond), style: `background:${c.fond};color:${c.encre}` }, court(choisi ? String(lire(choisi, 'niveau', '')) : String(vue.cote))),
         h('span', { style: 'flex:1;display:flex;flex-direction:column;line-height:1.2' }, h('b', choisi ? nomDuBloc(choisi) : X.sansBloc(String(vue.cote))), h('span.petit', choisi ? (ech ? X.dejaEchecs(ech) : X.jamaisTente(act)) : X.coteSeule)),
         fermerRond(() => ici({}))),
+      choisi && methodeEnSeance(choisi.id),
       h('div.rangee', { style: 'flex-wrap:nowrap' },
         h('button.btn.resultat.ok', { 'aria-label': X.reussi, on: { click: () => noter('ok') } }, '✓'),
         act === 'voie' && h('button.btn.resultat.a-contour', { 'aria-label': X.sec, on: { click: () => noter('sec') } }, 'sec'),
         h('button.btn.resultat.echec', { 'aria-label': X.echoue, on: { click: () => noter('echec') } }, '✗'),
         // ✎ : repos après un « sec », assurage du passage ; rien de tout cela n'existe en bloc
         act === 'voie' && h('button.btn.resultat.a-contour.crayon-ocre', { style: 'flex:0 0 52px', 'aria-label': X.passageTitre, on: { click: plus } }, '✎')));
+  } else if (vue.jusquou && coffre.trouver(vue.jusquou)) {
+    const p = /** @type {Element} */ (coffre.trouver(vue.jusquou)), bl = coffre.trouver(String(lire(p, 'bloc', ''))), barre = h('div.barre', h('span'));
+    bas = h('div.bas.panneau-noter', { role: 'region', 'aria-label': T.projet.jusquOu }, b.repos, h('div.tete-panneau', h('b', T.projet.jusquOu), h('span.petit', act === 'voie' ? T.falaise.jusquOuAide : T.projet.dernierMouvement)),
+      bl && rangeeMouvements(bl, 0, async k => { await changer(p, { pointHaut: k }); ici({}); }, Math.max(0, ...passagesDuBloc(bl.id).map(x => Number(lire(x, 'pointHaut', 0)) || 0))), barre);
+    setTimeout(() => { if (barre.isConnected) ici({}); }, 5000);
   } else if (vue.ressenti) {
     const p = coffre.trouver(vue.ressenti), barre = h('div.barre', h('span'));
     bas = h('div.bas.panneau-noter', { role: 'region', 'aria-label': X.ressenti }, b.repos,
       h('div.tete-panneau', h('b', X.commentCetait), h('span.petit', X.facultatif)),
       // Q154 : une seule rangée ; « À vue » s'ajoute quand c'est un flash (premier essai sur ce bloc)
       h('div.rangee', { style: 'flex-wrap:nowrap' },
-        p && lire(p, 'bloc', '') && passagesDuBloc(String(lire(p, 'bloc', ''))).length === 1 && h('button.btn.moyen.a-vue', { 'aria-pressed': String(Boolean(lire(p, 'aVue', false))), on: { click: async () => { await changer(p, { aVue: !lire(p, 'aVue', false) }); ici({ ressenti: p.id }); } } }, X.aVue),
+        p && lire(p, 'bloc', '') && passagesDuBloc(String(lire(p, 'bloc', ''))).filter(q => angleDe(q) === angleDe(p)).length === 1 && h('button.btn.moyen.a-vue', { 'aria-pressed': String(Boolean(lire(p, 'aVue', false))), on: { click: async () => { await changer(p, { aVue: !lire(p, 'aVue', false) }); ici({ ressenti: p.id }); } } }, X.aVue),
         ...Object.entries(X.ressentis).map(([k, lib]) => h('button.btn.moyen', { on: { click: async () => { if (p) await changer(p, { ressenti: k }); ici({}); } } }, lib))),
       barre);
     setTimeout(() => { if (barre.isConnected) ici({}); }, 5000);   // 1.7.1 (AC15) : sa propre barre, pas celle du passage suivant
@@ -465,7 +483,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
         h('b', { style: 'flex:1;text-align:left' }, g.titre),
         h('span.petit', X.blocsTentes(g.blocs.length, tentes, act)), h('span', { 'aria-hidden': 'true', style: 'width:14px' }, ouvert ? '▾' : '▸')),
       ouvert && h('div.grille.grande',
-        ...g.blocs.map(b => tuile(b, echelle, { taille: 'grande', etoile: etoiles.has(b.id), choisie: b.id === vue.choisi, marque: marque(ps.filter(p => lire(p, 'bloc') === b.id), essaisDe(b)), onclick: () => ici({ choisi: b.id }) }))));
+        ...g.blocs.map(b => tuile(b, echelle, { taille: 'grande', etoile: etoiles.has(b.id), choisie: b.id === vue.choisi, marque: marque(essaisIci(b), essaisDe(b)), onclick: () => ici({ choisi: b.id }) }))));
   };
 
   afficher(racine, h('section.ecran.seance', { 'data-ecran': `en-cours:${id}` },
@@ -474,6 +492,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       carteAuProgramme(seance, (/** @type {unknown[]} */ (lire(seance, 'parties', []))).length > 0 || (!grimpe && (activiteDe(act)?.etapes !== false || etapesDe(seance).length > 0)), () => ici({ choisi: vue.choisi, cote: vue.cote })),
       act === 'maison' && affiche('doigts') && carteDoigts(racine, seance, () => ici({})),
       act === 'voie' && h('span.petit', X.assurageDuJour(X.assurages[/** @type {keyof typeof X.assurages} */ (lire(seance, 'assurage', 'moulinette'))] ?? '')),
+      pan && h('div.lignes', h('button.ligne', { 'data-nom': 'angle-pan', on: { click: () => roue(T.pan.angle, [{ valeurs: ANGLES.map(a => ({ v: a, t: T.pan.degres(a) })), choix: angle ?? PENTE }], async ([a]) => { await changer(coffre.trouver(id) ?? seance, { angle: Number(a) }); ici({}); }) } }, h('span.lib', T.pan.angle, h('span.petit', T.pan.aide)), h('span.val', T.pan.degres(Number(angle))), h('span.val', '›'))),
       grimpe && unParUn.length > 0 && fil,
       grimpe && salle && barreFiltres({ aria: X.filtres, choisi: filtre ? String(vue.filtre) : '', choisir: k => ici({ filtre: k }),
         visibles: [{ k: '', lib: T.salles.tout }, iNiveau >= 0 ? choixFiltre('macote') : choixFiltre('projets')],
@@ -483,7 +502,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       grimpe && salle && filtre && blocs.length === 0 && h('p.aide', X.filtreVide),
       grimpe && salle && groupes.length > 1 && groupes.map(groupe),
       grimpe && salle && groupes.length <= 1 && h('div.grille.grande',
-        ...blocs.map(b => tuile(b, echelle, { taille: 'grande', etoile: etoiles.has(b.id), choisie: b.id === vue.choisi, marque: marque(ps.filter(p => lire(p, 'bloc') === b.id), essaisDe(b)), onclick: () => ici({ choisi: b.id }) }))),
+        ...blocs.map(b => tuile(b, echelle, { taille: 'grande', etoile: etoiles.has(b.id), choisie: b.id === vue.choisi, marque: marque(essaisIci(b), essaisDe(b)), onclick: () => ici({ choisi: b.id }) }))),
       grimpe && salle && h('div.grille.grande',
         h('button.tuile-ajout', { on: { click: () => panneauBloc({ salle, discipline: /** @type {any} */ (act) }, b => ici({ choisi: b.id })) } }, act === 'bloc' ? T.salles.plusBloc : T.salles.plusVoie),
         echelle.length > 0 && h('button.tuile-ajout', { on: { click: coteSansBloc } }, X.plusCote)),
@@ -524,20 +543,22 @@ export function carteAuProgramme(seance, ouvertParDefaut, redessiner) {
       await changer(s, { etapes: [...etapesDe(s), t.value.trim()] }); fermer(); redessiner();
     } } }, T.enregistrer)];
   });
+  /** Une étape en texte, et ce qu'elle compte une fois cochée (1.9, PR2). @param {string} e @param {number} i */
+  const etapeTexte = (e, i) => [h('div.etape-coche', { class: faites.includes(i) ? 'fait' : '' },
+    h('button.coche-seance', { role: 'checkbox', 'aria-checked': String(faites.includes(i)), 'aria-label': X.cocher(e), on: { click: () => cocher(i) } }, h('span.rond-coche', { 'aria-hidden': 'true' }, faites.includes(i) ? '✓' : '')),
+    h('span.lib', e), boutonFiche(e, redessiner)), faites.includes(i) ? ligneForce(seance, i, e, redessiner) : null].filter(x => x !== null);
   // 1.6 : une séance en parties ; ce qu'on ajoute en route reste une étape en texte, après elles
   const lp = lignesAuProgramme(seance, redessiner), nb = lp?.total ?? 0;
   if (lp) return h('section.carte.au-programme.en-parties', { 'data-nom': 'au-programme' },
     teteProgramme(X.auProgramme, X.nSurN(lp.faites + faites.filter(i => i >= nb && i < etapes.length).length, etapes.length)),
-    ouvert && h('div.etapes-seance', ...lp.corps, ...etapes.slice(nb).map((e, k) => { const i = nb + k; return h('div.etape-coche', { class: faites.includes(i) ? 'fait' : '' }, h('button.coche-seance', { role: 'checkbox', 'aria-checked': String(faites.includes(i)), 'aria-label': X.cocher(e), on: { click: () => cocher(i) } }, h('span.rond-coche', { 'aria-hidden': 'true' }, faites.includes(i) ? '✓' : '')), h('span.lib', e), boutonFiche(e, redessiner)); }),
+    ouvert && h('div.etapes-seance', ...lp.corps, ...etapes.slice(nb).map((e, k) => { const i = nb + k; return etapeTexte(e, i); }).flat(),
       lp.compte && h('p.petit', { style: 'margin:4px 0 0' }, T.parties.aide),
       h('button.btn.ajout.petit-btn', { style: 'align-self:flex-start;margin-top:6px', on: { click: ajouterEtape } }, X.plusEtape)));
   return h('section.carte.au-programme', { 'data-nom': 'au-programme' },
     teteProgramme(etapes.length ? X.auProgramme : X.ceQueJeFais, etapes.length ? X.nSurN(faites.filter(i => i < etapes.length).length, etapes.length) : ''),
     ouvert && h('div.etapes-seance',
       !etapes.length && h('p.petit', { style: 'margin:0' }, X.ceQueJeFaisAide),
-      ...etapes.map((e, i) => h('div.etape-coche', { class: faites.includes(i) ? 'fait' : '' },
-        h('button.coche-seance', { role: 'checkbox', 'aria-checked': String(faites.includes(i)), 'aria-label': X.cocher(e), on: { click: () => cocher(i) } }, h('span.rond-coche', { 'aria-hidden': 'true' }, faites.includes(i) ? '✓' : '')),
-        h('span.lib', e), boutonFiche(e, redessiner))),
+      ...etapes.flatMap((e, i) => etapeTexte(e, i)),
       h('button.btn.ajout.petit-btn', { style: 'align-self:flex-start;margin-top:6px', on: { click: ajouterEtape } }, X.plusEtape)));
 }
 
@@ -550,7 +571,7 @@ export function carteAuProgramme(seance, ouvertParDefaut, redessiner) {
  * @param {string} [zoneDepart] une zone déjà choisie (1.5 : les doigts)
  */
 export function panneauDouleur(idSeance, apres, heure, zoneDepart = '') {
-  const etat = { zone: zoneDepart, cote: 'gauche', intensite: -1 };
+  const etat = { zone: zoneDepart, detail: '', cote: 'gauche', intensite: -1 };
   const conseil = h('div');
   const err = h('p.erreur', { role: 'alert' });
   /** @param {HTMLElement} groupe @param {string} cle @param {string} v */
@@ -559,8 +580,7 @@ export function panneauDouleur(idSeance, apres, heure, zoneDepart = '') {
     groupe.querySelectorAll('[aria-pressed]').forEach(x => x.setAttribute('aria-pressed', String(x === e.currentTarget)));
     if (cle === 'intensite') conseil.replaceChildren(etat.intensite >= 7 ? h('div.rappel', { style: 'padding:10px 12px' }, h('span', h('b', X.douleurForte), ' ', X.douleurConseil)) : '');
   };
-  const zones = h('div.rangee', { role: 'group', 'aria-label': X.ou, style: 'gap:6px' });
-  zones.append(...Object.entries(X.zones).map(([k, lib]) => h('button.boite', { 'aria-pressed': String(k === zoneDepart), style: 'padding:0 12px;flex:none', on: { click: choisir(zones, 'zone', k) } }, lib)));
+  const zones = choixZone(etat);   // 1.9 (PR13) : quel doigt, quel côté du coude, des zones à soi
   const cotes = h('div.segments', { role: 'group', 'aria-label': X.cote });
   cotes.append(...Object.entries(X.cotes).map(([k, lib]) => h('button', { 'aria-pressed': String(k === 'gauche'), on: { click: choisir(cotes, 'cote', k) } }, lib)));
   const intens = h('div.boites.intensite', { role: 'group', 'aria-label': X.combien, style: 'grid-template-columns:repeat(11,1fr);gap:3px' });
@@ -572,7 +592,7 @@ export function panneauDouleur(idSeance, apres, heure, zoneDepart = '') {
     conseil, err,
     h('button.btn.principal', { on: { click: async () => {
       if (!etat.zone || etat.intensite < 0) { err.textContent = X.douleurManque; return; }
-      await ajouter('douleur', { seance: idSeance, zone: etat.zone, cote: etat.cote, intensite: etat.intensite, heure: heure ?? Date.now() });
+      await ajouter('douleur', { seance: idSeance, zone: etat.zone, ...(etat.detail ? { detail: etat.detail } : {}), cote: etat.cote, intensite: etat.intensite, heure: heure ?? Date.now() });
       fermer(); apres?.();
     } } }, X.noterDouleur),
     h('span.petit', { style: 'text-align:center;display:flex;align-items:center;justify-content:center;gap:4px' }, picto(PICTOS.cadenas, { taille: 12 }), X.douleurPrive)

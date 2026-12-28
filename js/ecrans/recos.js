@@ -17,6 +17,9 @@ import { etatObjectif } from '../noyau/cap.js';
 import { affiche, date, dateCourte, mesActivites, mesCycles, mesDouleurs, mesExercices, mesJours, mesMesures, mesObjectifs, mesPrevues, mesRecos, mesSeances, mesTests, nomAct, nomPhase, pastilleMot, signaux, sourceDe, titrePrevue } from './plancommun.js';
 import { ligneSignal, phraseSignal, raisons } from './sante.js';
 import { analyse, monProfil, un } from './stats.js';
+import { limitesDuMoment } from './conseils.js';
+import { rangGrimpeur } from '../noyau/entrainement.js';
+import { mesNiveaux } from './parties.js';
 
 import { assistant } from './assistant.js';
 import { contexte, editeurObjectif } from './cap.js';
@@ -27,6 +30,7 @@ import { roue, nombres } from './roue.js';
 /** @typedef {import('../noyau/recos.js').Reco} Reco */
 
 const X = T.recos;
+
 const SEMAINE = 7 * JOUR;
 
 /** Ce que les règles regardent. @returns {import('../noyau/recos.js').Donnees} */
@@ -36,7 +40,7 @@ function donnees() {
     const c = x.chrono(d, 'salle'), e = N.etatNiveau(c, de, t, N.plateauDe(monProfil()));
     return { d, plateau: e.mot === 'plateau' && e.vers ? { cote: e.cote, vise: e.vers.cote, semaines: Math.floor((t - e.depuis) / SEMAINE) } : null, faible: N.inclinaisons(N.entre(N.essaisDe(x.notes, d, 'salle'), de, t), N.connuA(c, t)).faible };
   });
-  return { signaux: signaux(), prevues: mesPrevues(), seances: mesSeances(), cycles: mesCycles(), faits: x.faits, objectifs: mesObjectifs(), niveaux, mesures: mesMesures(), tests: mesTests(), fiches: mesExercices(),
+  return { rang: rangGrimpeur(mesNiveaux()), dures: limitesDuMoment().dures, signaux: signaux(), prevues: mesPrevues(), seances: mesSeances(), cycles: mesCycles(), faits: x.faits, objectifs: mesObjectifs(), niveaux, mesures: mesMesures(), tests: mesTests(), fiches: mesExercices(),
     atteint: o => ['atteint', 'aconfirmer'].includes(etatObjectif(o, ctx)) };
 }
 

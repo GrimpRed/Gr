@@ -12,7 +12,8 @@ import { JOUR, lundi } from './calculs.js';
 /** @typedef {'doigts'|'tirage'|'gainage'|'souplesse'|'endurance'|'puissance'|'condition'|'technique'|'mental'} Qualite */
 /**
  * @typedef {{cle: string, nom: string, qualite: Qualite, unite: string, sens: 'haut'|'bas', protocole: string, essais: number, repos: number,
- *   actif: boolean, amoi: boolean, change: boolean, doigts?: boolean, id?: string}} Test
+ *   actif: boolean, amoi: boolean, change: boolean, doigts?: boolean, id?: string, uniteSaisie: string, cotes: boolean, relatif: boolean, prise: number, tenue: number}} Test
+ *   1.9 (PR3) : cotes, un côté après l'autre ; relatif, rapporté au poids (unite se lit alors « % », uniteSaisie reste kg) ; prise en mm, tenue en secondes.
  *   cle : celle de l'app, ou l'identifiant de l'élément pour un test à soi ; repos en secondes entre deux essais.
  * @typedef {'gris'|'hausse'|'stable'|'surveiller'} Tendance
  */
@@ -24,11 +25,11 @@ export const QUALITES = /** @type {const} */ (['doigts', 'tirage', 'gainage', 's
  * La batterie proposée (Q273 : entièrement modifiable). Doigts et puissance sont décochés au départ
  * (Red, 24/12/2026 : pas de poutre pour l'instant). Protocoles à relire avec un professionnel (N25).
  * « Genou contre le mur » : plus = mieux (Red, 24/12/2026, corrige D3 du 15/12).
- * @type {Array<Omit<Test, 'amoi'|'change'|'id'>>}
+ * @type {Array<Omit<Test, 'amoi'|'change'|'id'|'uniteSaisie'|'cotes'|'relatif'|'prise'|'tenue'> & {prise?: number, tenue?: number}>}
  */
 export const BATTERIE = [
-  { cle: 'suspension', nom: 'Suspension 20 mm', qualite: 'doigts', unite: 's', sens: 'haut', essais: 3, repos: 180, actif: false, doigts: true, protocole: 'Après 15 min d\'échauffement, doigts compris. Deux mains, prise de 20 mm, doigts tendus ou semi-arqués, épaules engagées. On note le meilleur temps. Arrête à la moindre gêne.' },
-  { cle: 'suspension-max', nom: 'Suspension max 10 s', qualite: 'doigts', unite: 'kg', sens: 'haut', essais: 3, repos: 180, actif: false, doigts: true, protocole: 'Charge ajoutée tenue 10 s, deux mains, prise de 20 mm. Seulement après plusieurs années de grimpe, et jamais avec une douleur aux doigts.' },
+  { cle: 'suspension', nom: 'Suspension 20 mm', qualite: 'doigts', unite: 's', sens: 'haut', essais: 3, repos: 180, actif: false, doigts: true, prise: 20, protocole: 'Après 15 min d\'échauffement, doigts compris. Deux mains, sur la prise notée, doigts tendus ou semi-arqués, épaules engagées. On note le meilleur temps. Arrête à la moindre gêne.' },
+  { cle: 'suspension-max', nom: 'Suspension max 10 s', qualite: 'doigts', unite: 'kg', sens: 'haut', essais: 3, repos: 180, actif: false, doigts: true, prise: 20, tenue: 10, protocole: 'Charge ajoutée, tenue la durée notée, deux mains (une seule si tu notes un côté après l\'autre). Seulement après plusieurs années de grimpe, et jamais avec une douleur aux doigts.' },
   { cle: 'tractions', nom: 'Tractions', qualite: 'tirage', unite: '', sens: 'haut', essais: 1, repos: 180, actif: true, protocole: 'Mains un peu plus larges que les épaules, bras tendus en bas, menton au-dessus de la barre, sans élan. On compte les tractions complètes.' },
   { cle: 'planche', nom: 'Planche', qualite: 'gainage', unite: 's', sens: 'haut', essais: 1, repos: 120, actif: true, protocole: 'Sur les avant-bras, corps droit, ventre serré. Arrête dès que le bassin monte ou descend.' },
   { cle: 'genou', nom: 'Genou contre le mur', qualite: 'souplesse', unite: 'cm', sens: 'haut', essais: 1, repos: 60, actif: true, protocole: 'Pieds nus, face au mur. Recule le pied tant que le genou touche encore le mur, talon au sol. Note la distance entre le gros orteil et le mur, du côté le plus raide.' },
@@ -63,9 +64,10 @@ export const versionDe = (tests, base) => vivants(tests).filter(t => lire(t, 'ba
  */
 export function batterie(tests) {
   /** @param {Element|undefined} e @param {any} b */
-  const fusion = (e, b) => ({ cle: b.cle, nom: String(val(e, 'nom', b.nom)), qualite: val(e, 'qualite', b.qualite), unite: String(val(e, 'unite', b.unite)), sens: val(e, 'sens', b.sens) === 'bas' ? 'bas' : 'haut',
-    protocole: String(val(e, 'protocole', b.protocole)), essais: Math.max(1, Number(val(e, 'essais', b.essais)) || 1), repos: Math.max(0, Number(val(e, 'repos', b.repos)) || 0), actif: Boolean(val(e, 'actif', b.actif)), doigts: b.doigts, id: e?.id });
-  const app = BATTERIE.map(b => { const e = versionDe(tests, b.cle); return { ...fusion(e, b), amoi: false, change: !!e && ['nom', 'qualite', 'unite', 'sens', 'protocole', 'essais', 'repos'].some(k => e.champs[k] !== undefined) }; });
+  const fusion = (e, b) => { const uniteSaisie = String(val(e, 'unite', b.unite)), relatif = uniteSaisie === 'kg' && Boolean(val(e, 'relatif', false)); return { cle: b.cle, nom: String(val(e, 'nom', b.nom)), qualite: val(e, 'qualite', b.qualite), unite: relatif ? '%' : uniteSaisie, uniteSaisie, relatif, cotes: Boolean(val(e, 'cotes', false)),
+    prise: Math.max(0, Number(val(e, 'prise', b.prise ?? 0)) || 0), tenue: Math.max(0, Number(val(e, 'tenue', b.tenue ?? 0)) || 0), sens: val(e, 'sens', b.sens) === 'bas' ? 'bas' : 'haut',
+    protocole: String(val(e, 'protocole', b.protocole)), essais: Math.max(1, Number(val(e, 'essais', b.essais)) || 1), repos: Math.max(0, Number(val(e, 'repos', b.repos)) || 0), actif: Boolean(val(e, 'actif', b.actif)), doigts: b.doigts, id: e?.id }; };
+  const app = BATTERIE.map(b => { const e = versionDe(tests, b.cle); return { ...fusion(e, b), amoi: false, change: !!e && ['nom', 'qualite', 'unite', 'sens', 'protocole', 'essais', 'repos', 'prise', 'tenue'].some(k => e.champs[k] !== undefined) }; });
   const amoi = vivants(tests).filter(t => !lire(t, 'base', '')).map(t => ({ ...fusion(t, { cle: t.id, nom: '', qualite: 'condition', unite: '', sens: 'haut', protocole: '', essais: 1, repos: 120, actif: true }), amoi: true, change: false }));
   return /** @type {Test[]} */ ([...app, ...amoi]).sort((a, b) => QUALITES.indexOf(a.qualite) - QUALITES.indexOf(b.qualite));
 }
@@ -76,10 +78,10 @@ export const autoActive = (tests) => Boolean(val(versionDe(tests, CLE_AUTO), 'ac
 /**
  * Les valeurs d'un test, de la plus ancienne à la plus récente (une par jour : la dernière notée).
  * @param {string} nom @param {Element[]} mesures
- * @returns {Array<{date: number, v: number, id: string}>}
+ * @returns {Array<{date: number, v: number, id: string, g?: number, d?: number, ids?: string[]}>}
  */
 export function valeurs(nom, mesures) {
-  /** @type {Map<string, {date: number, v: number, id: string}>} */
+  /** @type {Map<string, {date: number, v: number, id: string, g?: number, d?: number, ids?: string[]}>} */
   const parJour = new Map();
   for (const m of vivants(mesures)) {
     if (!memeNom(String(lire(m, 'test', '')), nom)) continue;
@@ -87,7 +89,7 @@ export function valeurs(nom, mesures) {
     if (!Number.isFinite(v) || !date) continue;
     const j = new Date(date).toDateString();
     const deja = parJour.get(j);
-    if (!deja || deja.date <= date) parJour.set(j, { date, v, id: m.id });
+    if (!deja || deja.date <= date) parJour.set(j, { date, v, id: m.id, ...(m.champs.g ? { g: Number(m.champs.g.v) } : {}), ...(m.champs.d ? { d: Number(m.champs.d.v) } : {}), ...(m.champs.ids ? { ids: /** @type {string[]} */ (m.champs.ids.v) } : {}) });
   }
   return [...parJour.values()].sort((a, b) => a.date - b.date);
 }

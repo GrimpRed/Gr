@@ -1,6 +1,7 @@
 // Stats (Gᴿ 1.4, Q401 à Q405, D13, seuils de MESURES.md M1 à M6). Aucun DOM ; l'écran écrit les phrases.
 // Tout se calcule à partir de ce qui est déjà noté. Des conventions de l'app, à revoir avec l'usage.
 
+import { angleDe, inclinaisonDe } from './pan.js';
 import { lire, estSupprime } from './modele.js';
 import { compte, coteCommune, duree, enPourcent, lireTaux, tauxTenu, JOUR, lundi, BLOCS_CONSOLIDE, SEMAINES_CONSOLIDE } from './calculs.js';
 import { COMMUNE, rang } from './echelles.js';
@@ -35,10 +36,15 @@ export const PLATEAU = 8;
 /** @param {Element|undefined} profil */
 export const plateauDe = (profil) => { const n = profil ? lire(profil, 'plateauSemaines', PLATEAU) : PLATEAU; return dans(n, PLATEAU_BORNES) ? Number(n) : PLATEAU; };
 
-/** La règle de l'athlète pour une discipline ; une valeur inconnue revient à 3 en 4 semaines. @param {Element|undefined} profil @param {Discipline} d @returns {Regle} */
-export function regleDe(profil, d) {
-  const x = profil ? lire(profil, 'regleNiveau', /** @type {any} */ (null))?.[d] : null;
-  return { n: dans(x?.n, REGLE_N) ? x.n : REGLE.n, semaines: dans(x?.semaines, REGLE_SEMAINES) ? x.semaines : REGLE.semaines, taux: lireTaux(x?.taux) };
+/** 1.9 (PR1, modifie Q352) : on va moins souvent en falaise ; 3 voies ou blocs différents en 12 mois au départ. */
+export const REGLE_FALAISE = /** @type {Regle} */ ({ n: BLOCS_CONSOLIDE, semaines: 52, taux: 0 });
+/**
+ * La règle de l'athlète pour une discipline et un lieu ; une valeur inconnue revient à celle de départ. La falaise a la sienne
+ * (« falaise-voie », « falaise-bloc » dans le profil). @param {Element|undefined} profil @param {Discipline} d @param {Lieu} [lieu] @returns {Regle}
+ */
+export function regleDe(profil, d, lieu = 'salle') {
+  const x = profil ? lire(profil, 'regleNiveau', /** @type {any} */ (null))?.[lieu === 'falaise' ? `falaise-${d}` : d] : null, depart = lieu === 'falaise' ? REGLE_FALAISE : REGLE;
+  return { n: dans(x?.n, REGLE_N) ? x.n : depart.n, semaines: dans(x?.semaines, REGLE_SEMAINES) ? x.semaines : depart.semaines, taux: lireTaux(x?.taux) };
 }
 
 // ---- Les essais ----
@@ -55,7 +61,7 @@ export function noter(passages, trouver) {
     const cle = cleVoie(p), premier = !!cle && !vus.has(cle);
     if (cle) vus.add(cle);
     return { t: num(p, 'heure'), d, falaise, r: c ? rang(c.discipline, c.eq) : -1, bloc: cle, ok: lire(p, 'resultat') === 'ok', compte: compte(p, { discipline: d, falaise }), comp: Boolean(lire(p, 'competition', false)),
-      cause: String(lire(p, 'cause', '')), incl: b ? String(lire(b, 'inclinaison', '')) : '', seance: String(lire(p, 'seance', '')), premier, ...(lire(p, 'enGros', false) ? { gros: p.id } : {}) };
+      cause: String(lire(p, 'cause', '')), incl: angleDe(p) !== null ? inclinaisonDe(Number(angleDe(p))) : b ? String(lire(b, 'inclinaison', '')) : '', seance: String(lire(p, 'seance', '')), premier, ...(lire(p, 'enGros', false) ? { gros: p.id } : {}) };
   });
 }
 
@@ -63,6 +69,18 @@ export function noter(passages, trouver) {
 export const essaisDe = (notes, d, lieu) => notes.filter(x => !x.comp && x.d === d && x.falaise === (lieu === 'falaise'));
 /** @template {{t: number}} T @param {T[]} l @param {number} de @param {number} a @returns {T[]} fin exclue */
 export const entre = (l, de, a) => l.filter(x => x.t >= de && x.t < a);
+
+/**
+ * Le plus dur réussi (1.9, PR1) : la cote la plus dure, réussie une fois suffit ; « En gros » et une compétition comptent. En
+ * falaise, une voie compte en tête seulement (Q354). La première fois à cette cote. null si rien n'est réussi.
+ * @param {Note[]} notes @param {Discipline} d @param {Lieu} lieu @param {number} [a] jusqu'à cet instant
+ * @returns {{r: number, cote: string, t: number, bloc: string, seance: string}|null}
+ */
+export function plusDur(notes, d, lieu, a = Infinity) {
+  let m = null;
+  for (const x of notes) if (x.ok && x.compte && x.r >= 0 && x.d === d && x.falaise === (lieu === 'falaise') && x.t <= a && (!m || x.r > m.r)) m = x;
+  return m ? { r: m.r, cote: COMMUNE[d][m.r], t: m.t, bloc: m.comp ? '' : m.bloc.split(/[#@]/)[0], seance: m.seance } : null;
+}
 
 // ---- Le niveau dans le temps (M5) ----
 
@@ -104,6 +122,8 @@ export function chronologie(notes, d, lieu, regle) {
 }
 /** @typedef {ReturnType<typeof chronologie>} Chrono */
 
+/** Le niveau tenu à un instant, -1 si la règle n'est pas remplie à ce moment-là. */
+export const rangTenu = rangA;
 /** Le dernier niveau connu à un instant, -1 si aucun. @param {Chrono} c @param {number} t */
 export function connuA(c, t) { const r = rangA(c, t); if (r >= 0) return r; for (let i = c.pas.length - 1; i >= 0; i--) if (c.pas[i].t <= t && c.pas[i].r >= 0) return c.pas[i].r; return -1; }
 
@@ -224,15 +244,16 @@ const GRIMPE = ['bloc', 'voie', 'competition'];
 /**
  * La régularité (M3) : semaines avec une séance, plus longue pause (jours sans rien entre deux séances, ou jusqu'à la
  * fin), séances dures (effort 7 ou plus) deux jours de suite, semaines de 5 jours de grimpe ou plus.
- * @param {Fait[]} l @param {number} de @param {number} a
+ * 1.9 (PR4) : `lim` dit à partir de quand c'est plus que d'habitude (jours durs de suite, jours de grimpe par semaine).
+ * @param {Fait[]} l @param {number} de @param {number} a @param {{dures: number, jours: number}} [lim]
  */
-export function regularite(l, de, a) {
+export function regularite(l, de, a, lim = { dures: 1, jours: 4 }) {
   const debut = l.length ? Math.max(de, minuit(l[0].t)) : de, x = entre(l, debut, a);
   let total = 0, avec = 0, chargees = 0, derniereAlerte = 0;
   for (let t = lundi(debut); t < a; t = plusJours(t, 7)) {
     const s = x.filter(y => y.t >= t && y.t < plusJours(t, 7));
     total++; if (s.length) avec++;
-    if (new Set(s.filter(y => GRIMPE.includes(y.act)).map(y => minuit(y.t))).size >= 5) { chargees++; derniereAlerte = Math.max(derniereAlerte, s[s.length - 1].t); }
+    if (new Set(s.filter(y => GRIMPE.includes(y.act)).map(y => minuit(y.t))).size > lim.jours) { chargees++; derniereAlerte = Math.max(derniereAlerte, s[s.length - 1].t); }
   }
   const jours = [...new Set(x.map(y => minuit(y.t)))];
   const bornes = [...jours, minuit(a)];
@@ -240,7 +261,7 @@ export function regularite(l, de, a) {
   for (let i = 1; i < bornes.length; i++) { const n = Math.round((bornes[i] - bornes[i - 1]) / JOUR) - 1; if (n > pause.jours) pause = { jours: n, debut: plusJours(bornes[i - 1], 1) }; }
   const dures = [...new Set(x.filter(y => y.effort >= 7).map(y => minuit(y.t)))];
   let collees = 0;
-  for (let i = 1; i < dures.length; i++) if (plusJours(dures[i - 1], 1) === dures[i]) { collees++; derniereAlerte = Math.max(derniereAlerte, dures[i]); }
+  for (let i = 1, n = 1; i < dures.length; i++) { n = plusJours(dures[i - 1], 1) === dures[i] ? n + 1 : 1; if (n > lim.dures) { collees++; derniereAlerte = Math.max(derniereAlerte, dures[i]); } }
   return { total, avec, pause, collees, chargees, recente: derniereAlerte > a - 14 * JOUR };
 }
 

@@ -4,10 +4,10 @@
 import { lire } from './modele.js';
 
 /** @typedef {import('./modele.js').Element} Element */
-/** @typedef {'falaise'|'grandesVoies'|'competition'|'journal'|'doigts'|'sante'|'recos'|'lundi'|'stats'|'coachs'} Partie */
+/** @typedef {'falaise'|'grandesVoies'|'competition'|'journal'|'doigts'|'sante'|'conseils'|'recos'|'lundi'|'stats'|'coachs'} Partie */
 
 /** Tout est allumé au départ, sauf le suivi des doigts (Q430). @type {Record<Partie, boolean>} */
-export const DEPART = { falaise: true, grandesVoies: true, competition: true, journal: true, doigts: false, sante: true, recos: true, lundi: true, stats: true, coachs: true };
+export const DEPART = { falaise: true, grandesVoies: true, competition: true, journal: true, doigts: false, sante: true, conseils: true, recos: true, lundi: true, stats: true, coachs: true };
 export const PARTIES = /** @type {Partie[]} */ (Object.keys(DEPART));
 
 /** Les choix de l'athlète, complets ; une valeur inconnue revient au départ. @param {Element|undefined} profil @returns {Record<Partie, boolean>} */

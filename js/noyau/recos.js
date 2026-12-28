@@ -6,6 +6,7 @@
 // Douleur : jamais de proposition, un message seulement (Q432.1). Rien qui ajoute du travail pendant une douleur ou une
 // fatigue importante. Les seuils sont des conventions de l'app, à faire relire par un professionnel (N25).
 
+import { ficheAdaptee } from './entrainement.js';
 import { T } from '../textes.js';
 import { lire, estSupprime } from './modele.js';
 import { JOUR, lundi } from './calculs.js';
@@ -24,8 +25,8 @@ import { respect } from './stats.js';
 /** Où en est le niveau d'une discipline : plateau et point faible, déjà calculés par Stats. @typedef {{d: 'bloc'|'voie', plateau: {cote: string, vise: string, semaines: number}|null, faible: string}} Niveau */
 /**
  * @typedef {{signaux: Signal[], prevues: Element[], seances: Element[], cycles: Element[], faits: Fait[], objectifs: Element[], niveaux: Niveau[], mesures: Element[],
- *   tests: Array<{nom: string, sens: 'haut'|'bas', doigts?: boolean, qualite: string, actif: boolean}>, fiches: Array<{id: string, tests: string[], qualites: string[]}>,
- *   atteint?: (o: Element) => boolean, maintenant?: number}} Donnees
+ *   tests: Array<{nom: string, sens: 'haut'|'bas', doigts?: boolean, qualite: string, actif: boolean}>, fiches: Array<{id: string, tests: string[], qualites: string[], niveau?: number}>,
+ *   atteint?: (o: Element) => boolean, maintenant?: number, dures?: number, rang?: number}} Donnees  1.9 : dures, jours durs de suite sans rien dire ; rang, où en est le grimpeur (1 à 3)
  */
 
 /** Pendant ce temps, la même sorte de proposition ne revient pas, sauf si c'est plus grave. En jours. @type {Partial<Record<string, number>>} */
@@ -69,9 +70,11 @@ export function situations(x) {
   }
 
   // 3. deux jours durs collés, et de la grimpe juste après : décaler d'un jour ou plus
-  const durs = [...new Set(f.filter(y => y.effort >= DUR && y.t > t - 4 * JOUR).map(y => minuit(y.t)))].sort((a, b) => b - a);
-  const paire = durs.find(j => durs.includes(plusJours(j, -1)));
-  if (paire && !out.some(r => r.code === 'reprise')) {
+  const durs = [...new Set(f.filter(y => y.effort >= DUR && y.t > t - 14 * JOUR).map(y => minuit(y.t)))].sort((a, b) => b - a);
+  const paire = durs.find(j => j > t - 4 * JOUR && durs.includes(plusJours(j, -1)));
+  // 1.9 (PR4) : seulement si c'est plus que d'habitude
+  let durSuite = 0; for (let j = paire ?? 0; durs.includes(j); j = plusJours(j, -1)) durSuite++;
+  if (paire && durSuite > (x.dures ?? 1) && !out.some(r => r.code === 'reprise')) {
     const c = libres.find(p => GRIMPE.includes(act(p)) && num(p, 'jour') >= auj && minuit(num(p, 'jour')) === plusJours(paire, 1));
     const pris = new Set(avenir.map(p => minuit(num(p, 'jour'))));
     const vers = c ? [2, 3, 4].map(k => plusJours(paire, k)).find(j => !pris.has(j)) ?? 0 : 0;
@@ -113,7 +116,7 @@ export function situations(x) {
 
   // 8. un test sans progrès 3 fois de suite, avec un exercice relié ; jamais un test de doigts
   if (calme) for (const y of x.tests.filter(z => z.actif && !z.doigts && z.qualite !== 'doigts')) {
-    const vs = valeurs(y.nom, x.mesures).slice(-3), fiche = x.fiches.find(z => !z.qualites.includes('doigts') && z.tests.some(n => memeNom(n, y.nom)));
+    const vs = valeurs(y.nom, x.mesures).slice(-3), fiche = x.fiches.find(z => !z.qualites.includes('doigts') && z.tests.some(n => memeNom(n, y.nom)) && ficheAdaptee(z.niveau ?? 3, x.rang ?? 1));   // 1.9 (PR12) : sans fiche à son niveau, l'app se tait
     if (vs.length < 3 || !fiche || vs[2].date < t - 60 * JOUR) continue;
     const mieux = vs.slice(1).some(v => y.sens === 'bas' ? v.v < vs[0].v : v.v > vs[0].v);
     if (!mieux) out.push({ code: 'test', cle: `${y.nom}|${minuit(vs[2].date)}`, gravite: 1, test: y.nom, fiche: fiche.id, prevues: libres.filter(p => act(p) === 'maison' && num(p, 'jour') < plusJours(auj, 15)).slice(0, 1) });

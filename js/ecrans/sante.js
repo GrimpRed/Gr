@@ -2,6 +2,7 @@
 // Des repères et des phrases, jamais un diagnostic. Tout est donnée de santé (D3) : chiffré, jamais partagé
 // sans l'accord de l'athlète. Un épisode suit une blessure du début au retour, avec ses propres mots.
 
+import { choixZone, nomPrecis } from './zones.js';
 import { h, afficher, panneau, message, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
@@ -52,7 +53,7 @@ export function ecranSante(racine, retour) {
   touteLaCarriere('[data-nom="sante"]', ici);
   const douleurs = mesDouleurs(), episodes = mesEpisodes();
   const toutes = suites(douleurs), cours = suitesEnCours(douleurs);
-  const ouvert = (/** @type {Element} */ d) => episodes.find(e => !lire(e, 'fin', 0) && lire(e, 'zone', '') === lire(d, 'zone', '') && lire(e, 'cote', '') === lire(d, 'cote', ''));
+  const ouvert = (/** @type {Element} */ d) => episodes.find(e => !lire(e, 'fin', 0) && lire(e, 'zone', '') === lire(d, 'zone', '') && lire(e, 'cote', '') === lire(d, 'cote', '') && (!lire(e, 'detail', '') || lire(e, 'detail', '') === lire(d, 'detail', '')));
   const zones = parZone(douleurs, episodes);
   const max = Math.max(1, ...zones.map(z => z.n + z.episodes));
   afficher(racine, h('section.ecran', { 'data-nom': 'sante' },
@@ -85,16 +86,16 @@ export function ecranSante(racine, retour) {
 /** Ouvrir ou modifier un épisode. @param {HTMLElement} racine @param {() => void} retour @param {{douleur?: Element, episode?: Element}} [o] */
 export function editeurEpisode(racine, retour, o = {}) {
   const e = o.episode, src = e ?? o.douleur;
-  const v = { zone: src ? String(lire(src, 'zone', '')) : '', cote: src ? String(lire(src, 'cote', '')) : 'gauche' };
+  const v = { zone: src ? String(lire(src, 'zone', '')) : '', detail: src ? String(lire(src, 'detail', '')) : '', cote: src ? String(lire(src, 'cote', '')) : 'gauche' };
   const titre = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', maxlength: 60, value: e ? String(lire(e, 'titre', '')) : o.douleur ? lieu(o.douleur) : '', placeholder: S.titreAide, 'aria-label': S.titreEpisode }));
   const deb = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', max: iso(Date.now()), value: iso(e ? Number(lire(e, 'debut', 0)) : o.douleur ? Number(lire(o.douleur, 'heure', 0)) : Date.now()), 'aria-label': S.debut }));
   const zone = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
   const d = () => zone.replaceChildren(
-    h('div.groupe', h('span.titre', S.zone), h('div.rangee', { style: 'gap:6px' }, ...Object.entries(T.seance.zones).map(([k, l]) => h('button.boite', { 'aria-pressed': String(v.zone === k), style: 'padding:0 12px;flex:none', on: { click: () => { v.zone = k; d(); } } }, l)))),
+    h('div.groupe', h('span.titre', S.zone), choixZone(v)),
     h('div.segments', { role: 'group', 'aria-label': S.cote }, ...Object.entries(T.seance.cotes).map(([k, l]) => h('button', { 'aria-pressed': String(v.cote === k), on: { click: () => { v.cote = k; d(); } } }, l))));
   d();
   const enregistrer = async () => {
-    const val = { zone: v.zone || 'autre', cote: v.cote, debut: deb.value ? depuisIso(deb.value) : minuit(Date.now()), titre: titre.value.trim() || T.seance.zones[/** @type {'doigts'} */ (v.zone || 'autre')] };
+    const val = { zone: v.zone || 'autre', ...(v.detail || (e && lire(e, 'detail', '')) ? { detail: v.detail } : {}), cote: v.cote, debut: deb.value ? depuisIso(deb.value) : minuit(Date.now()), titre: titre.value.trim() || nomPrecis(v.zone || 'autre', v.detail) };
     if (e) { await changer(coffre.trouver(e.id) ?? e, val); retour(); return; }
     const n = await ajouter('episode', { ...val, fin: 0, douleur: o.douleur?.id ?? '', lignes: [], exercices: [] });
     ficheEpisode(racine, n.id, retour);

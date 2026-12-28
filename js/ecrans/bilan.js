@@ -4,6 +4,9 @@
 // passages, projets à retenter, ce que j'ai appris (santé), pour la prochaine fois,
 // ce que l'activité note en plus (1.4.1 : distance, dénivelé, un nombre à soi), changer l'activité. Tout est facultatif.
 
+import { nomPrecis } from './zones.js';
+import { carteProposition } from './projet.js';
+import { carteForce } from './charges.js';
 import { h, afficher, picto, PICTOS, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
@@ -274,8 +277,10 @@ export function ecranBilan(racine, id, retour, o = {}) {
       h('section.carte', h('h2', B.effort),
         jauge, h('div', { style: 'display:flex;justify-content:space-between', class: 'petit' }, h('span', B.tresFacile), h('span', B.maximal))),
       cartePrevuFait(seance),
+      carteForce(seance, garderEtRevenir),
       gros && carteEnGros(gros, !ps.length || ps.every(p => lire(p, 'enGros', false))),
       grimpe && !ps.length && o.unParUn && h('div.lignes', h('button.ligne', { 'data-nom': 'un-par-un', on: { click: async () => { await ecrire(false); o.unParUn?.(); } } }, h('span.lib', T.enGros.unParUn, h('span.petit', T.enGros.unParUnAide)), h('span.val', '›'))),
+      carteProposition(echoues, i => { const x = coffre.trouver(i); return x ? nomDuBloc(x) : ''; }, garderEtRevenir),
       falaise && carteStyles(ps, styles),
       falaise && carteJournee(journee, act === 'bloc' ? 'bloc' : 'voie'),
       notes.length > 0 && h('section.carte', { 'data-nom': 'ce-que-jai-fait' }, h('h2', T.activites.ceQueJaiFait), h('div.rangee', { style: 'align-items:flex-end' }, ...notes)),
@@ -289,7 +294,7 @@ export function ecranBilan(racine, id, retour, o = {}) {
         echoues.length > 0 && ligneFin('projets', PICTOS.bloc, B.projets, () => B.nCoches(Object.values(etat.projets).filter(Boolean).length), fini => panneau(B.projets, fermer => [h('p.petit', { style: 'margin:0' }, B.projetsAide), projetsZone(), okPanneau(() => { fermer(); fini(); })])),
         ligneFin('prochaine', 'M4 12h15M13 6l6 6-6 6', B.prochaineFois, () => etat.prochaineFois.trim() || B.unePhrase, ecrirePhrase),
         ligneFin('appris', 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 11c.6.500 1 1.200 1 2h5c0-.8.4-1.500 1-2A6 6 0 0 0 12 3z', nomAppris, () => etat.appris.trim() || B.prive, ecrireAppris),
-        ligneFin('douleur', PICTOS.douleur, T.seance.douleur, () => douleurs.length ? douleurs.map(d => `${T.seance.zones[/** @type {keyof typeof T.seance.zones} */ (lire(d, 'zone', 'autre'))].toLowerCase()} ${lire(d, 'intensite', 0)}/10`).join(', ') : String(lire(seance, 'douleurDepart', '')) === 'aucune' ? B.aucuneAuDepart : B.aNoter, () => panneauDouleur(id, garderEtRevenir, finT || debut)),
+        ligneFin('douleur', PICTOS.douleur, T.seance.douleur, () => douleurs.length ? douleurs.map(d => `${nomPrecis(String(lire(d, 'zone', 'autre')), String(lire(d, 'detail', ''))).toLowerCase()} ${lire(d, 'intensite', 0)}/10`).join(', ') : String(lire(seance, 'douleurDepart', '')) === 'aucune' ? B.aucuneAuDepart : B.aNoter, () => panneauDouleur(id, garderEtRevenir, finT || debut)),
         ligneFin('forme', 'M3 12h4l2-6 4 12 2.500-6H21', B.forme, () => forme ? T.jour.formes[/** @type {'1'} */ (String(forme))] : T.jour.pasNotee, () => panneauForme(cleDuJour(debut), garderEtRevenir)),
         changeable(seance, ps.length) && ligneFin('changer-activite', PICTOS.hausse, T.activites.changer, () => nomAct(act), changerActivite))),
     h('div.bas.rangee',

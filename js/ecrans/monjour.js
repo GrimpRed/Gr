@@ -2,6 +2,7 @@
 // Nuit (qualité 1 à 5, heures facultatives), forme en 5 niveaux à batterie, douleur.
 // Noté une fois par jour, repris par ▶ et le bilan. Tout est facultatif (santé, D3).
 
+import { choixDetail, nomPrecis } from './zones.js';
 import { h, panneau, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
@@ -226,7 +227,7 @@ export function signesDuJour(cle, douleursDuJour) {
  * @param {Element} d une douleur
  */
 export function zoneCote(d) {
-  const zone = T.seance.zones[/** @type {'doigts'} */ (String(lire(d, 'zone', 'autre')))] ?? T.seance.zones.autre;
+  const zone = nomPrecis(String(lire(d, 'zone', 'autre')), String(lire(d, 'detail', '')));
   const c = String(lire(d, 'cote', ''));
   const cote = c === 'deux' ? '' : T.seance.cotes[/** @type {'gauche'} */ (c)] ?? '';
   return cote ? `${zone} ${cote.toLowerCase()}` : zone;
@@ -236,14 +237,17 @@ export function zoneCote(d) {
 export function panneauEncoreMal(id, apres) {
   const d = coffre.trouver(id);
   if (!d) return;
-  const zone = T.seance.zones[/** @type {'doigts'} */ (String(lire(d, 'zone', 'autre')))];
+  const z = String(lire(d, 'zone', 'autre')), v = { zone: z, detail: String(lire(d, 'detail', '')) }, zone = nomPrecis(z, v.detail);
+  // 1.9 (PR13) : dire maintenant quel doigt ; la douleur continue, elle ne repart pas de zéro
+  const detail = h('div'), dessiner = () => detail.replaceChildren(choixDetail(v, dessiner) ?? '');
+  if (!v.detail) dessiner();
   panneau(J.encoreMal(zone.toLowerCase()), fermer => [
     h('p.aide', J.encoreMalAide(zoneCote(d), Number(lire(d, 'intensite', 0)))),
     h('button.btn', { on: { click: async () => { await changer(d, { passee: true }); fermer(); apres(); } } }, J.cestPasse),
-    h('span.etiquette', J.ouiCombien),
+    detail, h('span.etiquette', J.ouiCombien),
     h('div.boites.intensite', { style: 'grid-template-columns:repeat(11,1fr);gap:3px' },
       ...Array.from({ length: 11 }, (_, i) => h('button.boite', { style: 'padding:0', on: { click: async () => {
-        await ajouter('douleur', { seance: '', zone: lire(d, 'zone', 'autre'), cote: lire(d, 'cote', ''), intensite: i, heure: Date.now(), suiviDe: d.id });
+        await ajouter('douleur', { seance: '', zone: lire(d, 'zone', 'autre'), cote: lire(d, 'cote', ''), ...(v.detail ? { detail: v.detail } : {}), intensite: i, heure: Date.now(), suiviDe: d.id });
         fermer(); apres();
       } } }, String(i))))
   ]);

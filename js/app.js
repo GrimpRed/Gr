@@ -2,6 +2,8 @@
 // déverrouillage ou écran principal. Reverrouille après 5 min hors de l'app,
 // jamais pendant une séance (D2).
 
+import { DEPARTS } from './noyau/entrainement.js';
+import { proposer } from './ecrans/entrainement.js';
 import './ecrans/aide.js';   // Q163 : la dernière erreur est notée dès le lancement
 import * as coffre from './stockage/coffre.js';
 import { demanderPersistance, ecrireMeta } from './stockage/base.js';
@@ -73,9 +75,11 @@ async function demarrage(o) {
       const carnet = nouvelId();
       await ecrireMeta('carnet', carnet);
       fixerCarnet(carnet);
-      await ajouter('profil', { prenom, discipline: choixProfil?.discipline ?? 'bloc' });
+      const mode = choixProfil?.entrainement ?? 'debute';
+      await ajouter('profil', { prenom, discipline: choixProfil?.discipline ?? 'bloc', entrainement: mode, departs: DEPARTS[mode] });
+      const debut = async () => { await principal(); if (mode === 'coach') proposer(versPlan); };   // 1.9 (PR12)
       // clé de secours proposée tout de suite, jamais bloquante (rappel dans Plan sinon)
-      creerCle(racine, { retour: principal, fini: principal, plusTard: principal });
+      creerCle(racine, { retour: debut, fini: debut, plusTard: debut });
     }, o);
     return;
   }

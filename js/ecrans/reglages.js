@@ -1,6 +1,8 @@
 // Réglages de Gᴿ 0.1 (Outils, dans le ⋯ de Moi) : mon profil, sauvegarde, mes données
 // (export en clair, tout effacer) et réglages (apparence, séance, code et verrou).
 
+import { garderReglages, monReglage, panneauReglages } from './reglerici.js';
+import { groupeEntrainement } from './entrainement.js';
 import { h, afficher, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import * as theme from '../adaptateurs/theme.js';
@@ -8,7 +10,7 @@ import * as coffre from '../stockage/coffre.js';
 import { lire } from '../noyau/modele.js';
 import { VERSION } from '../version.js';
 import { changer, ajouter, proprietaire } from '../session.js';
-import { etat as etatSauv, sauvegarder, fixerRappel, panneauCsv, chargerEtat } from './sauvegarde.js';
+import { etat as etatSauv, sauvegarder, fixerRappel, panneauCsv, importerMesures, chargerEtat } from './sauvegarde.js';
 import { revoirCle, creerCle } from './secours.js';
 import { changerCode, activerFaceId, mettreCode, retirerCode } from './code.js';
 import { ecranAllumeVoulu, fixerEcranAllume } from '../adaptateurs/eveil.js';
@@ -19,6 +21,8 @@ import { derniereErreur, panneauErreur } from './aide.js';
 import { roue } from './roue.js';
 
 /** @typedef {'profil'|'sauvegarde'|'donnees'|'reglages'} Partie */
+/** Les nombres réglables, par sujet (noyau/reglages.js). */
+const NOMBRES = [['semaine', ['habSemaines', 'habPct', 'habPlus', 'habSuite', 'fixeSemaine', 'fixeSuite']], ['doigts', ['essaisDoigts']], ['projets', ['essaisProjet']], ['charge', ['chargeVoie', 'chargeBloc']], ['saison', ['semainesGrand', 'joursImportant', 'ecartGrands']]];
 
 /**
  * @param {HTMLElement} racine
@@ -77,6 +81,7 @@ export async function afficherReglages(racine, o, partie = 'reglages') {
           h('button', { 'aria-pressed': String(disc === v), on: { click: () => sauver({ ...saisies(), discipline: v }) } }, lib)))),
       h('p.petit', R.facultatif)],
     reglages: () => [
+      groupeEntrainement(ici),
       h('div.groupe', h('span.titre', R.apparence, h('span.petit', R.autoAide)),
         h('div.segments', { role: 'group', 'aria-label': R.apparence }, seg('auto', R.auto), seg('clair', R.clair), seg('sombre', R.sombre))),
       h('div.groupe', h('span.titre', R.texte),
@@ -91,6 +96,10 @@ export async function afficherReglages(racine, o, partie = 'reglages') {
           interr(R.sonSilencieux, sonSilencieux(), v => fixerSonSilencieux(v), R.sonSilencieuxAide),
           ligne(R.essayerSon, '', essayer, R.essayerSonAide),
           interr(R.ecranAllume, ecranAllumeVoulu(), v => fixerEcranAllume(v), R.ecranAllumeAide))),
+      // 1.9 : tout nombre qui peut évoluer se règle ; ici tous ensemble, et là où chacun se lit
+      h('div.groupe', { 'data-nom': 'mes-nombres' }, h('span.titre', R.mesNombres, h('span.petit', R.mesNombresAide)),
+        h('div.lignes', ...(/** @type {Array<[string, import('../noyau/reglages.js').CleReglage[]]>} */ (NOMBRES)).map(([k, cles]) => ligne(R.nombres[/** @type {'semaine'} */ (k)], '', () => panneauReglages(R.nombres[/** @type {'semaine'} */ (k)], R.mesNombresAide, cles, ici))),
+          interr(R.reposComp, monReglage('reposComp') === 1, v => { void garderReglages({ reposComp: v ? 1 : 0 }).then(ici); }, R.reposCompAide))),
       h('div.groupe', h('span.titre', R.securite),
         h('div.lignes',
           h('div.ligne', h('span.lib', R.ouvrirAvec), h('span.val', m ? R.modes[m.mode] : '—')),
@@ -111,7 +120,7 @@ export async function afficherReglages(racine, o, partie = 'reglages') {
         ligne(R.cle, secours ? R.revoir : R.creer, () => secours ? revoirCle(racine, ici) : creerCle(racine, { retour: ici, fini: ici }),
           secours ? (secours.verifiee ? R.cleVerifiee(new Date(secours.verifiee).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' })) : '') : R.cleACreer))],
     donnees: () => [
-      h('div.lignes', ligne(R.exporter, '', () => { panneauCsv(); }, R.exporterAide)),
+      h('div.lignes', ligne(R.exporter, '', () => { panneauCsv(); }, R.exporterAide), ligne(T.importMesures.titre, '', () => { void importerMesures(ici); }, T.importMesures.aide)),
       h('div.carte', h('p.aide', R.donneesAide), h('button.btn.danger', { on: { click: confirmer } }, R.effacer))]
   };
 

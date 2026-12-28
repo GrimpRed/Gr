@@ -20,12 +20,13 @@ import { ecranEtat, ecranSante, ficheEpisode, pointsJour } from './sante.js';
 import { dessinProfil, ecranCapacites, ficheTest, prochaineJournee } from './capacites.js';
 import { nouvelleJourneeTests, prevoirTests } from './tests.js';
 import { analyse, ecranStats, maRegle, un } from './stats.js';
-import { carteMonNiveau, series } from './niveau.js';
+import { carteMonNiveau, connues, series } from './niveau.js';
 import { ecranCoachs, phraseCoachs } from './coachs.js';
 import { ecranMontrer } from './montrer.js';
 import { carteSurveiller, nASurveiller } from './recos.js';
 import { ecranDoigts, resumeDoigts } from './doigts.js';
 import { zoneCote } from './monjour.js';
+import { carteDoigtsDurs } from './doigtsdurs.js';
 import { courbe } from './graphes.js';
 import { afficherReglages } from './reglages.js';
 import { butDeSaison, contexte, editeurObjectif, ficheObjectif, ongletCap } from './cap.js';
@@ -60,7 +61,7 @@ const leProfil = () => coffre.liste('profil').find(p => p.carnet === proprietair
 /** @param {HTMLElement} racine @param {Nav} nav @returns {Array<Node|false|null>} */
 function pageEvolution(racine, nav) {
   const x = analyse(), n = nASurveiller();
-  const l = series(x), connus = l.filter(k => N.connuA(x.chrono(k.d, k.lieu), Date.now()) >= 0);
+  const l = series(x), connus = connues(x);
   return [
     carteAthlete(racine, nav, x, connus),
     n > 0 && h('button.ligne-surveiller', { 'data-nom': 'n-surveiller', on: { click: () => { etat.vue = 'corps'; nav.revenir(); } } }, picto(PICTOS.alerte, { taille: 19, trait: 2.2 }), h('b', D.nSurveiller(n)), h('span.fleche', { 'aria-hidden': 'true' }, '›')),
@@ -102,9 +103,9 @@ function carteAthlete(racine, nav, x, connus) {
       h('button.initiale-moi', { 'aria-label': photo ? M.photoChanger : M.photoMettre, 'data-nom': 'photo', on: { click: () => photo ? panneau(M.photo, fermer => [h('p.petit', { style: 'margin:0' }, M.photoAide), h('button.btn', { 'data-nom': 'photo-changer', on: { click: () => { fermer(); void mettrePhoto(); } } }, M.photoChanger), h('button.btn.danger', { 'data-nom': 'photo-retirer', on: { click: async () => { fermer(); await garderPhoto(''); } } }, M.photoRetirer)]) : void mettrePhoto() } }, photo ? h('img', { src: photo, alt: '' }) : (prenom || D.titre).slice(0, 1).toUpperCase()),
       h('button.qui-athlete', { 'data-nom': 'infos', on: { click: infos } }, h('span.lib', h('b.nom-moi', prenom || M.sansPrenom), mois >= 0 && h('span', M.grimpeDepuis(mois)), coach && h('span', coach), mois < 0 && !coach && h('span', D.completer)), h('span.fleche', { 'aria-hidden': 'true' }, '›'))),
     connus.length > 0 && h('div.niveaux-athlete', { 'data-nom': 'niveaux' }, ...connus.map(k => {
-      const c = x.chrono(k.d, k.lieu), r = N.connuA(c, Date.now()), g = N.crans(c, de, Date.now()) ?? 0;
+      const c = x.chrono(k.d, k.lieu), r = N.connuA(c, Date.now()), g = N.crans(c, de, Date.now()) ?? 0, dur = N.plusDur(x.notes, k.d, k.lieu);
       return h('span.niveau-athlete', { 'data-niveau': `${k.d}-${k.lieu}` }, h('span.quoi', h('span.rond-act', { class: k.classe }), dehors && k.lieu === 'salle' ? D.enSalle(k.lib) : k.lib),
-        h('span.combien', h('b', COMMUNE[k.d][r]), h('span.sens', { class: g > 0 ? 'hausse' : g < 0 ? 'baisse' : '' }, g > 0 ? `▲ +${g}` : g < 0 ? `▼ −${-g}` : D.stable))); })),
+        h('span.combien', h('b', dur?.cote ?? '')), r >= 0 && h('span.tenu', D.tenuCourt(COMMUNE[k.d][r]), h('span.sens', { class: g > 0 ? 'hausse' : g < 0 ? 'baisse' : '' }, g > 0 ? ` ▲ +${g}` : g < 0 ? ` ▼ −${-g}` : ''))); })),
     but ? h('button.but-athlete', { 'data-nom': 'prochain-but', on: { click: () => ficheObjectif(racine, but.o.id, nav.revenir) } }, h('span.ligne-but', picto(ICO.drapeau, { taille: 17, trait: 2.2 }), h('b.lib', String(lire(but.o, 'titre', '')) || T.cap.nouvelTitre), compte && h('b', compte)),
         but.a.evalue && h('span.barre-obj', { 'aria-hidden': 'true' }, h('span', { style: `width:${Math.round(Math.min(1, but.a.part) * 100)}%` })),
         fin > 0 && h('span', D.avantLe(date(fin, { day: 'numeric', month: 'long', ...(new Date(fin).getFullYear() > d.getFullYear() + 1 ? { year: 'numeric' } : {}) }), sem)))
@@ -124,7 +125,7 @@ function ceQuiAChange(x, connus, ici) {
   if (!x.faits.length) return null;
   const { de, a } = N.periodeDe(etat.change, x.faits[0].t), mesures = mesMesures(), nomI = (/** @type {string} */ k) => INCLINAISONS[/** @type {'dalle'} */ (k)]?.nom.toLowerCase() ?? k;
   const salle = connus.filter(k => k.lieu === 'salle'), p = principale(x, de, a);
-  const l = [...connus.map(k => ({ k, c: EV.changeNiveau(x.chrono(k.d, k.lieu), de, a) })).filter(y => y.c).map(({ k, c }) => ({ ...(/** @type {EV.Changement} */ (c)), titre: D.niveauEn(k.lib.toLowerCase()), sous: S.regleTexte(maRegle(k.d).n, maRegle(k.d).semaines, k.d === 'voie'), v: (/** @type {number} */ r) => COMMUNE[k.d][r] })),
+  const l = [...connus.map(k => ({ k, c: EV.changeNiveau(x.chrono(k.d, k.lieu), de, a) })).filter(y => y.c).map(({ k, c }) => ({ ...(/** @type {EV.Changement} */ (c)), titre: D.niveauEn(k.lib.toLowerCase()), sous: S.regleTexte(maRegle(k.d, k.lieu).n, maRegle(k.d, k.lieu).semaines, k.d === 'voie'), v: (/** @type {number} */ r) => COMMUNE[k.d][r] })),
     ...EV.changePratique(x.faits, N.essaisDe(x.notes, p, 'salle'), x.chrono(p, 'salle'), de, a).map(c => ({ ...c, titre: c.code === 'seances' ? D.seancesSemaine : D.reussiteEn(nomI(c.quoi)), sous: c.code === 'seances' ? '' : p === 'voie' ? D.enVoie : D.enBloc, v: (/** @type {number} */ v) => c.code === 'seances' ? un(v).padEnd(3, ' ').trim() : `${v}\u00A0%` })),
     ...EV.changeTests(mesTests().map(t => ({ nom: t.nom, unite: t.unite, sens: t.sens, vs: valeurs(t.nom, mesures) })), de, a).slice(0, 3).map(c => ({ ...c, titre: c.quoi, sous: D.testDu(date(c.t, { day: 'numeric', month: 'long' })), v: (/** @type {number} */ v) => ecrire(v, c.unite ?? '') })),
     ...salle.map(k => EV.changeReussites(N.essaisDe(x.notes, k.d, 'salle'), x.faits, de, a, k.d)).filter(c => c !== null).map(c => ({ ...(/** @type {EV.Changement} */ (c)), titre: c?.quoi === 'voie' ? D.voiesMois : D.blocsMois, sous: '', v: String }))];
@@ -201,6 +202,7 @@ function pageCorps(racine, nav) {
         : h('button.ligne-signe', { 'data-nom': 'voir-capacites', on: { click: capacites } }, h('span.lib', h('b', dernier ? D.voirMesures : M.capacitesVide)), h('span.fleche', '›')),
       prochaine && h('span.petit', M.testsPrevus(date(Number(lire(prochaine, 'jour', 0)), { weekday: 'long', day: 'numeric', month: 'long' }))),
       h('button.btn', { 'data-nom': 'faire-tests', on: { click: async () => { const s = await nouvelleJourneeTests(); nav.ouvrirSeance(s.id); } } }, D.faireTests)),
+    carteDoigtsDurs(nav.revenir),
     h('section.carte', { 'data-nom': 'carte-sante' }, h('h2', D.maSante),
       ...cours.map(s => { const d = s.notes[s.notes.length - 1]; return h('button.ligne-signe', { on: { click: sante } }, h('span.lib', h('b', zoneCote(d)), h('span.petit', D.depuisLe(jm(Number(lire(s.notes[0], 'heure', 0)))))), h('span.fleche', '›')); }),
       ...eps.slice(0, 3).map(e => { const deb = Number(lire(e, 'debut', 0)), fin = Number(lire(e, 'fin', 0)); return h('button.ligne-signe', { on: { click: () => ficheEpisode(racine, e.id, nav.revenir) } }, h('span.lib', h('b', String(lire(e, 'titre', ''))), h('span.petit', fin ? D.finie(date(deb, { month: 'long' }), date(fin, { month: 'long', year: 'numeric' })) : D.depuisLe(jm(deb)))), h('span.fleche', '›')); }),

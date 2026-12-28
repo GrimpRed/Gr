@@ -108,3 +108,34 @@ export function bornes(s, tours) {
   const debut = debuts.length ? Math.min(...debuts) : Number(lire(s, 'debut', 0));
   return { debut, fin: Math.max(debut, ...fins) || debut };
 }
+
+// ---- Le barème (1.9, PR7) ----
+
+/**
+ * Gardé avec chaque compétition : un changement de règles ne touche jamais un ancien résultat. « simple » : tops et zones, sans points.
+ * @typedef {{type: 'simple'|'monde'|'moi', top: number, zone: number, essai: number}} Bareme
+ */
+export const BAREMES = /** @type {const} */ (['simple', 'monde', 'moi']);
+/** Coupe du monde de bloc depuis 2025 : un top 25, une zone 10, moins 0,1 par essai raté avant. */
+export const MONDE = /** @type {Bareme} */ ({ type: 'monde', top: 25, zone: 10, essai: .1 });
+/** @param {Element} s @returns {Bareme} */
+export function baremeDe(s) {
+  const b = /** @type {any} */ (lire(s, 'bareme', /** @type {any} */ (null))), n = (/** @type {unknown} */ v, /** @type {number} */ d, /** @type {number} */ max) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? v : d;
+  return !b || !['monde', 'moi'].includes(b.type) ? { type: 'simple', top: 0, zone: 0, essai: 0 } : { type: b.type, top: n(b.top, MONDE.top, 1000), zone: n(b.zone, MONDE.zone, 1000), essai: n(b.essai, MONDE.essai, 100) };
+}
+/** Les points d'un bloc : le meilleur de la zone et du top, chacun moins les essais ratés avant lui ; jamais sous 0. @param {Ligne} l @param {Bareme} b */
+export function pointsLigne(l, b) {
+  const c = compteLigne(l);
+  return Math.round(Math.max(0, c.zone ? b.zone - b.essai * (c.zone - 1) : 0, c.top ? b.top - b.essai * (c.top - 1) : 0) * 100) / 100;
+}
+/** @param {Tour} t @param {Bareme} b */
+export const pointsTour = (t, b) => Math.round(t.lignes.reduce((n, l) => n + pointsLigne(l, b), 0) * 100) / 100;
+
+/**
+ * Un bloc noté après le tour (1.9, PR8) : combien d'essais, la zone et le top à quel essai (0 = pas eus). @param {number} essais @param {number} zone @param {number} top
+ * @returns {Essai[]}
+ */
+export function suiteDe(essais, zone, top) {
+  const z = top && zone > top ? top : zone, n = top || Math.max(essais, z);
+  return Array.from({ length: Math.min(50, n) }, (_, i) => i + 1 === top ? 'top' : i + 1 === z ? 'zone' : 'rate');
+}

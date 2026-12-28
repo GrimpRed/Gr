@@ -20,6 +20,7 @@
 // La séance faite (journal) garde une copie de ses étapes : {prevue, etapes[], etapesFaites[]}.
 // Journal et plan restent séparés (leçon de Grimpe) : effacer un plan n'efface aucune séance.
 
+import { valeurPour } from './mesures.js';
 import { lire, estSupprime } from './modele.js';
 import { INCLINAISONS, rang } from './echelles.js';
 import { compte, coteCommune, duree, JOUR, SEMAINES_CONSOLIDE, lundi, semainesEntre, enPourcent, essaisParRang, lireTaux, tauxTenu } from './calculs.js';
@@ -69,6 +70,8 @@ export const ALLEGE = 'Semaine allégée';
  * @property {Record<string, Gabarit>} seances
  * @property {Record<string, Gabarit>} exceptions
  * @property {Feu[]} feux
+ * @property {string[]} absentes  1.9 (PR19) : « semaine|jour|activité » : cette séance n'existe pas cette semaine-là
+ * @property {boolean} vides  1.9 (PR12) : l'app ne propose pas les séances de ce cycle
  * @property {boolean} enParties  1.6 : les séances proposées sont en parties (un cycle d'avant garde les siennes en texte)
  * @property {string} theme  1.6 : le frein travaillé, ou ''
  * @property {Record<string, string>} roles  1.6 : le rôle de chaque séance de la semaine proposée, « jour|activité »
@@ -152,8 +155,11 @@ export function statut(prevue, seances, maintenant = Date.now()) {
 /** Prévues entre deux instants, triées par jour. @param {Element[]} prevues @param {number} de @param {number} a */
 export function prevuesEntre(prevues, de, a) {
   return vivants(prevues).filter(p => { const j = Number(lire(p, 'jour', 0)); return j >= de && j < a; })
-    .sort((x, y) => Number(lire(x, 'jour', 0)) - Number(lire(y, 'jour', 0)));
+    .sort((x, y) => Number(lire(x, 'jour', 0)) - Number(lire(y, 'jour', 0)) || rangMoment(x) - rangMoment(y));
 }
+/** 1.9 (PR10) : matin, après-midi, soir ; pas dit : après ceux qui le disent. */
+export const MOMENTS = /** @type {const} */ (['matin', 'apresmidi', 'soir']);
+const rangMoment = (/** @type {Element} */ p) => { const i = MOMENTS.indexOf(/** @type {any} */ (lire(p, 'moment', ''))); return i < 0 ? MOMENTS.length : i; };
 
 /** Fin d'un cycle (lundi qui suit sa dernière semaine). @param {Element} c */
 export function finCycle(c) { return plusJours(Number(lire(c, 'debut', 0)), 7 * Math.max(0, Number(lire(c, 'semaines', 0)))); }
@@ -232,6 +238,7 @@ export function seancesDuBrouillon(b, defaut) {
   for (let w = 0; w < b.semaines; w++) {
     for (let j = 0; j < 7; j++) {
       for (const act of b.jours[String(j)] ?? []) {
+        if (b.absentes?.includes(cleException(w, j, act))) continue;
         out.push({ semaine: w, jour: plusJours(b.debut, 7 * w + j), activite: act, cle: cleException(w, j, act), gabarit: pourLaSemaine(gabaritDe(b, w, j, act, defaut), w) });
       }
       if (b.tests?.actif && ((w === 0 && j === b.tests.debut) || (b.semaines > 1 && w === b.semaines - 1 && j === b.tests.fin)))
@@ -246,7 +253,7 @@ export function seancesDuBrouillon(b, defaut) {
  * jamais au passé ni à ce qui est fait ou commencé ; une séance déplacée à la main garde son jour.
  * @param {Brouillon} b @param {Element[]} existantes prévues de ce cycle @param {Element[]} seances
  * @param {number} [maintenant] @param {(act: string, phase: string, jour: number) => Gabarit} [defaut]
- * @param {Pick<Brouillon, 'debut'|'semaines'|'phases'|'jours'>|null} [avant] 1.5.1 (AU4) : le cycle tel qu'il était ; une séance qu'il demandait
+ * @param {(Pick<Brouillon, 'debut'|'semaines'|'phases'|'jours'> & {absentes?: string[]})|null} [avant] 1.5.1 (AU4) : le cycle tel qu'il était ; une séance qu'il demandait
  *   et qui n'existe plus a été supprimée par l'athlète, elle ne revient pas
  * @returns {{creer: Array<Record<string, unknown>>, changer: Array<{el: Element, valeurs: Record<string, unknown>}>, retirer: Element[]}}
  */
@@ -329,7 +336,7 @@ export function etatFeu(f, passages, trouver, maintenant = Date.now(), cy) {
   if (f.type === 'test') {
     const nom = f.test.trim().toLowerCase();
     const m = cy ? vivants(cy.mesures).filter(x => String(lire(x, 'test', '')).trim().toLowerCase() === nom && Number(lire(x, 'date', 0)) >= cy.debut && Number(lire(x, 'date', 0)) <= maintenant).sort((x, y) => Number(lire(y, 'date', 0)) - Number(lire(x, 'date', 0)))[0] : undefined;
-    const v = m ? Number(lire(m, 'valeur', NaN)) : NaN;
+    const v = m ? valeurPour(m, f.unite) ?? NaN : NaN;
     return { atteint: Number.isFinite(v) && (f.sens === 'bas' ? v <= f.cible : v >= f.cible), texte: '', compte: Number.isFinite(v) ? String(v).replace('.', ',') : '—' };
   }
   if (f.type === 'texte') return { atteint: Boolean(f.fait), texte: f.texte, compte: f.fait ? '✓' : '' };
@@ -359,10 +366,10 @@ export function regleTenue(feux, verts, regle) {
  * - une semaine de plus de 6 séances ;
  * - un cycle de plus de 6 semaines sans semaine de décharge.
  * @param {Array<{jour: number, activite: string}>} seances prévues (de tous les plans)
- * @param {{phases?: string[]}} [cycle]
+ * @param {{phases?: string[]}} [cycle] @param {{suite: number, semaine: number, parJour: number}} [lim] 1.9 (PR4) : les limites du moment, d'après l'habitude
  * @returns {Array<{code: 'colles'|'jour'|'semaine'|'decharge', jour?: number, n?: number}>}
  */
-export function alertesPlan(seances, cycle) {
+export function alertesPlan(seances, cycle, lim = { suite: 1, semaine: 6, parJour: 2 }) {
   /** @type {Array<{code: 'colles'|'jour'|'semaine'|'decharge', jour?: number, n?: number}>} */
   const out = [];
   /** @type {Map<number, string[]>} */
@@ -371,14 +378,14 @@ export function alertesPlan(seances, cycle) {
   const jours = [...parJour.keys()].sort((a, b) => a - b);
   for (const j of jours) {
     const acts = parJour.get(j) ?? [];
-    if (acts.length > 2) out.push({ code: 'jour', jour: j, n: acts.length });
-    const veille = parJour.get(plusJours(j, -1));
-    if (veille && veille.some(a => GRIMPE.has(a)) && acts.some(a => GRIMPE.has(a))) out.push({ code: 'colles', jour: j });
+    if (acts.length > lim.parJour) out.push({ code: 'jour', jour: j, n: acts.length });
+    let n = 0; for (let k = j; (parJour.get(k) ?? []).some(a => GRIMPE.has(a)); k = plusJours(k, -1)) n++;
+    if (n > lim.suite) out.push({ code: 'colles', jour: j, n });
   }
   /** @type {Map<number, number>} */
   const parSemaine = new Map();
   for (const s of seances) { const l = lundi(s.jour); parSemaine.set(l, (parSemaine.get(l) ?? 0) + 1); }
-  for (const [l, n] of parSemaine) if (n > 6) out.push({ code: 'semaine', jour: l, n });
+  for (const [l, n] of parSemaine) if (n > lim.semaine) out.push({ code: 'semaine', jour: l, n });
   if (cycle?.phases && cycle.phases.length > 6 && !cycle.phases.includes('decharge')) out.push({ code: 'decharge' });
   return out;
 }
@@ -461,7 +468,7 @@ export function brouillonDe(x, par = {}) {
     seances: /** @type {Record<string, Gabarit>} */ (structuredClone(v('seances', {}))),
     exceptions: /** @type {Record<string, Gabarit>} */ (structuredClone(v('exceptions', {}))),
     feux: /** @type {Feu[]} */ (structuredClone(v('feux', []))).map(f => f.type === 'texte' ? { ...f, fait: false } : f),
-    enParties: Boolean(v('enParties', false)), theme: String(v('theme', '')), roles: /** @type {Record<string, string>} */ (structuredClone(v('roles', {}))),
+    absentes: [...(/** @type {string[]} */ (v('absentes', [])))], vides: Boolean(v('vides', false)), enParties: Boolean(v('enParties', false)), theme: String(v('theme', '')), roles: /** @type {Record<string, string>} */ (structuredClone(v('roles', {}))),
     regle: /** @type {Brouillon['regle']} */ (structuredClone(v('regle', null))), tests: /** @type {Brouillon['tests']} */ ({ actif: false, debut: 0, fin: 5, .../** @type {object} */ (v('tests', {})) }),
     ...par
   };
@@ -474,7 +481,7 @@ export function brouillonDe(x, par = {}) {
 export function modeleDe(b) {
   // 0.3 : les feux reliés à un objectif de Cap ne quittent pas le cycle (ils pointent vers tes objectifs)
   const feux = /** @type {Feu[]} */ (b.feux.filter(f => f.type !== 'objectif').map(f => f.type === 'texte' ? { type: 'texte', texte: f.texte, ...(f.obligatoire ? { obligatoire: true } : {}) } : f));
-  return { nom: b.nom, semaines: b.semaines, phases: b.phases, jours: b.jours, seances: b.seances, exceptions: b.exceptions, feux, objectif: b.objectif, filRouge: b.filRouge, texteCoach: b.texteCoach, ...(b.enParties ? { enParties: true } : {}), ...(b.theme ? { theme: b.theme } : {}), ...(b.regle ? { regle: b.regle } : {}), ...(b.tests?.actif ? { tests: b.tests } : {}) };
+  return { nom: b.nom, semaines: b.semaines, phases: b.phases, jours: b.jours, seances: b.seances, exceptions: b.exceptions, feux, objectif: b.objectif, filRouge: b.filRouge, texteCoach: b.texteCoach, ...(b.enParties ? { enParties: true } : {}), ...(b.absentes.length ? { absentes: b.absentes } : {}), ...(b.vides ? { vides: true } : {}), ...(b.theme ? { theme: b.theme } : {}), ...(b.regle ? { regle: b.regle } : {}), ...(b.tests?.actif ? { tests: b.tests } : {}) };
 }
 
 // ---- Fichier de programme (Q235 : recevoir un programme ou un modèle par fichier, en clair) ----
@@ -529,7 +536,7 @@ export function lireProgramme(texte) {
   };
   const feux = /** @type {Feu[]} */ ((Array.isArray(m.feux) ? m.feux : []).slice(0, 12).map(lireFeu).filter(Boolean));
   return { nom: txt(m.nom, 80) || 'Programme reçu', semaines, phases: ajusterPhases(phases, semaines), jours, seances: gabs(m.seances), exceptions: gabs(m.exceptions), feux,
-    objectif: txt(m.objectif, 300), filRouge: txt(m.filRouge, 200), texteCoach: txt(m.texteCoach, TEXTE_MAX), ...(m.enParties ? { enParties: true } : {}), ...(m.theme ? { theme: txt(m.theme, 20) } : {}), ...(m.regle ? { regle: { facultatifs: entier(m.regle.facultatifs, 0, 12) } } : {}), ...(m.tests?.actif ? { tests: { actif: true, debut: entier(m.tests.debut, 0, 6), fin: entier(m.tests.fin, 0, 6) } } : {}), auteur: txt(d.auteur, 60), recu: true, ...(Object.keys(recues).length ? { activitesRecues: recues } : {}) };
+    objectif: txt(m.objectif, 300), filRouge: txt(m.filRouge, 200), texteCoach: txt(m.texteCoach, TEXTE_MAX), ...(m.enParties ? { enParties: true } : {}), ...(m.vides ? { vides: true } : {}), ...(Array.isArray(m.absentes) && m.absentes.length ? { absentes: m.absentes.slice(0, 2000).filter((/** @type {unknown} */ k) => typeof k === 'string' && /^\d{1,2}\|[0-6]\|[a-z]+\d{0,2}$/.test(k) && connue(k.slice(k.lastIndexOf('|') + 1))) } : {}), ...(m.theme ? { theme: txt(m.theme, 20) } : {}), ...(m.regle ? { regle: { facultatifs: entier(m.regle.facultatifs, 0, 12) } } : {}), ...(m.tests?.actif ? { tests: { actif: true, debut: entier(m.tests.debut, 0, 6), fin: entier(m.tests.fin, 0, 6) } } : {}), auteur: txt(d.auteur, 60), recu: true, ...(Object.keys(recues).length ? { activitesRecues: recues } : {}) };
 }
 
 // ---- Terminer et rouvrir un cycle (1.5.3, R38) ----

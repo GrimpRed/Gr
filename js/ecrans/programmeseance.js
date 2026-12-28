@@ -9,6 +9,7 @@ import { lire } from '../noyau/modele.js';
 import * as PA from '../noyau/parties.js';
 import { boutonFiche } from './bibliotheque.js';
 import { echelleDe } from './salles.js';
+import { ligneForce } from './charges.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {import('../noyau/parties.js').Ligne} Ligne */
@@ -63,12 +64,14 @@ export function lignesAuProgramme(seance, redessiner) {
   if (!a) return null;
   const cocher = async (/** @type {number} */ i) => { const s = coffre.trouver(seance.id) ?? seance, f = /** @type {number[]} */ (lire(s, 'etapesFaites', [])); await changer(s, { etapesFaites: f.includes(i) ? f.filter(x => x !== i) : [...f, i] }); redessiner(); };
   let i = -1;
+  const force = (/** @type {number} */ k, /** @type {string} */ t) => ligneForce(seance, k, t, redessiner);
   const corps = a.parties.map(p => [h('div.tete-prog', { class: p.sorte }, picto(SIGNES[p.sorte], { taille: 17, trait: 2.4 }), h('b', X.sortes[p.sorte])), ...p.lignes.map(l => {
     const k = ++i, x = a.l[k], t = PA.titreLigne(l, 0), sous = [l.type === 'grimper' ? l.note : '', dansLaSalle(l, seance)].filter(Boolean).join(' · ');
-    return h('div.etape-coche', { class: x.ok ? 'fait' : '', 'data-ligne': String(k) },
+    const etape = h('div.etape-coche', { class: x.ok ? 'fait' : '', 'data-ligne': String(k) },
       h('button.coche-seance', { role: 'checkbox', 'aria-checked': String(x.ok), 'aria-label': x.compte ? `${t} : ${X.compte(x.fait, x.prevu)}` : T.seance.cocher(t), on: { click: () => x.compte ? corriger(seance, k, x, redessiner) : cocher(k) } }, h('span.rond-coche', { 'aria-hidden': 'true' }, x.ok ? '✓' : '')),
       h('span.lib', t, sous && h('span.petit', sous)), x.compte && h('button.compte-ligne', { 'aria-label': `${X.corriger} : ${t}`, on: { click: () => corriger(seance, k, x, redessiner) } }, X.compte(x.fait, x.prevu)), !x.compte && boutonFiche(t, redessiner));
-  })]).flat();
+    return x.ok && !x.compte ? [etape, force(k, t)].filter(y => y !== null) : [etape];
+  }).flat()]).flat();
   // les étapes ajoutées en route, en texte
   return { corps, faites: a.l.filter(x => x.ok).length, total: a.l.length, compte: a.l.some(x => x.compte) };
 }

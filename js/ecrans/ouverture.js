@@ -10,25 +10,25 @@ import { ouvrirSauvegarde, ecranResume } from './sauvegarde.js';
 
 /**
  * @param {HTMLElement} racine
- * @param {(prenom: string, restaure?: {contenu: import('../noyau/sauvegarde.js').Contenu, entropie: Uint8Array<ArrayBuffer>}, profil?: {discipline: string}) => Promise<void>} fini
+ * @param {(prenom: string, restaure?: {contenu: import('../noyau/sauvegarde.js').Contenu, entropie: Uint8Array<ArrayBuffer>}, profil?: {discipline: string, entrainement: 'debute'|'seul'|'coach'}) => Promise<void>} fini
  *   appelé quand le coffre est créé et ouvert (avec la sauvegarde ouverte, si on restaure)
  * @param {{passkeyARetirer?: boolean}} [o] A9 : juste après « Tout effacer », dire où retirer la passkey
  */
 export async function demarrer(racine, fini, o = {}) {
   const faceidPossible = await passkey.disponible();
-  /** @type {{prenom: string, mode: import('../stockage/coffre.js').ModeOuverture, discipline: string}} */
-  const choix = { prenom: '', mode: faceidPossible ? 'faceid' : 'code', discipline: 'bloc' };
-  /** Points d'avancement (4 étapes : prénom, discipline, ouverture, clé de secours). @param {number} n */
-  const points = (n) => h('div.etapes-points', { 'aria-label': T.bienvenue.etapeN(n, 4) }, ...Array.from({ length: 4 }, (_, i) => h('span', { class: i + 1 === n ? 'actif' : i + 1 < n ? 'fait' : '' })));
-  /** Un écran d'étape sur fond nuit (Q124). @param {number} n @param {string} titre @param {Node[]} corps @param {() => void} suivant @param {() => void} [retour] */
-  const etapeNuit = (n, titre, corps, suivant, retour) => afficher(racine, h('section.ecran.nuit',
+  /** @type {{prenom: string, mode: import('../stockage/coffre.js').ModeOuverture, discipline: string, entrainement: 'debute'|'seul'|'coach'}} */
+  const choix = { prenom: '', mode: faceidPossible ? 'faceid' : 'code', discipline: 'bloc', entrainement: 'debute' };
+  /** Points d'avancement (5 étapes : prénom, discipline, « Comment tu t'entraînes ? », ouverture, clé de secours). @param {number} n */
+  const points = (n) => h('div.etapes-points', { 'aria-label': T.bienvenue.etapeN(n, 5) }, ...Array.from({ length: 5 }, (_, i) => h('span', { class: i + 1 === n ? 'actif' : i + 1 < n ? 'fait' : '' })));
+  /** Un écran d'étape sur fond nuit (Q124). @param {number} n @param {string} titre @param {Node[]} corps @param {() => void} suivant @param {() => void} [retour] @param {() => void} [passer] */
+  const etapeNuit = (n, titre, corps, suivant, retour, passer = suivant) => afficher(racine, h('section.ecran.nuit',
     h('div.accueil-nuit',
       retour ? h('button.icone.retour-nuit', { 'aria-label': T.retour, on: { click: retour } }, '‹') : null,
-      h('div.nom', T.app), points(n), h('span.petit-nuit', T.bienvenue.etapeN(n, 4)),
+      h('div.nom', T.app), points(n), h('span.petit-nuit', T.bienvenue.etapeN(n, 5)),
       h('h1', titre), ...corps,
       h('span', { style: 'flex:1' }),
       h('button.btn.principal.large', { on: { click: suivant } }, T.bienvenue.suivant),
-      h('button.btn.contour-nuit.large', { on: { click: suivant } }, T.bienvenue.passer))));
+      h('button.btn.contour-nuit.large', { on: { click: passer } }, T.bienvenue.passer))));
   /** @type {{contenu: import('../noyau/sauvegarde.js').Contenu, entropie: Uint8Array<ArrayBuffer>}|undefined} */
   let restaure;
 
@@ -62,7 +62,14 @@ export async function demarrer(racine, fini, o = {}) {
     const dessiner = () => zone.replaceChildren(...(/** @type {Array<[string, string]>} */ ([['bloc', T.bienvenue.enBloc], ['voie', T.bienvenue.enVoie], ['deux', T.bienvenue.lesDeux]])).map(([k, l]) =>
       h('button', { 'aria-pressed': String(choix.discipline === k), on: { click: () => { choix.discipline = k; dessiner(); } } }, l)));
     dessiner();
-    etapeNuit(2, T.bienvenue.tuGrimpes, [zone], comment, etapePrenom);
+    etapeNuit(2, T.bienvenue.tuGrimpes, [zone], etapeEntrainement, etapePrenom);
+  };
+  // 1.9 (PR12) : une question, des valeurs de départ ; « Passer » = « Je débute »
+  const etapeEntrainement = () => {
+    const zone = h('div.choix-nuit'), dessiner = () => zone.replaceChildren(...(/** @type {const} */ (['debute', 'seul', 'coach'])).map(k =>
+      h('button', { 'aria-pressed': String(choix.entrainement === k), 'data-mode': k, on: { click: () => { choix.entrainement = k; dessiner(); } } }, T.entrainement.modes[k][0])));
+    dessiner();
+    etapeNuit(3, T.entrainement.titre, [zone, h('p.petit-nuit', { style: 'margin:0;line-height:1.5;text-align:center' }, T.entrainement.depart)], comment, etapeDiscipline, () => { choix.entrainement = 'debute'; comment(); });
   };
 
   const comment = () => {
@@ -72,7 +79,7 @@ export async function demarrer(racine, fini, o = {}) {
       on: { click: () => { choix.mode = m; comment(); } }
     }, h('span.rond'), h('span.txt', h('b', txt[0]), h('span', txt[1])));
     afficher(racine, h('section.ecran',
-      h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: () => { if (restaure) { restaure = undefined; bienvenue(); } else etapeDiscipline(); } } }, '‹'), h('h1', T.choix.titre)),
+      h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: () => { if (restaure) { restaure = undefined; bienvenue(); } else etapeEntrainement(); } } }, '‹'), h('h1', T.choix.titre)),
       h('div.contenu', { role: 'radiogroup', 'aria-label': T.choix.titre },
         h('p.aide', T.choix.aide),
         carte('faceid', T.choix.faceid, !faceidPossible),
@@ -125,7 +132,7 @@ export async function demarrer(racine, fini, o = {}) {
       if (!prf) mode = 'code';   // Face ID refusé ou impossible : le code suffit.
     }
     await coffre.creer({ mode, code, prf: prf ?? undefined });
-    await fini(choix.prenom, restaure, { discipline: choix.discipline });
+    await fini(choix.prenom, restaure, { discipline: choix.discipline, entrainement: choix.entrainement });
     if (choix.mode === 'faceid' && !prf) message(T.choix.faceidRate);
   };
 

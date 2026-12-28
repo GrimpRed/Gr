@@ -56,7 +56,7 @@ export const FAMILLE = /** @type {const} */ ({
  * 1.5 : une recommandation cite la fatigue ou une douleur, et le choix de fin de cycle peut en parler : santé aussi.
  * 1.4 (Q407) : ce qu'on pense d'un coach (ressenti d'un cycle, note sur le coach) aussi ; jamais dans un partage ni dans le bilan.
  */
-export const SANTE = { types: new Set(['douleur', 'jour', 'mesure', 'bilan', 'episode', 'entree', 'reco']), champs: new Set(['appris', 'prochaineFois', 'forme', 'confiance', 'peau', 'ressenti', 'noteCoach', 'decisions']) };
+export const SANTE = { types: new Set(['douleur', 'jour', 'mesure', 'bilan', 'episode', 'entree', 'reco']), champs: new Set(['appris', 'prochaineFois', 'forme', 'confiance', 'peau', 'ressenti', 'noteCoach', 'decisions', 'corps', 'methode', 'phrase']) };
 
 /**
  * Année de rangement d'un élément (Q246) : 0 pour ce qui ne date pas (profil, lieux,

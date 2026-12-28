@@ -11,7 +11,7 @@ import { FICHES, ROUTINES } from './bibliotheque.js';
 /** @typedef {import('./modele.js').Element} Element */
 /** @typedef {import('./bibliotheque.js').Fiche} Fiche */
 /** @typedef {'decouvrir'|'essaye'|'reussi'|'maitrise'} Etat */
-/** @typedef {Fiche & {amoi: boolean, changee: boolean, etat: Etat, choisi: string, favori: boolean, dates: string[], elements: Element[]}} FicheSuivie */
+/** @typedef {Fiche & {compter: unknown, amoi: boolean, changee: boolean, etat: Etat, choisi: string, favori: boolean, dates: string[], elements: Element[]}} FicheSuivie */
 
 export const ETATS = /** @type {const} */ (['decouvrir', 'essaye', 'reussi', 'maitrise']);
 export const FAMILLES = /** @type {const} */ (['technique', 'force', 'methode', 'prevention', 'tests', 'amoi']);
@@ -72,7 +72,9 @@ export function mesFiches(elements, seances) {
     const choix = els.filter(e => e.champs.etat).sort((a, b) => b.champs.etat.t - a.champs.etat.t)[0];
     const choisi = choix ? String(lire(choix, 'etat', '')) : '';
     const dates = [...new Set([...els.flatMap(e => /** @type {string[]} */ (lire(e, 'dates', []))), ...(faits.get(normal(x.nom)) ?? []), ...(faits.get(normal(f.nom)) ?? [])])].sort();
-    return { ...x, amoi, changee: changee && !amoi, choisi, etat: ETATS.includes(/** @type {any} */ (choisi)) ? choisi : dates.length ? 'essaye' : 'decouvrir', favori: els.some(e => lire(e, 'favori', false)), dates, elements: els };
+    // 1.9 (PR2) : ce que l'exercice compte, choisi par l'athlète
+    const compter = els.filter(e => e.champs.compter).sort((a, b) => b.champs.compter.t - a.champs.compter.t)[0]?.champs.compter.v ?? null;
+    return { ...x, compter, amoi, changee: changee && !amoi, choisi, etat: ETATS.includes(/** @type {any} */ (choisi)) ? choisi : dates.length ? 'essaye' : 'decouvrir', favori: els.some(e => lire(e, 'favori', false)), dates, elements: els };
   };
   const vide = { famille: 'amoi', categorie: '', disciplines: ['maison'], niveau: 1, minutes: 10, depuis: '', dose: '', reussi: '', but: '', comment: '', erreurs: '', facile: '', difficile: '', securite: '', ensuite: '', qualites: [], tests: [] };
   return [...FICHES.map(f => suivre(f, parBase.get(f.id) ?? [], false)),

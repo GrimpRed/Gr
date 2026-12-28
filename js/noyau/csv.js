@@ -3,6 +3,7 @@
 // documenté (donnees.json + LISEZMOI.txt), réunis dans un zip.
 // Pas chiffré : l'écran le dit (santé comprise).
 
+import { seriesDe } from './charges.js';
 import { exportJson, LISEZMOI } from './exportJson.js';
 import { lire, estSupprime } from './modele.js';
 import { equivalence, COULEURS, INCLINAISONS, coteTopo } from './echelles.js';
@@ -10,7 +11,7 @@ import { duree } from './calculs.js';
 import { zipper } from './zip.js';
 import { batterie } from './capacites.js';
 import { mesFiches } from './fiches.js';
-import { compteLigne, estCompetition, formatDe, tourRempli, toursDe } from './competition.js';
+import { compteLigne, estCompetition, formatDe, tourRempli, toursDe, baremeDe, pointsLigne } from './competition.js';
 import { liensDe } from './memoire.js';
 import { RESSENTIS, ressentiDe } from './coachs.js';
 import { activites as mesActivites, nomActivite } from './activites.js';
@@ -91,7 +92,7 @@ export function tableaux(tous, carnet) {
       lire(s, 'appris', ''), lire(s, 'prochaineFois', ''), Boolean(lire(s, 'bilanFait', false)),
       String(lire(s, 'prevue', '')), (/** @type {string[]} */ (lire(s, 'etapes', []))).length ? `${(/** @type {number[]} */ (lire(s, 'etapesFaites', []))).length}/${(/** @type {string[]} */ (lire(s, 'etapes', []))).length}` : '',
       Boolean(lire(s, 'falaise', false)), (/** @type {string[]} */ (lire(s, 'meteo', []))).map(m => lib(FA.meteos, m)).join(', '), lire(s, 'rocher', '') ? lib(FA.rochers, lire(s, 'rocher', '')) : '', (/** @type {string[]} */ (lire(s, 'avec', []))).join(', '), lire(s, 'confiance', '') || '', lire(s, 'peau', '') ? lib(FA.peaux, lire(s, 'peau', '')) : '',
-      nombre(lire(s, 'denivele', '')), lire(s, 'nombre', '') ? mien.get(String(lire(s, 'activite', '')))?.nombre ?? '' : '', nombre(lire(s, 'nombre', ''))];
+      nombre(lire(s, 'denivele', '')), lire(s, 'nombre', '') ? mien.get(String(lire(s, 'activite', '')))?.nombre ?? '' : '', nombre(lire(s, 'nombre', '')), lire(s, 'temperature', '') ?? '', lire(s, 'humidite', '') ?? ''];
   });
 
   const lignesPassages = passages.map(p => {
@@ -107,13 +108,15 @@ export function tableaux(tous, carnet) {
       r === 'ok' ? 'réussi' : r === 'sec' ? 'sec' : r === 'echec' ? 'échoué' : r,
       lire(p, 'ressenti', '') ? lib(S.ressentis, lire(p, 'ressenti', '')) : '', lire(p, 'cause', '') ? lib(B.causes, lire(p, 'cause', '')) : '',
       String(lire(p, 'assurage', '')) === 'second' ? T.grandeVoie.second : lire(p, 'assurage', '') ? lib(S.assurages, lire(p, 'assurage', '')) : '',
-      Boolean(lire(p, 'falaise', false)), b?.type === 'ligne' ? String(lire(b, 'nom', '')) : '', String(lire(p, 'style', '')) === 'a-vue' || lire(p, 'aVue', false) ? 'à vue' : String(lire(p, 'style', '')) === 'flash' ? 'flash' : '', lire(p, 'pointHaut', 0) || '', n || '', Boolean(lire(p, 'enGros', false))];
+      Boolean(lire(p, 'falaise', false)), b?.type === 'ligne' ? String(lire(b, 'nom', '')) : '', String(lire(p, 'style', '')) === 'a-vue' || lire(p, 'aVue', false) ? 'à vue' : String(lire(p, 'style', '')) === 'flash' ? 'flash' : '', lire(p, 'pointHaut', 0) || '', n || '', Boolean(lire(p, 'enGros', false)), String(lire(p, 'phrase', '')), lire(p, 'angle', '') ?? ''];
   });
 
+  // 1.9 (PR5) : les projets et leur méthode
+  const projets = miens('projet').filter(p => lire(p, 'actif', false) || lire(p, 'etoile', false) || lire(p, 'methode', '')).map(p => { const b = par.get(String(lire(p, 'bloc', ''))); return [String(lire(p, 'bloc', '')), b ? String(lire(b, 'nom', '')) : '', b ? String(lire(b, 'niveau', '')) : '', b ? nomSalle(lire(b, 'salle', '')) : '', Boolean(lire(p, 'actif', false)), Boolean(lire(p, 'etoile', false)), String(lire(p, 'methode', ''))]; });
   const douleurs = ordre(miens('douleur'), 'heure').map(d => {
     const t = Number(lire(d, 'heure', 0));
     return [d.id, date(t), heure(t), lib(S.zones, lire(d, 'zone', '')), lib(S.cotes, lire(d, 'cote', '')), Number(lire(d, 'intensite', 0)),
-      Boolean(lire(d, 'passee', false)), String(lire(d, 'seance', '')), String(lire(d, 'suiviDe', ''))];
+      Boolean(lire(d, 'passee', false)), String(lire(d, 'seance', '')), String(lire(d, 'suiviDe', '')), lire(d, 'detail', '') ? T.zones.details[/** @type {'doigts'} */ (String(lire(d, 'zone', '')))]?.[/** @type {'index'} */ (String(lire(d, 'detail', '')))] ?? String(lire(d, 'detail', '')) : ''];
   });
 
   // Mon jour (D3 et D4 modifiées du 20/12) : nuit, heures, forme en 5 niveaux
@@ -171,7 +174,10 @@ export function tableaux(tous, carnet) {
     date(Number(lire(o, 'echeance', 0))), String(lire(o, 'horizon', '')) || 'déduit', (/** @type {any[]} */ (lire(o, 'criteres', []))).map(critere).join(' | '),
     (/** @type {string[]} */ (lire(o, 'sert', []))).map(titreObj).join(' | '), date(Number(lire(o, 'debut', 0))), date(Number(lire(o, 'atteintLe', 0))), Boolean(lire(o, 'abandonne', false)),
     Number(lire(o, 'auto', 0)) || '', Boolean(lire(o, 'acquis', false)), String(lire(o, 'note', ''))]);
-  const mesures = ordre(miens('mesure'), 'date').map(m => [m.id, date(Number(lire(m, 'date', 0))), String(lire(m, 'test', '')), Number(lire(m, 'valeur', 0)), String(lire(m, 'unite', '')), String(lire(m, 'seance', ''))]);
+  const cote = (/** @type {unknown} */ c) => c === 'g' ? 'gauche' : c === 'd' ? 'droite' : '';
+  // 1.9 (PR2) : la force confirmée, une ligne par groupe de séries pareilles
+  const forces = ordre(miens('seance'), 'debut').flatMap(s => Object.keys(/** @type {object} */ (lire(s, 'series', {}))).sort((a, b) => Number(a) - Number(b)).flatMap(k => seriesDe(s, Number(k)).map(x => [s.id, date(Number(lire(s, 'debut', 0))), (/** @type {string[]} */ (lire(s, 'etapes', [])))[Number(k)] ?? '', x.s, x.v, x.kg ?? '', cote(x.cote)])));
+  const mesures = ordre(miens('mesure'), 'date').map(m => [m.id, date(Number(lire(m, 'date', 0))), String(lire(m, 'test', '')), Number(lire(m, 'valeur', 0)), String(lire(m, 'unite', '')), String(lire(m, 'seance', '')), cote(lire(m, 'cote', '')), Number(lire(m, 'corps', 0)) || '']);
   const bilans = ordre(miens('bilan'), 'date').map(b => [b.id, String(lire(b, 'horizon', '')), Number(lire(b, 'saison', 0)) || '', date(Number(lire(b, 'date', 0))), String(lire(b, 'texte', ''))]);
 
   // 1.4 · les coachs : une ligne par période, et une pour un coach sans dates
@@ -181,7 +187,7 @@ export function tableaux(tous, carnet) {
   });
 
   // 1.1 · l'athlète : batterie de tests, épisodes de blessure, suivi des exercices
-  const tests = batterie(vivants.filter(e => e.type === 'test' && e.carnet === carnet)).map(t => [t.nom, lib(T.capacites.qualites, t.qualite), t.unite, t.sens === 'bas' ? 'moins = mieux' : 'plus = mieux', t.actif, t.amoi, t.essais, t.repos, t.protocole]);
+  const tests = batterie(vivants.filter(e => e.type === 'test' && e.carnet === carnet)).map(t => [t.nom, lib(T.capacites.qualites, t.qualite), t.unite, t.sens === 'bas' ? 'moins = mieux' : 'plus = mieux', t.actif, t.amoi, t.essais, t.repos, t.protocole, t.prise || '', t.tenue || '', t.cotes, t.relatif]);
   const episodes = ordre(miens('episode'), 'debut').map(e => [e.id, String(lire(e, 'titre', '')), lib(S.zones, lire(e, 'zone', '')), lib(S.cotes, lire(e, 'cote', '')), date(Number(lire(e, 'debut', 0))), date(Number(lire(e, 'fin', 0))),
     (/** @type {Array<{date: number, sorte: string, texte: string}>} */ (lire(e, 'lignes', []))).map(l => `${date(l.date)} ${lib(T.sante.sortes, l.sorte)} : ${l.texte}`).join(' | ')]);
   const exercices = mesFiches(vivants.filter(e => e.type === 'fiche' && e.carnet === carnet), miens('seance')).filter(f => f.amoi || f.changee || f.favori || f.etat !== 'decouvrir')
@@ -192,10 +198,11 @@ export function tableaux(tous, carnet) {
   const competitions = ordre(miens('seance'), 'debut').filter(estCompetition).flatMap(s => {
     const f = formatDe(s), base = [s.id, date(Number(lire(s, 'debut', 0))), String(lire(s, 'titre', '')), String(lire(s, 'lieu', '')), String(lire(s, 'categorie', '')), CO.formats[f], Number(lire(s, 'rang', 0)) || '', Number(lire(s, 'sur', 0)) || ''];
     const tours = toursDe(s).filter(tourRempli);
-    if (!tours.length) return [[...base, '', '', '', '', '', '', '', '', '', '']];
+    const br = baremeDe(s), nomB = br.type === 'simple' ? '' : `${CO.baremes[br.type]} (${br.top} / ${br.zone} / -${br.essai})`;
+    if (!tours.length) return [[...base, '', '', '', '', '', '', '', '', '', '', '', nomB]];
     return tours.flatMap(t => { const tete = [...base, CO.tours[t.cle], heure(t.debut), heure(t.fin)];
-      if (f === 'autre' || !t.lignes.length) return [[...tete, '', '', '', '', '', '', t.texte ?? '']];
-      return t.lignes.map((l, i) => { const c = compteLigne(l); return [...tete, i + 1, l.cote ?? '', c.essais || '', c.zone || '', f === 'voie' ? (l.top ? 'oui' : '') : c.top || '', l.hauteur ?? '', '']; }); });
+      if (f === 'autre' || !t.lignes.length) return [[...tete, '', '', '', '', '', '', t.texte ?? '', '', '']];
+      return t.lignes.map((l, i) => { const c = compteLigne(l); return [...tete, i + 1, l.cote ?? '', c.essais || '', c.zone || '', f === 'voie' ? (l.top ? 'oui' : '') : c.top || '', l.hauteur ?? '', '', f === 'bloc' && br.type !== 'simple' ? pointsLigne(l, br) : '', nomB]; }); });
   });
   const nomLien = (/** @type {import('./memoire.js').Lien} */ l) => l.type === 'objectif' ? titreObj(l.id) : l.type === 'qualite' ? lib(T.capacites.qualites, l.id) : mesFiches(vivants.filter(e => e.type === 'fiche' && e.carnet === carnet), []).find(x => x.id === l.id)?.nom ?? '';
   const journal = ordre(miens('entree'), 'date').map(e => [e.id, date(Number(lire(e, 'date', 0))), date(Number(lire(e, 'fin', 0))), lib(T.memoire.sortes, lire(e, 'sorte', '')), String(lire(e, 'titre', '')), String(lire(e, 'livreDe', '')), String(lire(e, 'avec', '')), String(lire(e, 'lieu', '')),
@@ -207,13 +214,14 @@ export function tableaux(tous, carnet) {
   const doigts = ordre(miens('suspension'), 'heure').map(e => [e.id, date(Number(lire(e, 'heure', 0))), heure(Number(lire(e, 'heure', 0))), Number(lire(e, 'prise', 0)), Number(lire(e, 'duree', 0)), Number(lire(e, 'series', 0)), Number(lire(e, 'poids', 0)), secondes(e), String(lire(e, 'seance', ''))]);
 
   return {
-    'compétitions.csv': tableau(['id', 'date', 'compétition', 'lieu', 'catégorie', 'format', 'classement', 'participants', 'tour', 'début', 'fin', 'n°', 'cote', 'essais', 'zone à l\'essai', 'top à l\'essai', 'hauteur', 'texte'], competitions),
+    'compétitions.csv': tableau(['id', 'date', 'compétition', 'lieu', 'catégorie', 'format', 'classement', 'participants', 'tour', 'début', 'fin', 'n°', 'cote', 'essais', 'zone à l\'essai', 'top à l\'essai', 'hauteur', 'texte', 'points', 'barème'], competitions),
     'journal.csv': tableau(['id', 'date', 'jusqu\'au', 'sorte', 'titre', 'auteur', 'avec', 'lieu', 'texte', 'ce que j\'en garde', 'relié à', 'moment fort', 'photo'], journal),
-    'tests.csv': tableau(['test', 'qualité', 'unité', 'sens', 'dans les journées tests', 'à moi', 'essais', 'repos (s)', 'protocole'], tests),
+    'tests.csv': tableau(['test', 'qualité', 'unité', 'sens', 'dans les journées tests', 'à moi', 'essais', 'repos (s)', 'protocole', 'prise (mm)', 'durée (s)', 'côté par côté', 'rapporté au poids'], tests),
     'épisodes.csv': tableau(['id', 'titre', 'zone', 'côté', 'début', 'fin', 'suivi'], episodes),
     'exercices.csv': tableau(['exercice', 'suivi', 'favori', 'à moi', 'qualités', 'fois', 'jours'], exercices),
     'objectifs.csv': tableau(['id', 'titre', 'sorte', 'échéance', 'horizon', 'critères', 'sert', 'compté depuis', 'atteint le', 'abandonné', 'auto-évaluation', 'acquis', 'note'], objectifs),
-    'mesures.csv': tableau(['id', 'date', 'test', 'valeur', 'unité', 'journée tests'], mesures),
+    'mesures.csv': tableau(['id', 'date', 'test', 'valeur', 'unité', 'journée tests', 'côté', 'poids ce jour-là (kg)'], mesures),
+    'force.csv': tableau(['séance', 'date', 'exercice', 'séries', 'répétitions ou secondes', 'kilos en plus', 'côté'], forces),
     'bilans.csv': tableau(['id', 'horizon', 'saison', 'date', 'texte'], bilans),
     'cycles.csv': tableau(['id', 'nom', 'source', 'début', 'semaines', 'phases', 'objectif', 'fil rouge', 'feux verts', 'terminé le', 'texte du coach', 'bilan', 'clarté (1-5)', 'écoute (1-5)', 'confiance (1-5)', 'choix de fin'], cycles),
     'activités.csv': tableau(['activité', 'à moi', 'distance', 'dénivelé', 'étapes', 'un nombre à moi', 'unité', 'compte dans la charge', 'masquée', 'initiale', 'ordre'], [...mien.values()].map((a, i) => [a.nom, a.amoi, a.distance, a.denivele, a.etapes, a.nombre, a.unite, a.charge, a.masquee, a.initiale, i + 1])),
@@ -221,9 +229,10 @@ export function tableaux(tous, carnet) {
     'doigts.csv': tableau(['id', 'date', 'heure', 'prise (mm)', 'durée (s)', 'séries', 'poids (kg)', 'secondes en tout', 'séance'], doigts),
     'coachs.csv': tableau(['coach', 'cadre', 'du', 'au', 'objectifs fixés ensemble', 'ma note'], coachs),
     'séances prévues.csv': tableau(['id', 'jour', 'activité', 'titre', 'source', 'cycle', 'semaine du cycle', 'salle', 'durée prévue (min)', 'étapes', 'consigne', 'plan B', 'état', 'raison', 'séance faite', 'effort visé (1-10)'], prevues),
-    'séances.csv': tableau(['id', 'date', 'début', 'fin', 'durée (min)', 'activité', 'salle', 'assurage', 'passages', 'réussis', 'effort (1-10)', 'distance (km)', 'ce que j\'ai appris', 'pour la prochaine fois', 'bilan fait', 'séance prévue', 'étapes faites', 'falaise', 'météo', 'rocher', 'avec', 'confiance en tête (1-5)', 'peau', 'dénivelé (m)', 'autre nombre', 'sa valeur'], seances),
-    'passages.csv': tableau(['id', 'séance', 'date', 'heure', 'discipline', 'salle', 'bloc', 'couleur', 'cote', 'équivalence', 'inclinaison', 'résultat', 'ressenti', 'cause', 'assurage', 'falaise', 'voie', 'style', 'point haut', 'longueur', 'en gros'], lignesPassages),
-    'douleurs.csv': tableau(['id', 'date', 'heure', 'zone', 'côté', 'intensité (0-10)', 'passée', 'séance', 'suite de'], douleurs),
+    'séances.csv': tableau(['id', 'date', 'début', 'fin', 'durée (min)', 'activité', 'salle', 'assurage', 'passages', 'réussis', 'effort (1-10)', 'distance (km)', 'ce que j\'ai appris', 'pour la prochaine fois', 'bilan fait', 'séance prévue', 'étapes faites', 'falaise', 'météo', 'rocher', 'avec', 'confiance en tête (1-5)', 'peau', 'dénivelé (m)', 'autre nombre', 'sa valeur', 'température (°C)', 'humidité (%)'], seances),
+    'passages.csv': tableau(['id', 'séance', 'date', 'heure', 'discipline', 'salle', 'bloc', 'couleur', 'cote', 'équivalence', 'inclinaison', 'résultat', 'ressenti', 'cause', 'assurage', 'falaise', 'voie', 'style', 'point haut', 'longueur', 'en gros', 'phrase', 'angle du pan (°)'], lignesPassages),
+    'projets.csv': tableau(['bloc ou voie', 'nom', 'cote', 'lieu', 'projet', 'à essayer', 'ma méthode'], projets),
+    'douleurs.csv': tableau(['id', 'date', 'heure', 'zone', 'côté', 'intensité (0-10)', 'passée', 'séance', 'suite de', 'précision'], douleurs),
     'jours.csv': tableau(['id', 'date', 'nuit (1-5)', 'heures de sommeil', 'forme (1-5)', 'forme', 'FC au repos', 'poids (kg)', 'motivation (1-5)', 'stress (1-5)', 'règles'], jours),
     'salles.csv': tableau(['id', 'nom', 'disciplines', 'secteurs'], salles),
     'blocs.csv': tableau(['id', 'salle', 'discipline', 'couleur', 'cote', 'équivalence', 'inclinaison', 'secteur', 'couloir', 'nom', 'monté le', 'démonté'], blocs),

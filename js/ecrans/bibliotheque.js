@@ -12,7 +12,10 @@ import { QUALITES } from '../noyau/capacites.js';
 import { section } from './tuiles.js';
 import { roue } from './roue.js';
 import { barreFiltres } from './filtres.js';
-import { date, mesExercices } from './plancommun.js';
+import { date, mesDeparts, mesExercices } from './plancommun.js';
+import { ordreFiches, rangGrimpeur } from '../noyau/entrainement.js';
+import { mesNiveaux } from './parties.js';
+import { cartesProgression } from './charges.js';
 
 /** @typedef {import('../noyau/fiches.js').FicheSuivie} FicheSuivie */
 
@@ -32,9 +35,13 @@ const filtrer = (l, f) => l.filter(x => (!f.texte || normal([x.nom, x.categorie,
   && (!f.discipline || x.disciplines.includes(f.discipline) || (f.discipline === 'maison' && x.disciplines.includes('course'))) && (!f.niveau || x.niveau === f.niveau)
   && (!f.etat || x.etat === f.etat || (f.etat === 'essaye' && x.etat === 'reussi')) && (!f.favori || x.favori) && (!f.qualite || x.qualites.includes(f.qualite)));
 
+/** Une liste de fiches dans l'ordre choisi (PR12) ; « tous » : l'ordre de la bibliothèque. @param {FicheSuivie[]} l */
+const ranger = (l) => { const q = mesDeparts().exercices, rg = rangGrimpeur(mesNiveaux()); return [...l].sort((a, b) => ordreFiches(a, b, q, rg)); };
 /** Les catégories d'une famille, repliables (une seule : ses fiches). @param {string} cle @param {FicheSuivie[]} l @param {(f: FicheSuivie) => HTMLElement} ligne */
 function rangees(cle, l, ligne) {
-  const cats = [...new Set(l.map(x => x.categorie))], fiches = (/** @type {string} */ c) => l.filter(x => x.categorie === c).sort((a, b) => a.niveau - b.niveau).map(ligne);
+  const quoi = mesDeparts().exercices, rg = rangGrimpeur(mesNiveaux()), cats = [...new Set(l.map(x => x.categorie))];
+  // 1.9 (PR12) : « exercices montrés d'abord »
+  const fiches = (/** @type {string} */ c) => l.filter(x => x.categorie === c).sort((a, b) => ordreFiches(a, b, quoi === 'tous' ? 'debutant' : quoi, rg)).map(ligne);
   return cats.length > 1 ? cats.map(c => section(`biblio:${cle}:${c}`, c, String(l.filter(x => x.categorie === c).length), () => fiches(c))) : [h('div.lignes', ...fiches(cats[0]))];
 }
 /** Une famille et ses catégories. @param {HTMLElement} racine @param {string} fam @param {() => void} retour */
@@ -79,7 +86,7 @@ export function ecranBibliotheque(racine, retour, o = {}) {
         h('div.barre-suivi', { 'aria-hidden': 'true' }, h('span.maitrise', { style: part(n('maitrise')) }), h('span.essaye', { style: part(n('essaye', 'reussi')) })),
         h('div.etats-suivi', case_('maitrise', B.maitrises, n('maitrise')), case_('essaye', B.essayes, n('essaye', 'reussi')), case_('decouvrir', B.aDecouvrir, n('decouvrir')))),
       ...(actif() ? [h('div.ligne-titre-carte', h('span.petit', B.nFiches(l.length)), h('button.btn.petit-btn', { on: { click: () => { filtre = f0(); champ.value = ''; dessiner(); } } }, B.toutEffacer)),
-        l.length ? h('div.lignes', ...l.map(f => ligneFiche(f, racine, ici))) : h('p.aide', B.aucun)]
+        l.length ? h('div.lignes', ...ranger(l).map(f => ligneFiche(f, racine, ici))) : h('p.aide', B.aucun)]
         : [h('section.carte', { 'data-nom': 'familles' }, h('h2', B.lesFamilles),
           ...FAMILLES.map(fam => { const m = toutes.filter(x => x.famille === fam).length; return m ? ligneSigne(SIGNE_FAMILLE[fam], B.familles[fam], B.nFiches(m), () => ecranFamille(racine, fam, ici), { nom: `famille-${fam}` }) : null; }),
           ligneSigne('M4 6l1.500 1.500L8 5M4 12l1.500 1.500L8 11M4 18l1.500 1.500L8 17M11 6h9M11 12h9M11 18h9', B.routines, B.nRoutines(ROUTINES.length), () => ecranRoutines(racine, ici), { nom: 'routines' }))])
@@ -131,6 +138,7 @@ export function ecranFiche(racine, id, retour) {
       h('section.carte', h('div.ligne-titre-carte', h('b', B.monSuivi), h('span.petit', B.nFois(f.dates.length, f.dates.length ? date(new Date(`${f.dates.at(-1)}T12:00`).getTime(), { day: 'numeric', month: 'short', year: 'numeric' }) : ''))),
         h('div.boites', { style: 'grid-template-columns:1fr 1fr', role: 'group', 'aria-label': B.monSuivi }, ...ETATS.map(e => h('button.boite', { 'aria-pressed': String(f.etat === e), style: 'min-height:44px', on: { click: async () => { await suivre(f, { etat: e }); ici(); } } }, B.etats[e]))),
         h('button.btn.tonal', { 'data-nom': 'fait-aujourdhui', 'aria-pressed': String(faitAuj), on: { click: faire } }, faitAuj ? B.dejaAujourdhui : B.faitAujourdhui)),
+      ...cartesProgression(f, v => suivre(f, v), ici),
       bloc(B.dose, f.dose), bloc(B.reussi, f.reussi), bloc(B.but, f.but), bloc(B.comment, f.comment), bloc(B.securite, f.securite), bloc(B.erreurs, f.erreurs), bloc(B.facile, f.facile), bloc(B.difficile, f.difficile),
       f.depuis ? h('section.carte', { style: 'gap:4px' }, h('h2', B.depuis), h('span', f.depuis), h('span.petit', B.depuisAide)) : null,
       f.qualites.length > 0 && h('section.carte', { style: 'gap:8px' }, h('h2', B.qualites), h('div.rangee', { style: 'gap:6px' }, ...f.qualites.map(q => h('span.mot.stable', T.capacites.qualites[/** @type {'doigts'} */ (q)] ?? q))), f.tests.length > 0 && h('span.petit', `${B.tests} : ${f.tests.join(', ')}`)),

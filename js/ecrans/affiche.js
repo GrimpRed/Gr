@@ -24,7 +24,7 @@ export function ecranAffiche(racine, retour) {
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', A.titre))),
     h('div.contenu',       groupe(A.groupes.pratique, inter('falaise'), inter('grandesVoies'), inter('competition'), lien(T.activites.titre, A.activites(acts.filter(a => !a.masquee).length, acts.filter(a => a.masquee).length), () => ecranActivites(racine, ici))),
       groupe(A.groupes.note, inter('journal'), lien(A.testsLigne, A.tests(tests.filter(t => t.actif).length, tests.length), () => ecranBatterie(racine, ici)), lien(A.monJour, noms || T.outils.monJourSous, () => panneauOptions(ici)), inter('doigts'), inter('sante')),
-      groupe(A.groupes.explique, inter('recos'), inter('lundi'), inter('stats'), inter('coachs')),
+      groupe(A.groupes.explique, inter('conseils'), inter('recos'), inter('lundi'), inter('stats'), inter('coachs')),
       h('section.carte.creuse', { style: 'gap:4px' }, h('h2', A.toujours), h('span.petit', A.toujoursAide)),
       (/** @type {Array<keyof typeof DEPART>} */ (Object.keys(DEPART))).some(k => k !== 'doigts' && !v[k]) && h('button.btn.contour', { 'data-nom': 'tout-rallumer', on: { click: async () => { await changerAffiche(toutRallumer(v)); message(A.rallume); ici(); } } }, A.toutRallumer))));
 }

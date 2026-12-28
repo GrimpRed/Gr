@@ -10,6 +10,7 @@
 // Un passage en falaise désigne sa ligne par « bloc », comme en salle, et porte : falaise, assurage (tete · moulinette),
 // style ('a-vue' · 'flash' · '' = pas répondu), pointHaut (n° de dégaine, ou 'top').
 
+import { angleDe } from './pan.js';
 import { lire, estSupprime } from './modele.js';
 import { INCLINAISONS, coteTopo, rang } from './echelles.js';
 import { CLES_INTERDITES } from './fusion.js';
@@ -37,7 +38,7 @@ export const estGrandeVoie = (/** @type {Element|undefined} */ l) => longueursDe
 /** Le numéro de la longueur d'un passage (0 : une voie d'une seule longueur). @param {Element} p */
 export const numeroDe = (p) => Number(lire(p, 'longueur', 0)) || 0;
 /** Ce qui distingue une voie d'une autre dans un compte : chaque longueur est une voie à part. @param {Element} p */
-export const cleVoie = (p) => { const b = String(lire(p, 'bloc', '')), n = numeroDe(p); return b && n ? `${b}#${n}` : b; };
+export const cleVoie = (p) => { const b = String(lire(p, 'bloc', '')), n = numeroDe(p), a = angleDe(p); return b && n ? `${b}#${n}` : b && a !== null ? `${b}@${a}` : b; };   // 1.9 (PR14) : sur un pan, chaque inclinaison est un bloc à part
 /** La cote la plus dure : c'est elle qui range la voie dans le topo. @param {Longueur[]} l */
 export const coteMax = (l) => l.map(x => x.cote).filter(Boolean).sort((a, b) => rang('voie', coteTopo('voie', b) ?? '') - rang('voie', coteTopo('voie', a) ?? ''))[0] ?? '';
 /** Les mètres en tout. @param {Longueur[]} l */
@@ -118,7 +119,7 @@ const id = (/** @type {unknown} */ v) => v === '' || (typeof v === 'string' && I
 export const CHAMPS_TOPO = {
   site: { nom: texte(60), roche: parmi(ROCHES), orientation: parmi(ORIENTATIONS), approche: nombre(600), corde: nombre(200), acces: texte(1000) },
   secteur: { salle: id, nom: texte(60), repere: texte(4), orientation: parmi(ORIENTATIONS), approche: nombre(600), ordre: nombre(100000) },
-  ligne: { salle: id, secteur: id, discipline: parmi(['voie', 'bloc']), nom: texte(80), niveau: texte(10), longueur: nombre(2000), degaines: nombre(100), inclinaison: parmi(Object.keys(INCLINAISONS)), longueurs, ordre: nombre(100000) }
+  ligne: { salle: id, secteur: id, discipline: parmi(['voie', 'bloc']), nom: texte(80), niveau: texte(10), longueur: nombre(2000), degaines: nombre(100), mouvements: nombre(100), inclinaison: parmi(Object.keys(INCLINAISONS)), longueurs, ordre: nombre(100000) }
 };
 
 /** Un élément réduit à ses champs de topo, vérifiés. @param {any} e @param {number} maintenant @returns {Element} */

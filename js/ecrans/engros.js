@@ -22,7 +22,7 @@ const E = T.enGros;
 function cotesDe(s) {
   const d = String(lire(s, 'activite', 'bloc')) === 'voie' ? 'voie' : 'bloc', lieu = coffre.trouver(String(lire(s, 'salle', '')));
   const echelle = lieu && lieu.type !== 'site' ? echelleDe(lieu, d) : [];
-  const niveau = niveauConsolide(d, mesReussites(), coffre.trouver, Date.now(), lieu?.type === 'site' ? 'falaise' : 'salle', regleDe(coffre.liste('profil').find(p => p.carnet === monCarnet()), d));
+  const niveau = niveauConsolide(d, mesReussites(), coffre.trouver, Date.now(), lieu?.type === 'site' ? 'falaise' : 'salle', regleDe(coffre.liste('profil').find(p => p.carnet === monCarnet()), d, lieu?.type === 'site' ? 'falaise' : 'salle'));
   const cotes = echelle.length ? echelle.map(x => x.n) : [...COMMUNE[d]];
   const i = niveau ? echelle.length ? echelle.findIndex(x => x.eq === niveau) : cotes.indexOf(niveau) : -1;
   // au départ : quatre cotes autour de son niveau, sinon les plus faciles de la salle

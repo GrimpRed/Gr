@@ -2,6 +2,8 @@
 // limite ; « + Séance passée » (seule la date compte) ; passage oublié.
 // Le fil du Carnet (carnet.js) ouvre ces écrans.
 
+import { lignePhrase } from './projet.js';
+import { carteForce } from './charges.js';
 import { h, afficher, panneau, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
@@ -62,6 +64,7 @@ export function seancePassee(racine, id, retour, o = {}) {
       ...resultatsPour(act).map(([k, sym, lib]) =>
         h('button.btn.resultat', { class: k === 'ok' ? 'ok' : k === 'echec' ? 'echec' : '', 'aria-label': lib, 'aria-pressed': String(lire(p, 'resultat') === k), on: { click: async () => { await changer(p, { resultat: k }); fermer(); ici(); } } }, sym))),
     act === 'voie' && !falaise && choixAssurage(String(lire(p, 'assurage', '')), async k => { await changer(p, { assurage: k }); fermer(); ici(); }),
+    h('div.lignes', lignePhrase(p, () => { fermer(); ici(); })),
     h('button.btn.danger.moyen', { on: { click: async () => { const r = await supprimer([p]); fermer(); ici(); message(J.passageSupprime, { annuler: async () => { await r(); ici(); } }); } } }, J.supprimerPassage)
   ]);
 
@@ -108,6 +111,7 @@ export function seancePassee(racine, id, retour, o = {}) {
           chiffre(`${r.ok}/${r.passages}`, T.bilan.reussisEssayes),
           chiffre(r.meilleure?.eq ?? '—', falaise && act === 'voie' ? T.falaise.meilleure : J.coteMax))),
       cartePrevuFait(s),
+      carteForce(s, ici),
       falaise && phrasesJournee(s).length > 0 && h('section.carte', { style: 'gap:4px' }, h('h2', T.falaise.journee), ...phrasesJournee(s).map(x => h('span', { style: 'font-size:calc(15px*var(--t))' }, x))),
       // Q62 : « + » à droite du titre
       grimpe && h('section.carte.liste-essais',

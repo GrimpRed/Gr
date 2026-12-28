@@ -4,6 +4,8 @@
 // - « à vue ou flash ? » au premier essai réussi (Q353), le bilan de la journée (Q358).
 // Une voie ou un bloc de falaise est une « ligne » ; ses passages la désignent par « bloc », comme en salle.
 
+import { carteCourbe, carteMethode, ecrirePhrase, lignePhrase, lignesJours, methodeEnSeance, phraseHaut as direPointHaut, rangeeMouvements } from './projet.js';
+import { seNote } from '../noyau/projet.js';
 import { h, afficher, fermerRond, panneau, message, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
 import { finDe } from '../noyau/calculs.js';
@@ -65,7 +67,7 @@ const pastilleCote = (l) => h('span.cote-ligne', String(lire(l, 'niveau', '')) |
 /** « 28 m · dévers · 12 dégaines ». @param {Element} l */
 const details = (l) => estGrandeVoie(l) ? resumeLongueurs(l) : [Number(lire(l, 'longueur', 0)) ? F.metres(Number(lire(l, 'longueur', 0))) : '', lire(l, 'inclinaison', '') ? INCLINAISONS[/** @type {'dalle'} */ (lire(l, 'inclinaison', ''))]?.nom.toLowerCase() ?? '' : '', Number(lire(l, 'degaines', 0)) ? F.nDegaines(Number(lire(l, 'degaines', 0))) : ''].filter(Boolean).join(' · ');
 /** @param {Element} l @param {ReturnType<typeof bilanLigne>} b */
-const phraseHaut = (l, b) => estGrandeVoie(l) || b.fait || !b.essais || sorteDe(l) === 'bloc' ? '' : b.style === 'moulinette' ? '' : b.pointHaut === 'top' ? F.pointTop : b.pointHaut ? F.pointHautN(b.pointHaut, Number(lire(l, 'degaines', 0))) : '';
+const phraseHaut = (l, b) => estGrandeVoie(l) || b.fait || !b.essais || !seNote(l) ? '' : b.style === 'moulinette' ? '' : b.pointHaut === 'top' ? F.pointTop : direPointHaut(b.pointHaut, l);
 /** L'état d'une ligne, en un badge (un seul par ligne). @param {Element} l @param {ReturnType<typeof bilanLigne>} b */
 function badge(l, b) {
   if (b.fait) return h('span.etat-ligne.ok', b.style ? F.etats[b.style] : T.grandeVoie.faite);
@@ -264,7 +266,7 @@ export async function importerTopo(texte) {
 export function panneauLigne(o, fini) {
   const l = o.ligne, d = o.sorte;
   const n = (/** @type {string} */ k) => l ? Number(lire(l, k, 0)) : 0;
-  const v = { niveau: l ? String(lire(l, 'niveau', '')) : '', longueur: n('longueur'), degaines: n('degaines'), inclinaison: l ? String(lire(l, 'inclinaison', '')) : '', secteur: l ? String(lire(l, 'secteur', '')) : o.secteur ?? '' };
+  const v = { niveau: l ? String(lire(l, 'niveau', '')) : '', longueur: n('longueur'), degaines: n('degaines'), inclinaison: l ? String(lire(l, 'inclinaison', '')) : '', mouvements: n('mouvements'), secteur: l ? String(lire(l, 'secteur', '')) : o.secteur ?? '' };
   const secteurs = secteursDuSite(o.site);
   if (!secteurs.some(s => s.id === v.secteur)) v.secteur = '';
   // 1.5 (Q429) : une voie notée d'un seul tenant ne devient pas une grande voie, et l'inverse non plus
@@ -287,6 +289,7 @@ export function panneauLigne(o, fini) {
       h('section.repli.creux', ouvert ? { 'open-repli': '' } : {}, h('button.tete', { 'aria-expanded': String(ouvert), on: { click: () => { ouvert = !ouvert; dessiner(); } } }, h('span', { 'aria-hidden': 'true', style: 'width:14px' }, ouvert ? '▾' : '▸'), h('span', { style: 'flex:1' }, F.details)),
         ouvert && h('div.corps-repli', { style: 'display:flex;flex-direction:column;gap:10px' },
           h('div.boites', { role: 'group', 'aria-label': F.inclinaison, style: 'grid-template-columns:repeat(4,1fr)' }, ...Object.entries(INCLINAISONS).map(([k, i]) => h('button.boite', { 'aria-pressed': String(v.inclinaison === k), on: { click: () => { v.inclinaison = v.inclinaison === k ? '' : k; dessiner(); } } }, i.nom))),
+          d === 'bloc' && h('div.lignes.creuses', { 'data-nom': 'mouvements' }, ligne(T.projet.mouvements, v.mouvements ? String(v.mouvements) : F.nonDit, () => roue(T.projet.mouvements, [{ valeurs: [{ v: 0, t: F.nonDit }, ...nombres(1, 60)], choix: v.mouvements || 8 }], ([x]) => { v.mouvements = Number(x); dessiner(); }), T.projet.mouvementsAide)),
           d === 'voie' && !grande && h('div.lignes.creuses',
             ligne(F.longueur, v.longueur ? F.metres(v.longueur) : F.nonDit, () => roue(F.longueur, [{ valeurs: [{ v: 0, t: F.nonDit }, ...nombres(5, 60, 1, F.metres)], choix: v.longueur || 20 }], ([x]) => { v.longueur = Number(x); dessiner(); })),
             ligne(F.degaines, v.degaines ? String(v.degaines) : F.nonDit, () => roue(F.degaines, [{ valeurs: [{ v: 0, t: F.nonDit }, ...nombres(1, 30)], choix: v.degaines || 10 }], ([x]) => { v.degaines = Number(x); dessiner(); })))))
@@ -296,7 +299,7 @@ export function panneauLigne(o, fini) {
   const garder = async () => {
     if (grande) Object.assign(v, { niveau: coteMax(longueurs), longueur: 0, degaines: 0 });
     if (!nom.value.trim() && !v.niveau) { err.textContent = F.ligneManque; return null; }
-    const val = { ...v, nom: nom.value.trim(), ...(grande || longueursDe(l).length ? { longueurs: grande ? longueurs : [] } : {}) };
+    const { mouvements, ...reste } = v, val = { ...reste, ...(mouvements || n('mouvements') ? { mouvements } : {}), nom: nom.value.trim(), ...(grande || longueursDe(l).length ? { longueurs: grande ? longueurs : [] } : {}) };
     return l ? changer(l, val) : ajouter('ligne', { salle: o.site, discipline: d, ordre: Math.max(0, ...coffre.liste('ligne').filter(x => lire(x, 'salle', '') === o.site).map(x => Number(lire(x, 'ordre', 0)))) + 1, ...val });
   };
   panneau(l ? F.modifier[d] : o.surPlace ? F.surPlace[d] : F.nouvelle[d], fermer => [h('label.champ', F.nom, nom), zone, err,
@@ -328,9 +331,13 @@ export function ficheLigne(racine, id, retour) {
       retiree && h('p.aide', F.estRetiree),
       b.essais > 0 && h('section.carte', h('div.ligne-titre-carte', h('b', F.nEssais(b.essais, b.jours)), badge(l, b)),
         h('span', b.enEssais ? F.reussieEn(b.enEssais, jma(b.quand)) : phraseHaut(l, b)), b.style === 'moulinette' && h('span.petit', F.horsNiveau)),
+      carteMethode(id, ici),
       interr(F.projet, F.projetAide, 'actif'), interr(F.etoile, F.etoileAide, 'etoile'),
       h('section.carte.liste-essais', h('div.ligne-titre-carte', h('b', F.mesEssais), h('button.btn.ajout.petit-btn', { 'aria-label': F.plusEssai, on: { click: () => panneauEssai(l, {}, ici) } }, '+')),
-        ...(ps.length ? ps.map(p => ligneEssai(p, l, jma(Number(lire(p, 'heure', 0))), () => panneauEssai(l, { passage: p }, ici))) : [h('span.petit', F.aucunEssai)])))));
+        ...(!ps.length ? [h('span.petit', F.aucunEssai)] : estGrandeVoie(l) ? ps.map(p => ligneEssai(p, l, jma(Number(lire(p, 'heure', 0))), () => panneauEssai(l, { passage: p }, ici)))
+          // 1.9 (PR5) : un jour par ligne ; un toucher ouvre ses essais
+          : lignesJours(l, ps, (p, fermer) => ligneEssai(p, l, new Date(Number(lire(p, 'heure', 0))).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }), () => { fermer(); panneauEssai(l, { passage: p }, ici); })))),
+      !estGrandeVoie(l) && carteCourbe(l, ps))));
 }
 
 /** Ce qu'un passage dit de plus : style, point haut, assurage, ressenti ou cause. @param {Element} p @param {Element} l */
@@ -338,18 +345,19 @@ export function notesEssai(p, l) {
   if (numeroDe(p)) return notesLongueur(p, l);
   const r = String(lire(p, 'resultat', '')), haut = lire(p, 'pointHaut', /** @type {number|string} */ (0));
   const st = auPremierEssai(p, passagesLigne(l.id), sorteDe(l)) ? String(lire(p, 'style', '')) : '';
-  return [st === 'a-vue' ? F.aVue.toLowerCase() : st === 'flash' ? F.flash.toLowerCase() : '', r === 'echec' && haut ? haut === 'top' ? F.enHaut.toLowerCase() : F.pointHautN(Number(haut), Number(lire(l, 'degaines', 0))) : '',
+  return [st === 'a-vue' ? F.aVue.toLowerCase() : st === 'flash' ? F.flash.toLowerCase() : '', r === 'echec' && haut ? haut === 'top' ? F.enHaut.toLowerCase() : direPointHaut(Number(haut), l) : '',
     sorteDe(l) === 'voie' ? F.assurages[/** @type {'tete'} */ (lire(p, 'assurage', ''))]?.toLowerCase() ?? '' : '',
     r === 'echec' ? T.bilan.causes[/** @type {'bras'} */ (lire(p, 'cause', ''))] ?? '' : X.ressentis[/** @type {'facile'} */ (lire(p, 'ressenti', ''))] ?? ''].filter(Boolean).join(' · ');
 }
 /** Une ligne d'essai (fiche d'une voie, séance passée). @param {Element} p @param {Element} l @param {string} titre @param {() => void} f */
 export function ligneEssai(p, l, titre, f) {
   const r = String(lire(p, 'resultat', ''));
-  return h('button.ligne', { on: { click: f } }, h('span.lib', titre, h('span.petit', notesEssai(p, l))), h('span.marque-ligne', { class: r === 'ok' ? 'ok' : r === 'echec' ? 'echec' : 'sec' }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗'));
+  return h('button.ligne', { on: { click: f } }, h('span.lib', titre, h('span.petit', notesEssai(p, l)), lire(p, 'phrase', '') && h('span.phrase-essai', String(lire(p, 'phrase', '')))), h('span.marque-ligne', { class: r === 'ok' ? 'ok' : r === 'echec' ? 'echec' : 'sec' }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗'));
 }
 
 /** La rangée du point haut : une pastille par dégaine, puis « top ». @param {Element} l @param {number|string} choisi @param {(v: number|string) => void} f */
 function rangeePoint(l, choisi, f) {
+  if (sorteDe(l) === 'bloc') return rangeeMouvements(l, choisi, f, bilanLigne(l, passagesLigne(l.id)).pointHaut || 0);   // 1.9 (PR5)
   const n = Number(lire(l, 'degaines', 0)) || 15;
   const el = h('div.point-haut', { role: 'group', 'aria-label': F.pointHaut }, ...[...Array.from({ length: n }, (_, i) => i + 1), 'top'].map(k => h('button', { 'aria-pressed': String(choisi === k), 'aria-label': k === 'top' ? F.enHaut : F.degaineN(Number(k)), 'data-k': String(k), on: { click: () => f(k) } }, String(k))));
   // la rangée s'ouvre près du dernier point haut
@@ -374,7 +382,7 @@ export function panneauEssai(l, o, apres) {
   panneau(nomLigne(l), fermer => {
     const zone = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
     const garder = async (/** @type {Resultat} */ r) => {
-      const val = { resultat: r, assurage: d === 'voie' ? v.assurage : '', pointHaut: d === 'voie' && r !== 'ok' ? v.pointHaut || (r === 'sec' ? 'top' : 0) : 0 };
+      const val = { resultat: r, assurage: d === 'voie' ? v.assurage : '', pointHaut: seNote(l) && r !== 'ok' ? v.pointHaut || (r === 'sec' ? 'top' : 0) : 0 };
       if (p) { await changer(p, { ...val, style: r === 'ok' ? v.style : '' }); fermer(); apres(); return; }
       let s = o.seance, heure = s ? Number(lire(s, 'fin', 0)) || Date.now() : Date.now();
       if (!s) {
@@ -389,12 +397,12 @@ export function panneauEssai(l, o, apres) {
     const res = p ? String(lire(p, 'resultat', '')) : '';
     const dessiner = () => zone.replaceChildren(...[
       d === 'voie' && segAssurage(v.assurage, k => { v.assurage = k; dessiner(); }),
-      d === 'voie' && h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('span.etiquette', F.pointHautAide), rangeePoint(l, v.pointHaut, k => { v.pointHaut = v.pointHaut === k ? 0 : k; dessiner(); })),
+      seNote(l) && h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('span.etiquette', F.pointHautAide), rangeePoint(l, v.pointHaut, k => { v.pointHaut = v.pointHaut === k ? 0 : k; dessiner(); })),
       p && auPremierEssai(p, passagesLigne(l.id), d) && h('div.segments', { role: 'group', 'aria-label': F.vueOuFlash }, ...(/** @type {const} */ ([['a-vue', F.aVue], ['flash', F.flash]])).map(([k, t]) => h('button', { 'aria-pressed': String(v.style === k), on: { click: () => { v.style = v.style === k ? '' : k; dessiner(); } } }, t))),
       h('div.rangee', { style: 'flex-wrap:nowrap' }, ...boutonsResultat(d, garder, res))
     ].filter(x => x instanceof Node));
     dessiner();
-    return [!p && !o.seance && h('label.champ', F.quand, jour), zone,
+    return [!p && !o.seance && h('label.champ', F.quand, jour), zone, p && h('div.lignes', lignePhrase(p, () => { fermer(); apres(); })),
       p && h('button.btn.principal', { on: { click: () => garder(/** @type {Resultat} */ (res)) } }, T.enregistrer),
       p && h('button.btn.danger.moyen', { on: { click: async () => { const r = await supprimer([p]); fermer(); apres(); message(T.journal.passageSupprime, { annuler: async () => { await r(); apres(); } }); } } }, T.journal.supprimerPassage)];
   });
@@ -456,11 +464,11 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
 
   /** @param {Element} l @param {Resultat} r */
   const noter = async (l, r) => {
-    const haut = act === 'voie' && r !== 'ok' ? vue.point || (r === 'sec' ? 'top' : 0) : 0;
+    const haut = seNote(l) && r !== 'ok' ? vue.point || (r === 'sec' ? 'top' : 0) : 0;
     const p = await ajouter('passage', { seance: id, resultat: r, heure: Date.now(), discipline: act, salle: idSite, falaise: true, bloc: l.id, assurage: act === 'voie' ? assurage : '', pointHaut: haut });
     if (reposAuto()) { preparerSon(); b.lancer(reposParDefaut(act) * 60_000); }
     if (r === 'ok') ici(auPremierEssai(p, passagesLigne(l.id), act) ? { style: p.id } : { ressenti: p.id });
-    else ici(r === 'echec' && act === 'voie' && !haut ? { jusquou: p.id } : {});
+    else ici(r === 'echec' && seNote(l) && !haut ? { jusquou: p.id } : {});
   };
   const annulerDernier = async () => { const d = unParUn[unParUn.length - 1]; if (d) { const r = await supprimer([d]); ici({}); message(X.passageRetire, { annuler: async () => { await r(); ici({}); } }); } };
   const grimper = (/** @type {Element} */ l) => { b.arreterTic(); ecranGrandeVoie(racine, id, l.id, () => ici({})); };
@@ -488,8 +496,9 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
           h('button.btn.petit-btn', { 'aria-pressed': String(pr), class: pr ? 'projet-oui' : '', on: { click: async () => { await basculerMarque(l.id, 'actif'); ici(vue); } } }, F.projet),
           fermerRond(() => ici({}))),
         h('div.rangee', { style: 'flex-wrap:nowrap' }, ...boutonsResultat(act, r => noter(l, r))),
-        act === 'voie' && h('span.petit', F.pointHautAide),
-        act === 'voie' && rangeePoint(l, vue.point ?? 0, k => ici({ ...vue, point: vue.point === k ? 0 : k })),
+        methodeEnSeance(l.id),
+        seNote(l) && h('span.petit', F.pointHautAide),
+        seNote(l) && rangeePoint(l, vue.point ?? 0, k => ici({ ...vue, point: vue.point === k ? 0 : k })),
         act === 'voie' && segAssurage(assurage, async k => { await changer(coffre.trouver(id) ?? seance, { assurage: k }); ici(vue); }));
     }
     const p = coffre.trouver(vue.style ?? vue.jusquou ?? vue.ressenti ?? '');
@@ -500,7 +509,7 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
     }
     if (p && vue.jusquou) {
       const li = coffre.trouver(String(lire(p, 'bloc', '')));
-      if (li) return h('div.bas.panneau-noter', { role: 'region', 'aria-label': F.jusquOu }, b.repos, h('div.tete-panneau', h('b', F.jusquOu), h('span.petit', F.jusquOuAide)), rangeePoint(li, 0, async k => { await changer(p, { pointHaut: k }); ici({}); }), barre5s());
+      if (li) return h('div.bas.panneau-noter', { role: 'region', 'aria-label': F.jusquOu }, b.repos, h('div.tete-panneau', h('b', F.jusquOu), h('span.petit', sorteDe(li) === 'bloc' ? T.projet.dernierMouvement : F.jusquOuAide)), rangeePoint(li, 0, async k => { await changer(p, { pointHaut: k }); ici({}); }), barre5s());
     }
     if (p && vue.ressenti) return h('div.bas.panneau-noter', { role: 'region', 'aria-label': X.ressenti }, b.repos, h('div.tete-panneau', h('b', X.commentCetait), h('span.petit', X.facultatif)),
       h('div.rangee', { style: 'flex-wrap:nowrap' }, ...Object.entries(X.ressentis).map(([k, lib]) => h('button.btn.moyen', { on: { click: async () => { await changer(p, { ressenti: k }); ici({}); } } }, lib))), barre5s());
@@ -516,7 +525,7 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
       carteAuProgramme(seance, false, () => ici(vue)),
       unParUn.length > 0 && h('div.fil', { 'aria-label': X.fil },
         ...unParUn.slice(-7).reverse().map(p => { const l = coffre.trouver(String(lire(p, 'bloc', ''))), r = String(lire(p, 'resultat', '')); return h('span.mini.falaise', { title: l ? nomLigne(l) : '' }, String(l ? longueursDe(l)[numeroDe(p) - 1]?.cote ?? lire(l, 'niveau', '') : '') || '?', h('span.point', { class: r }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗')); }),
-        h('span', { style: 'flex:1' }), h('button.btn.petit-btn', { 'aria-label': X.annulerDernier, on: { click: annulerDernier } }, '↶')),
+        h('span', { style: 'flex:1' }), h('button.btn.petit-btn', { 'aria-label': T.projet.phraseDernier, 'data-nom': 'phrase-dernier', on: { click: () => ecrirePhrase(unParUn[unParUn.length - 1].id, () => ici({})) } }, '✎'), h('button.btn.petit-btn', { 'aria-label': X.annulerDernier, on: { click: annulerDernier } }, '↶')),
       h('div.filtres.une-ligne', { role: 'group', 'aria-label': F.secteurs }, ...secteurs.map(s => h('button.puce', { 'aria-pressed': String(secteur === s.id), on: { click: () => choisirSecteur(s.id) } }, nomDe(s))),
         secteurs.length > 0 && sansSecteur && h('button.puce', { 'aria-pressed': String(secteur === ''), on: { click: () => choisirSecteur('') } }, F.sansSecteur),
         h('button.puce.plus-secteur', { on: { click: () => editeurSecteur(idSite, undefined, s => { if (s) sessionStorage.setItem(cle, s.id); ici({}); }) } }, F.plusSecteur)),
@@ -529,14 +538,14 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
 
 // ---------- Le bilan de la journée (Q358) ----------
 
-/** @typedef {{meteo: string[], rocher: string, avec: string[], confiance: number, peau: string}} Journee */
+/** @typedef {{meteo: string[], temperature: number|null, humidite: number|null, rocher: string, avec: string[], confiance: number, peau: string}} Journee   1.9 (PR6) : null = pas dit */
 /** @param {Element} s @returns {Journee} */
-export const journeeDe = (s) => ({ meteo: [...lire(s, 'meteo', /** @type {string[]} */ ([]))], rocher: String(lire(s, 'rocher', '')), avec: [...lire(s, 'avec', /** @type {string[]} */ ([]))], confiance: Number(lire(s, 'confiance', 0)), peau: String(lire(s, 'peau', '')) });
+export const journeeDe = (s) => ({ meteo: [...lire(s, 'meteo', /** @type {string[]} */ ([]))], temperature: lire(s, 'temperature', /** @type {number|null} */ (null)), humidite: lire(s, 'humidite', /** @type {number|null} */ (null)), rocher: String(lire(s, 'rocher', '')), avec: [...lire(s, 'avec', /** @type {string[]} */ ([]))], confiance: Number(lire(s, 'confiance', 0)), peau: String(lire(s, 'peau', '')) });
 
 /** « Soleil, vent · rocher sec · avec Sam ». @param {Element} s @returns {string[]} */
 export function phrasesJournee(s) {
   const j = journeeDe(s);
-  return [[...j.meteo.map(m => F.meteos[/** @type {'vent'} */ (m)]), j.rocher ? `${F.rocher.toLowerCase()} ${F.rochers[/** @type {'sec'} */ (j.rocher)]?.toLowerCase()}` : ''].filter(Boolean).join(', '),
+  return [[...j.meteo.map(m => F.meteos[/** @type {'vent'} */ (m)]), j.temperature === null ? '' : F.degres(j.temperature), j.humidite === null ? '' : F.humide(j.humidite), j.rocher ? `${F.rocher.toLowerCase()} ${F.rochers[/** @type {'sec'} */ (j.rocher)]?.toLowerCase()}` : ''].filter(Boolean).join(', '),
     j.avec.length ? `${F.avec} : ${j.avec.join(', ')}` : '', j.confiance ? `${F.confiance} : ${j.confiance} / 5` : '', j.peau ? `${F.peau} : ${F.peaux[/** @type {'usee'} */ (j.peau)]?.toLowerCase()}` : ''].filter(Boolean);
 }
 
@@ -556,6 +565,7 @@ export function carteJournee(j, act) {
     carte.replaceChildren(...[
       h('h2', F.journee, h('span.petit', T.bilan.facultatif)),
       puces(F.meteo, parmi(METEOS, F.meteos), k => j.meteo.includes(k), k => { j.meteo = j.meteo.includes(k) ? j.meteo.filter(x => x !== k) : [...j.meteo, k]; }),
+      h('div.lignes', ...(/** @type {const} */ ([['temperature', -20, 45, F.degres, 15], ['humidite', 5, 100, F.pourcent, 50]])).map(([k, de, a, dire, depart]) => h('button.ligne', { 'data-nom': k, on: { click: () => roue(F[k], [{ valeurs: nombres(de, a, k === 'humidite' ? 5 : 1, dire), choix: j[k] ?? depart }], ([v]) => { j[k] = Number(v); dessiner(); }, { effacer: () => { j[k] = null; dessiner(); } }) } }, h('span.lib', F[k]), h('span.val', j[k] === null ? F.nonDit : dire(Number(j[k]))), h('span.val', '›')))),
       puces(F.rocher, parmi(ROCHERS, F.rochers), k => j.rocher === k, k => { j.rocher = j.rocher === k ? '' : k; }),
       noms.length ? puces(F.avec, Object.fromEntries(noms.map(n => [n, n])), k => j.avec.includes(k), k => { j.avec = j.avec.includes(k) ? j.avec.filter(x => x !== k) : [...j.avec, k]; }) : h('span.etiquette', F.avec),
       h('div', { style: 'display:flex;gap:8px' }, champ, h('button.btn.ajout.petit-btn', { 'aria-label': F.ajouterPrenom, style: 'min-height:48px', on: { click: plus } }, '+')),

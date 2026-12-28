@@ -3,6 +3,8 @@
 // Aujourd'hui : Mon jour, la séance du jour, ce qui attend, puis la suite. Appui long sur un jour prévu : le déplacer, avec les
 // jours conseillés en pointillés. Cycles : la saison en haut, le cycle choisi, ses semaines, ses feux verts. « + » : ajouter.
 
+import { envoyerSemaines, recevoirSemaines } from './semainecoach.js';
+import { nomPrecis } from './zones.js';
 import { h, ligneSigne, panneau, picto, PICTOS, message } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
@@ -18,7 +20,7 @@ import { creerCle } from './secours.js';
 import { nouvelleSalle } from './salles.js';
 import { affiche, P, C, date, jourMois, nomAct, nomPhase, mesSeances, mesPrevues, mesCycles, pointsJour, prevuesDu, sourceDe, rondSource, lettreAct, classeAct, titrePrevue, nomCycle } from './plancommun.js';
 import { fichePrevue, editeurPrevue, lignePrevue, deplacer, deplacerVers, iso, sauter } from './prevue.js';
-import { assistant, ficheCycle, ecranModeles, recevoirProgramme, texteAlerte } from './assistant.js';
+import { assistant, ficheCycle, ecranModeles, recevoirProgramme } from './assistant.js';
 import { choisirFichier } from '../adaptateurs/fichiers.js';
 import { butDeSaison, contexte as contexteCap, ficheObjectif, ficheSaison, majObjectifs, nomSaison } from './cap.js';
 import { aConfirmer, avancement, cyclesDeSaison, saisonDe } from '../noyau/cap.js';
@@ -33,6 +35,7 @@ import { ecranFinCycle, finsADecider } from './fincycle.js';
 import { pauseJusqua } from '../noyau/recos.js';
 import { etatsFeux, texteFeu } from './feux.js';
 import { carteReprise } from './reprise.js';
+import { lignesConseils } from './conseils.js';
 import { ecranProgramme } from './programme.js';
 import { panneauAbimes } from './panne.js';
 import { ouvrirUnFichier } from './outils.js';
@@ -44,8 +47,6 @@ import { ouvrirUnFichier } from './outils.js';
 const etat = { vue: /** @type {'calendrier'|'cycles'} */ ('calendrier'), vuLe: 0, decalage: 0, ouvert: false, jour: 0, cycle: '', deplacer: '', semaineDe: '', semaine: -1 };
 /** Combien de semaines montre le calendrier déplié. */
 const N_SEMAINES = 5;
-/** Montrer un jour dans le calendrier déplié. @param {number} t */
-function montrerJour(t) { etat.vue = 'calendrier'; etat.jour = PL.minuit(t); etat.ouvert = true; const n = Math.round((lundi(t) - lundi(Date.now())) / (7 * JOUR)); etat.decalage = n >= 0 && n < N_SEMAINES ? 0 : n; }
 
 /**
  * Ce qui attend une réponse (règle « les rappels ne s'empilent pas ») : une ligne « n à régler ».
@@ -62,7 +63,7 @@ export function rappels(racine, nav) {
   const importants = signaux().filter(x => x.niveau === 'important');
   const demandees = douleursARedemander(coffre.liste('douleur').filter(x => x.carnet === monCarnet()));
   for (const d of demandees) {
-    const zone = T.seance.zones[/** @type {'doigts'} */ (String(lire(d, 'zone', 'autre')))];
+    const zone = nomPrecis(String(lire(d, 'zone', 'autre')), String(lire(d, 'detail', '')));
     r.push({ titre: T.jour.encoreMal(zone.toLowerCase()), sous: ((/** @type {import('../noyau/surveiller.js').Signal|undefined} */ s) => s ? phraseSignal(s) : P.noteeLe(date(Number(lire(d, 'heure', 0)), { weekday: 'long' }), Number(lire(d, 'intensite', 0))))(importants.find(x => x.douleur?.id === d.id)), f: () => panneauEncoreMal(d.id, nav.revenir) });
   }
   // 1.1 (Q269) : ce qui est « important » dans À surveiller a une ligne ici
@@ -76,12 +77,7 @@ export function rappels(racine, nav) {
   const aCompleter = mesSeances().filter(s => lire(s, 'fin', 0) && !lire(s, 'bilanFait', false) && Number(lire(s, 'fin', 0)) > Date.now() - 14 * JOUR)
     .sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)));
   for (const s of aCompleter) r.push({ titre: P.bilanACompleter(nomAct(String(lire(s, 'activite', 'bloc'))), date(Number(lire(s, 'debut', 0)), { weekday: 'long' })), sous: lire(s, 'finAuto', false) ? lire(s, 'falaise', false) ? P.arreteeFalaise : P.arreteeSeule : undefined, f: () => nav.bilan(s.id) });
-  // alertes sur les deux semaines qui viennent (tous les plans ensemble)
-  const l0 = lundi(Date.now());
-  const seances = mesSeances();
-  const avenir = PL.prevuesEntre(mesPrevues(), l0, PL.plusJours(l0, 14)).filter(p => !['sautee', 'passee'].includes(PL.statut(p, seances)))
-    .map(p => ({ jour: Number(lire(p, 'jour', 0)), activite: String(lire(p, 'activite', '')) }));
-  for (const a of PL.alertesPlan(avenir)) r.push({ titre: texteAlerte(a), sous: P.alertes.aide, f: () => { montrerJour(a.jour ?? Date.now()); nav.revenir(); } });
+  // 1.9 (PR4) : les conseils sur la semaine ne sont plus « à régler » ; ils ont leur ligne (conseils.js)
   // 0.3 : un cycle posé par « Construire la saison » qui commence dans moins de 2 semaines (ou déjà commencé)
   for (const c of mesCycles()) {
     if (!lire(c, 'aConstruire', false) || PL.genreCycle(c) === 'passe' || Number(lire(c, 'debut', 0)) > Date.now() + 14 * JOUR) continue;
@@ -147,6 +143,9 @@ function panneauAjouter(racine, nav) {
       message(A.recu(String(m.nom)) + T.activites.recues(n));
       ecranModeles(racine, nav.revenir);
     }),
+    ligne('⇄', T.semaineCoach.titre, T.semaineCoach.titreAide, () => { fermer(); panneau(T.semaineCoach.titre, f2 => [h('div.lignes',
+      h('button.ligne', { 'data-nom': 'semaine-envoyer', on: { click: () => { f2(); envoyerSemaines(); } } }, h('span.lib', T.semaineCoach.envoyer, h('span.petit', T.semaineCoach.envoyerSous)), h('span.val', '›')),
+      h('button.ligne', { 'data-nom': 'semaine-recevoir', on: { click: () => { f2(); void recevoirSemaines(racine, nav.revenir); } } }, h('span.lib', T.semaineCoach.recevoir, h('span.petit', T.semaineCoach.recevoirSous)), h('span.val', '›')))]); }),
     ligne('◫', A.modele, A.modeleAide, () => { fermer(); ecranModeles(racine, nav.revenir); }),
     ligne('+', A.seule, A.seuleAide, () => { fermer(); editeurPrevue(racine, nav.revenir); }),
     ligne('T', A.tests, A.testsAide, () => { fermer(); prevoirTests(nav.revenir); }),
@@ -296,6 +295,7 @@ function pageAujourdhui(racine, nav) {
     attente.length > 0 && h('button.ligne-rappels', { 'data-nom': 'rappels', on: { click: () => panneau(P.aRegler(attente.length), fermer => [h('div.lignes',
       ...attente.map(x => h('button.ligne', { on: { click: () => { fermer(); x.f(); } } }, h('span.lib', x.titre, x.sous ? h('span.petit', x.sous) : null), h('span.val', '›'))))]) } },
       picto(PICTOS.alerte, { taille: 18 }), h('b', { style: 'flex:1' }, P.aRegler(attente.length)), h('span.petit.resume-rappels', attente.map(x => x.court ?? x.titre).slice(0, 2).join(' · ')), h('span.fleche', '›')),
+    ...lignesConseils(nav.revenir),
     salles.length === 0 && seances.length === 0 && mesPrevues().length === 0 && h('section.carte', { 'data-nom': 'pour-commencer' },
       h('h2', P.pourCommencer),
       h('div.lignes.lignes-plates',

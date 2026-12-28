@@ -5,6 +5,8 @@
 // Alertes jamais bloquantes. Rien n'est écrit avant « Créer le cycle ».
 // Aussi : la fiche du cycle (un ✎ par étape), les modèles et le choix d'un coach.
 
+import { ecranGrille } from './grille.js';
+import { limitesDuMoment } from './conseils.js';
 import { h, afficher, panneau, message, picto } from './dom.js';
 import { T } from '../textes.js';
 import { minuitProche } from '../noyau/jours.js';
@@ -17,7 +19,7 @@ import { RESSENTIS, ressentiDe } from '../noyau/coachs.js';
 import { REPERES, MODELES_APP } from '../noyau/modeles.js';
 import { rolesDe, THEMES } from '../noyau/programme.js';
 import { rapprocher, traduire } from '../noyau/activites.js';
-import { activitesProposees, classeAct, couleurAct, initialeAct, lettreAct, mesActivites, sousObjectif, C, P, date, jourMois, nomAct, nomPhase, mesSeances, mesPrevues, mesCycles, mesCoachs, mesModeles, prevuesDu, sourceDe, rondSource, bandePhases, nomCycle } from './plancommun.js';
+import { activitesProposees, classeAct, couleurAct, initialeAct, lettreAct, mesActivites, sousObjectif, C, P, date, jourMois, nomAct, nomPhase, mesSeances, mesPrevues, mesCycles, mesCoachs, mesModeles, prevuesDu, sourceDe, rondSource, bandePhases, nomCycle, mesDeparts } from './plancommun.js';
 import { iso } from './prevue.js';
 import { roue, nombres } from './roue.js';
 import { defautDe, ecranDosage, ecranSeanceEnParties, gabaritTests, mesNiveaux, partirDe, texteEnParties } from './parties.js';
@@ -102,9 +104,9 @@ export function assistant(racine, retour, o = {}) {
   const avant = remplir && existant ? Number(lire(existant, 'debut', 0)) : Infinity;
   const precedent = mesCycles().filter(c => c.id !== existant?.id && !lire(c, 'aConstruire', false) && Number(lire(c, 'debut', 0)) < avant).at(-1);
   /** @type {Brouillon} */
-  let b = existant ? PL.brouillonDe(existant) : PL.brouillonDe({}, { depart: o.depart ?? 'zero', source: o.depart === 'coach' ? 'coach' : 'moi', enParties: true, jours: PL.joursHabituels(seances, Date.now(), a => activitesProposees().some(x => x.cle === a)) });
+  let b = existant ? PL.brouillonDe(existant) : PL.brouillonDe({}, { depart: o.depart ?? 'zero', source: o.depart === 'coach' ? 'coach' : 'moi', enParties: true, vides: o.depart === 'coach' || !mesDeparts().seances, jours: PL.joursHabituels(seances, Date.now(), a => activitesProposees().some(x => x.cle === a)) });
   // 1.6 : un cycle « à construire » est encore vide, il s'écrit en parties
-  if (remplir) b.enParties = true;
+  if (remplir) { b.enParties = true; b.vides = !mesDeparts().seances; }
   if (existant) b.feux = /** @type {Feu[]} */ (structuredClone(lire(existant, 'feux', [])));
   /** Ce que garde un cycle à construire, quel que soit le départ (Q311) : dates, phases, objectifs, nom, feux. */
   const gardeRemplir = () => remplir && existant ? { debut: b.debut, semaines: b.semaines, phases: [...b.phases], objectifs: [...b.objectifs], nom: b.nom,
@@ -127,7 +129,7 @@ export function assistant(racine, retour, o = {}) {
     const v = valeursModele(id);
     if (!v) return;
     const garde = { debut: b.debut, source: b.source, coach: b.coach, texteCoach: b.texteCoach || String(v.texteCoach ?? '') };
-    b = PL.brouillonDe(v, { ...garde, depart: 'modele', modele: id, nom: String(v.nom ?? ''), ...(MODELES_APP.some(m => m.id === id) ? { enParties: true } : {}), ...gardeRemplir() });
+    b = PL.brouillonDe(v, { ...garde, depart: 'modele', modele: id, nom: String(v.nom ?? ''), ...(MODELES_APP.some(m => m.id === id) ? { enParties: true, vides: false } : {}), ...gardeRemplir() });
   }
   const dePrecedent = () => {
     if (!precedent) return;
@@ -177,7 +179,7 @@ export function assistant(racine, retour, o = {}) {
     const choisirDepart = (/** @type {Brouillon['depart']} */ d) => {
       marquer();
       if (d === 'precedent') { dePrecedent(); }
-      else if (d === 'coach') { b.depart = 'coach'; b.source = 'coach'; if (!b.coach) b.coach = mesCoachs().at(-1)?.id ?? ''; }
+      else if (d === 'coach') { b.depart = 'coach'; b.source = 'coach'; b.vides = true; if (!b.coach) b.coach = mesCoachs().at(-1)?.id ?? ''; }
       else { b.depart = d; if (b.source === 'coach' && d !== 'modele') b.source = 'moi'; }
       ici();
     };
@@ -193,6 +195,7 @@ export function assistant(racine, retour, o = {}) {
         h('div.lignes.lignes-plates', h('button.ligne', { on: { click: () => choisirCoach(b.coach, id => { b.coach = id; b.source = 'coach'; marquer(); ici(); }) } },
           coach && h('span.rond-source.coach', String(lire(coach, 'nom', '?')).slice(0, 1).toUpperCase()),
           h('span.lib', C.coach), h('span.val', coach ? String(lire(coach, 'nom', '')) : C.coachAucun), h('span.val', '›'))),
+        h('button.btn', { 'data-nom': 'ouvrir-grille', on: { click: grille } }, T.grille.ouvrir), h('p.petit', { style: 'margin:0' }, T.grille.ouvrirAide),
         h('label.champ', C.texteCoach, texte), h('p.petit', { style: 'margin:0' }, C.texteCoachAide)),
       h('div', { style: 'display:flex;flex-direction:column;gap:10px' },
         champTexte('nom', C.nom, C.nomAide, 60),
@@ -295,6 +298,7 @@ export function assistant(racine, retour, o = {}) {
     if (b.enParties) {
       const l = lesSeances();
       return [
+        (b.source === 'coach' || b.absentes.length > 0) && h('button.btn', { 'data-nom': 'ouvrir-grille', on: { click: grille } }, T.grille.ouvrir),
         l.length ? h('div.lignes', { 'data-nom': 'seances-cycle' }, ...l.flatMap(({ j, a }) => {
           const vieux = parPhase(j, a), g = vieux ? PL.gabaritDe(b, 0, j, a, defaut()) : pourTout(j, a), ecrite = vieux || Boolean(b.seances[PL.cleGabarit(PL.TOUTES, j, a)]);
           return [h('button.ligne', { 'data-seance': `${j}|${a}`, on: { click: () => vieux ? editerGabarit(etat.semaine, j, a) : ouvrirSeance(j, a) } }, lettreAct(a),
@@ -367,7 +371,7 @@ export function assistant(racine, retour, o = {}) {
     const fin = PL.plusJours(b.debut, 7 * b.semaines);
     const autres = mesPrevues().filter(p => existant ? lire(p, 'cycle', '') !== existant.id : true)
       .map(p => ({ jour: Number(lire(p, 'jour', 0)), activite: String(lire(p, 'activite', '')) })).filter(p => p.jour >= b.debut && p.jour < fin);
-    const alertes = PL.alertesPlan([...prevues.map(p => ({ jour: p.jour, activite: p.activite })), ...autres], b);
+    const alertes = PL.alertesPlan([...prevues.map(p => ({ jour: p.jour, activite: p.activite })), ...autres], b, limitesDuMoment());
     const chevauche = mesCycles().filter(c => c.id !== existant?.id && PL.genreCycle(c) !== 'passe' && Number(lire(c, 'debut', 0)) < fin && PL.finCycle(c) > b.debut);
     const coach = coffre.trouver(b.coach);
     const jours = JOURS3.map((n, j) => (b.jours[String(j)] ?? []).length ? `${n} ${(b.jours[String(j)] ?? []).map(a => nomAct(a).toLowerCase()).join(', ')}` : '').filter(Boolean).join(' · ');
@@ -396,9 +400,9 @@ export function assistant(racine, retour, o = {}) {
     // 1.5.1 (AU4) : une séance supprimée de ce cycle ne revient pas quand on le modifie
     const garde = existant ? coffre.trouver(existant.id) ?? existant : null, avant = garde && !lire(garde, 'aConstruire', false) && !Number(lire(garde, 'termine', 0)) ? PL.brouillonDe(garde) : null;
     // 1.6 : ce que l'app a proposé s'écrit dans le cycle, pour ne plus changer avec le niveau
-    if (b.enParties) for (const { j, a } of lesSeances()) { const k = PL.cleGabarit(PL.TOUTES, j, a); if (!b.seances[k] && !parPhase(j, a)) b.seances[k] = defaut()(a, '', j); else if (b.seances[k]?.parties) for (const p of b.seances[k].parties ?? []) for (const l of p.lignes) l.n = etendre(l.n, b.semaines); }
+    if (b.enParties && !b.vides) for (const { j, a } of lesSeances()) { const k = PL.cleGabarit(PL.TOUTES, j, a); if (!b.seances[k] && !parPhase(j, a)) b.seances[k] = defaut()(a, '', j); else if (b.seances[k]?.parties) for (const p of b.seances[k].parties ?? []) for (const l of p.lignes) l.n = etendre(l.n, b.semaines); }
     const champs = { nom: b.nom.trim(), source: b.source, coach: b.source === 'coach' ? b.coach : '', texteCoach: b.texteCoach.trim(), depart: b.depart, debut: b.debut, semaines: b.semaines, phases: b.phases,
-      jours: b.jours, objectif: b.objectif.trim(), objectifs: b.objectifs, filRouge: b.filRouge.trim(), seances: b.seances, exceptions: b.exceptions, feux: b.feux, aConstruire: false, ...(b.enParties ? { enParties: true, theme: b.theme, roles: b.roles } : {}), ...(b.regle || (garde && lire(garde, 'regle', null)) ? { regle: b.regle } : {}), ...(b.tests.actif || (garde && lire(garde, 'tests', null)) ? { tests: b.tests } : {}) };
+      jours: b.jours, objectif: b.objectif.trim(), objectifs: b.objectifs, filRouge: b.filRouge.trim(), seances: b.seances, exceptions: b.exceptions, feux: b.feux, aConstruire: false, ...(b.enParties ? { enParties: true, theme: b.theme, roles: b.roles, ...(b.vides || (garde && lire(garde, 'vides', false)) ? { vides: b.vides } : {}) } : {}), ...(b.absentes.length || (garde && (/** @type {string[]} */ (lire(garde, 'absentes', []))).length) ? { absentes: b.absentes } : {}), ...(b.regle || (garde && lire(garde, 'regle', null)) ? { regle: b.regle } : {}), ...(b.tests.actif || (garde && lire(garde, 'tests', null)) ? { tests: b.tests } : {}) };
     // 1.7.2 (AC11) : le cycle et ses séances ensemble, ou rien
     await ensemble(async () => {
       const c = existant ? await changer(existant, champs) : await ajouter('cycle', { ...champs, termine: 0 });
@@ -415,6 +419,9 @@ export function assistant(racine, retour, o = {}) {
     retour();
   };
 
+  // 1.9 (PR19) : la grille semaine × jour, pour encoder vite un programme
+  // un programme de coach commence sur une grille vide : l'habitude de l'athlète n'y est pas
+  function grille() { if (b.source === 'coach' && !existant && !Object.keys(b.seances).length && !Object.keys(b.exceptions).length && !b.absentes.length) { b.jours = {}; marquer(); } const c = coffre.trouver(b.coach); ecranGrille(racine, b, { marquer, retour: ici, creer, sous: b.source === 'coach' ? C.duCoach(c ? String(lire(c, 'nom', '')) : P.sansNomCoach) : b.nom }); }
   const ETAPES = [etapeDepart, etapeObjectif, etapeJours, etapePhases, etapeSeances, etapeFeux, etapeRecap];
   function dessiner() {
     const coach = coffre.trouver(b.coach);

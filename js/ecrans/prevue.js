@@ -7,9 +7,9 @@ import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { ajouter, changer, ensemble, supprimer } from '../session.js';
 import { lire } from '../noyau/modele.js';
-import { statut, seanceDe, etapesDe, minuit, plusJours, etatCycle, dureeHabituelle } from '../noyau/plan.js';
+import { statut, seanceDe, etapesDe, minuit, plusJours, etatCycle, dureeHabituelle, prevuesEntre, MOMENTS } from '../noyau/plan.js';
 import { hm } from '../noyau/calculs.js';
-import { P, date, nomAct, nomPhase, mesSeances, prevuesDu, rondSource, sourceDe, titrePrevue, nomCycle, lettreAct, choixActivite, classeAct } from './plancommun.js';
+import { P, date, nomAct, nomPhase, mesSeances, prevuesDu, rondSource, sourceDe, titrePrevue, nomCycle, lettreAct, choixActivite, classeAct, mesPrevues } from './plancommun.js';
 import { choisirCoach } from './assistant.js';
 import { demarrerSeance } from './seance.js';
 import { seancePassee } from './journal.js';
@@ -61,7 +61,7 @@ export function fichePrevue(racine, id, retour, ouvrirSeance) {
       h('button.icone', { 'aria-label': V.options, on: { click: () => optionsPrevue(racine, p, ici, retour) } }, '⋯')),
     h('div.contenu',
       h('section.entete-act', { class: classeAct(act) },
-        h('span.ligne-titre', lettreAct(act), h('b.lib', nomAct(act)), h('span.petit', [date(jour, { weekday: 'long', day: 'numeric', month: 'short' }), salle ? String(lire(salle, 'nom', '')) : String(lire(p, 'lieu', ''))].filter(Boolean).join(' · '))),
+        h('span.ligne-titre', lettreAct(act), h('b.lib', nomAct(act)), h('span.petit', [[date(jour, { weekday: 'long', day: 'numeric', month: 'short' }), V.moments[/** @type {'matin'} */ (String(lire(p, 'moment', '')))]?.toLowerCase() ?? ''].filter(Boolean).join(', '), salle ? String(lire(salle, 'nom', '')) : String(lire(p, 'lieu', ''))].filter(Boolean).join(' · '))),
         h('b.titre-act', titrePrevue(p)),
         comp ? h('span.petit', [T.competition.formats[formatDe(p)], String(lire(p, 'categorie', ''))].filter(Boolean).join(' · ')) : h('span.ligne-source', rondSource(p), h('span.petit', src.long)),
         cycle && ec && h('span.petit', V.semaineDuCycle(nomCycle(cycle), Number(lire(p, 'semaine', ec.semaine)) + 1, ec.semaines, nomPhase(String((/** @type {string[]} */ (lire(cycle, 'phases', []))[Number(lire(p, 'semaine', 0))] ?? ''))))),
@@ -119,7 +119,7 @@ function copier(p, apres) {
     return [h('span.petit', V.copierAide), h('label.champ', V.jour, c),
       h('button.btn.principal', { on: { click: async () => {
         if (!c.value) return;
-        const garder = ['activite', 'titre', 'consigne', 'etapes', 'parties', 'planB', 'duree', 'effort', 'salle', 'source', 'coach', 'lieu', 'format', 'categorie', 'objectifs'];
+        const garder = ['activite', 'titre', 'consigne', 'etapes', 'parties', 'planB', 'duree', 'effort', 'salle', 'source', 'coach', 'lieu', 'format', 'categorie', 'objectifs', 'bareme', 'importance', 'moment'];
         await ajouter('prevue', { ...Object.fromEntries(garder.map(k => [k, lire(p, k)]).filter(([, v]) => v !== undefined)), jour: depuisIso(c.value) });
         fermer(); message(V.copiee); apres();
       } } }, V.copierBtn)];
@@ -146,7 +146,7 @@ export function editeurPrevue(racine, retour, o = {}) {
   const etat = {
     jour: Number(v('jour', 0)) || o.jour || minuit(Date.now()), activite: String(v('activite', 'bloc')), source: String(v('source', 'moi')), coach: String(v('coach', '')),
     titre: String(v('titre', '')), salle: String(v('salle', '')), duree: Number(v('duree', 0)), effort: Number(v('effort', 0)), consigne: String(v('consigne', '')),
-    etapes: etapesDe(p ?? { etapes: [] }).join('\n'), planB: String(v('planB', '')), repeter: 1,
+    etapes: etapesDe(p ?? { etapes: [] }).join('\n'), planB: String(v('planB', '')), repeter: 1, moment: String(v('moment', '')),
     // 1.6 : une séance neuve s'écrit en parties ; une séance en texte le reste, sauf si on la change
     parties: p ? partiesDe(p) : [], mode: /** @type {'parties'|'texte'} */ (p && !partiesDe(p).length && etapesDe(p).length ? 'texte' : 'parties')
   };
@@ -161,9 +161,11 @@ export function editeurPrevue(racine, retour, o = {}) {
       el.value = etat[k];
       return champ(lib, el);
     };
-    const jourEl = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: iso(etat.jour), 'aria-label': V.jour, on: { change: (/** @type {Event} */ e) => { const x = /** @type {HTMLInputElement} */ (e.target).value; if (x) etat.jour = depuisIso(x); } } }));
+    const jourEl = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: iso(etat.jour), 'aria-label': V.jour, on: { change: (/** @type {Event} */ e) => { const x = /** @type {HTMLInputElement} */ (e.target).value; if (x) { etat.jour = depuisIso(x); dessiner(); } } } }));
     zone.replaceChildren(...[
       champ(V.jour, jourEl),
+      // 1.9 (PR10) : seulement quand une autre séance tombe ce jour-là
+      (etat.moment || prevuesEntre(mesPrevues(), minuit(etat.jour), plusJours(minuit(etat.jour), 1)).some(x => x.id !== p?.id && !lire(x, 'sautee', false))) && h('div', { style: 'display:flex;flex-direction:column;gap:6px', 'data-nom': 'moment' }, h('span.etiquette', V.moment, h('span.petit', { style: 'font-weight:400;margin-left:6px' }, V.momentAide)), h('div.segments', { role: 'group', 'aria-label': V.moment }, ...MOMENTS.map(k => h('button', { 'aria-pressed': String(etat.moment === k), 'data-moment': k, on: { click: () => { etat.moment = etat.moment === k ? '' : k; dessiner(); } } }, V.moments[k])))),
       etat.activite !== 'tests' && choixActivite(etat.activite, a => { etat.activite = a; dessiner(); }, V.activite),
       h('div.lignes',
         h('button.ligne', { on: { click: () => choisirCoach(etat.source === 'coach' ? etat.coach : 'moi', id => { if (id === 'moi') { etat.source = 'moi'; etat.coach = ''; } else { etat.source = 'coach'; etat.coach = id; } dessiner(); }, true) } },
@@ -190,7 +192,7 @@ export function editeurPrevue(racine, retour, o = {}) {
   dessiner();
   const enregistrer = async () => {
     const valeurs = { activite: etat.activite, source: etat.source, coach: etat.source === 'coach' ? etat.coach : '', titre: etat.titre.trim(), salle: etat.salle, duree: etat.duree, effort: etat.effort,
-      consigne: etat.consigne.trim(), planB: etat.planB.trim() };
+      consigne: etat.consigne.trim(), planB: etat.planB.trim(), ...(etat.moment || (p && lire(p, 'moment', '')) ? { moment: etat.moment } : {}) };
     const parties = enTexte() ? [] : etat.parties.filter(x => x.lignes.length);
     Object.assign(valeurs, { etapes: enTexte() ? etat.etapes.split('\n').map(x => x.trim()).filter(Boolean) : enEtapes(parties), ...(parties.length || (p && partiesDe(p).length) ? { parties } : {}), ...(!valeurs.duree && parties.length ? { duree: minutesDe(parties) } : {}) });
     if (p) {
@@ -217,7 +219,7 @@ export function lignePrevue(p, seances, f) {
   const st = statut(p, seances);
   const salle = coffre.trouver(String(lire(p, 'salle', '')));
   const duree = Number(lire(p, 'duree', 0));
-  const infos = [date(Number(lire(p, 'jour', 0)), { weekday: 'short' }), salle ? String(lire(salle, 'nom', '')) : String(lire(p, 'lieu', '')), duree ? P.environ(duree) : '', lire(p, 'planB', '') ? T.cycle.planBCourt : ''].filter(Boolean);
+  const infos = [[date(Number(lire(p, 'jour', 0)), { weekday: 'short' }), V.moments[/** @type {'matin'} */ (String(lire(p, 'moment', '')))]?.toLowerCase() ?? ''].filter(Boolean).join(' '), salle ? String(lire(salle, 'nom', '')) : String(lire(p, 'lieu', '')), duree ? P.environ(duree) : '', lire(p, 'planB', '') ? T.cycle.planBCourt : ''].filter(Boolean);
   const lib = { aujourdhui: P.aujourdhuiCourt, avenir: P.prevu, sautee: P.sautee, passee: P.passee, 'en-cours': P.enCours, faite: P.fait }[st];
   return h('button.ligne-fil.prevue', { class: st, on: { click: f } },
     lettreAct(act),

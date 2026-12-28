@@ -1,6 +1,7 @@
 // Les feux verts d'un cycle (Gᴿ 1.6, toile page 32, W12 et W21) : leur texte, où ils en sont, et l'étape de l'assistant qui
 // les règle : cote (en tête, depuis le début du cycle), séances faites, douleur, test, objectif de Cap, texte ; et la règle.
 
+import { zonesProposees } from './zones.js';
 import { h, panneau } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
@@ -69,7 +70,7 @@ function panneauFeu(type, f, fini, objectifs) {
       const d = () => zone.replaceChildren(h('div.lignes', ligne(X.seancesFaites, String(v.n), () => roue(X.seancesFaites, [{ valeurs: nombres(1, 120), choix: v.n }], ([x]) => { v.n = Number(x); d(); }))), ok(() => ({ type: 'seances', n: v.n })));
       d();
     } else if (type === 'douleur') {
-      const v = f?.type === 'douleur' ? { ...f } : { zone: 'doigts', max: 2, semaines: 2 }, zones = [{ v: '', t: C.feuPartout }, ...Object.entries(T.seance.zones).map(([k, t]) => ({ v: k, t }))];
+      const v = f?.type === 'douleur' ? { ...f } : { zone: 'doigts', max: 2, semaines: 2 }, zones = [{ v: '', t: C.feuPartout }, ...zonesProposees().map(([k, t]) => ({ v: k, t }))];
       const d = () => zone.replaceChildren(h('div.lignes',
         ligne(X.zone, zones.find(z => z.v === v.zone)?.t ?? '', () => roue(X.zone, [{ valeurs: zones, choix: v.zone }], ([x]) => { v.zone = String(x); d(); })),
         ligne(X.max, `${v.max} sur 10`, () => roue(X.max, [{ valeurs: nombres(0, 6, 1, n => `${n} sur 10`), choix: v.max }], ([x]) => { v.max = Number(x); d(); })),

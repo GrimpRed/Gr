@@ -2,13 +2,15 @@
 // L'état (dernière sauvegarde, fréquence du rappel, clé présente) est lu une
 // fois à l'ouverture et tenu à jour ici, pour que l'écran Aujourd'hui reste simple.
 
+import { lireMesures } from '../noyau/mesurescsv.js';
+import { ecrire } from '../noyau/capacites.js';
 import { h, afficher, panneau, message, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
 import { lireMeta, ecrireMeta } from '../stockage/base.js';
 import * as fichiers from '../adaptateurs/fichiers.js';
 import * as theme from '../adaptateurs/theme.js';
-import { fixerCarnet, proprietaire } from '../session.js';
+import { fixerCarnet, proprietaire, ajouter, ensemble } from '../session.js';
 import { chiffrerSauvegarde, dechiffrerSauvegarde, lireEntete, resumeContenu } from '../noyau/sauvegarde.js';
 import { depuisMots, decouper, completer, reconnaitre } from '../noyau/mots.js';
 import { exporterCsv } from '../noyau/csv.js';
@@ -108,6 +110,18 @@ export async function panneauCsv() {
     h('div.rappel', { style: 'display:block;font-size:calc(13px*var(--t));line-height:1.45;padding:10px 12px' }, T.csv.attention1, h('b', T.csv.attention2), T.csv.attention3),
     h('button.btn.principal', { on: { click: async () => { fermer(); const r = await envoyer(x.nom, x.zip, 'application/zip', T.csv.titre); if (r !== 'annule') message(T.csv.pret); } } }, T.csv.exporter)
   ]);
+}
+
+/** Relire « mesures.csv » (1.9, PR21) : un aperçu, puis rien sans accord. @param {() => void} apres */
+export async function importerMesures(apres) {
+  const f = await fichiers.choisirFichier(); if (!f) return;
+  await coffre.toutOuvrir();
+  const M = T.importMesures, r = lireMesures(f.texte, coffre.liste('mesure').filter(m => m.carnet === proprietaire()));
+  if (!r) { message(M.pas, { long: true }); return; }
+  const jour = (/** @type {number} */ t) => new Date(t).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' });
+  panneau(M.titre, fermer => [h('p', { style: 'margin:0;line-height:1.45' }, h('b', M.neuves(r.neuves.length)), r.deja ? ` ${M.deja(r.deja)}` : '', r.incomprises.length ? ` ${M.incomprises(r.incomprises)}` : ''),
+    r.neuves.length > 0 && h('div', { 'data-nom': 'apercu-mesures' }, ...r.neuves.slice(0, 12).map(m => h('div.ligne-resultat', h('span', `${jour(m.date)} · ${m.test}${m.cote ? ` · ${T.seance.cotes[m.cote === 'g' ? 'gauche' : 'droite'].toLowerCase()}` : ''}`), h('b', ecrire(m.valeur, m.unite)))), r.neuves.length > 12 && h('span.petit', M.autres(r.neuves.length - 12))),
+    r.neuves.length > 0 ? h('button.btn.principal', { 'data-nom': 'ajouter-mesures', on: { click: async () => { fermer(); await ensemble(async () => { for (const m of r.neuves) await ajouter('mesure', { ...m }); }); message(M.fait(r.neuves.length)); apres(); } } }, M.ajouter(r.neuves.length)) : h('button.btn', { on: { click: fermer } }, T.fermer)]);
 }
 
 /**

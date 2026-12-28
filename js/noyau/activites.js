@@ -141,7 +141,8 @@ export function versFichier(m, trouver) {
  */
 export function traduire(m, f) {
   const cles = (/** @type {Record<string, any>} */ o) => Object.fromEntries(Object.entries(o).flatMap(([k, g]) => { const i = k.lastIndexOf('|'), a = f(k.slice(i + 1)); return a ? [[`${k.slice(0, i)}|${a}`, g]] : []; }));
-  return { ...m, jours: Object.fromEntries(Object.entries(m.jours).map(([j, l]) => [j, [...new Set(l.map(f).filter(Boolean))]])), seances: cles(m.seances), exceptions: cles(m.exceptions) };
+  const absentes = /** @type {any} */ (m).absentes;   // 1.9 (PR19)
+  return { ...m, ...(Array.isArray(absentes) ? { absentes: absentes.flatMap((/** @type {string} */ k) => { const i = k.lastIndexOf('|'), a = f(k.slice(i + 1)); return a ? [`${k.slice(0, i)}|${a}`] : []; }) } : {}), jours: Object.fromEntries(Object.entries(m.jours).map(([j, l]) => [j, [...new Set(l.map(f).filter(Boolean))]])), seances: cles(m.seances), exceptions: cles(m.exceptions) };
 }
 
 /** Les activités d'un fichier reçu, bornées : repère « a1 » à « a20 », nom court, couleur connue. @param {unknown} x @returns {Record<string, {nom: string, couleur: string}>} */

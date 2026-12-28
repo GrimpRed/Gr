@@ -10,6 +10,7 @@
 // - bilan (journal) : {horizon: 'saison', saison (année de fin), date, texte}
 // Le cycle (0.2) gagne : objectifs (id[] des objectifs qu'il sert), aConstruire, bilan.
 
+import { valeurPour } from './mesures.js';
 import { lire, estSupprime } from './modele.js';
 import { rang } from './echelles.js';
 import { compte, coteCommune, JOUR, lundi, enPourcent, essaisParRang, semainesEntre, tauxTenu } from './calculs.js';
@@ -220,8 +221,8 @@ export function etatCritere(c, o, x) {
   if (c.type === 'coche') return { atteint: Boolean(c.fait), part: c.fait ? 1 : 0, compte: c.fait ? '✓' : '', calcule: false };
   if (c.type === 'test') {
     const m = derniereMesure(c.test, x.mesures);
-    if (!m) return { atteint: false, part: 0, compte: '—', calcule: true };
-    const v = Number(lire(m, 'valeur', 0));
+    const v = m ? valeurPour(m, c.unite) : null;
+    if (v === null || !Number.isFinite(v)) return { atteint: false, part: 0, compte: '—', calcule: true };
     const ok = c.sens === 'bas' ? v <= c.cible : v >= c.cible;
     const part = ok ? 1 : c.sens === 'bas' ? (v > 0 ? Math.min(1, c.cible / v) : 0) : (c.cible > 0 ? Math.max(0, Math.min(1, v / c.cible)) : 0);
     return { atteint: ok, part, compte: String(v).replace('.', ','), calcule: true, valeur: v };
@@ -370,12 +371,13 @@ export function departSaison(cycles, maintenant = Date.now()) {
  * qui finit la semaine de l'échéance. Tout se change ensuite.
  * @param {number} semaines nombre de semaines disponibles
  * @param {{base: string, construction: string, realisation: string, decharge: string}} noms
- * @returns {LigneSaison[]}
+ * @param {number} [leger] semaines allégées juste avant (1.9 : réglable) @returns {LigneSaison[]}
  */
-export function proposerSaison(semaines, noms) {
+export function proposerSaison(semaines, noms, leger = 1) {
   const n = Math.max(0, Math.floor(semaines));
   if (n <= 0) return [];
   if (n === 1) return [{ nom: noms.decharge, phase: 'decharge', semaines: 1 }];
+  if (leger > 1 && n > leger + 2) { const l = proposerSaison(n - leger + 1, noms); l[l.length - 1].semaines = leger; return l; }
   if (n <= 3) return [{ nom: noms.construction, phase: 'construction', semaines: n - 1 }, { nom: noms.decharge, phase: 'decharge', semaines: 1 }];
   const reste = n - 1;
   const base = Math.max(1, Math.round(reste * 0.25));

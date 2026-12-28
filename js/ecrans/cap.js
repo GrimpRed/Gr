@@ -4,6 +4,11 @@
 // Fiche d'un objectif (Cap2), Nouvel objectif (Cap3, critères selon la sorte, Q264),
 // Construire la saison (Cap5, Q265 : à rebours, cycles « à construire », Q267.2 et Q267.3).
 
+import * as RV from '../noyau/rendezvous.js';
+import { choixImportance, mesDates } from './rendezvous.js';
+import { monReglage } from './reglerici.js';
+import { memeNom } from '../noyau/capacites.js';
+import { noterUneValeur } from './saisirtest.js';
 import { h, afficher, panneau, message, picto } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
@@ -418,6 +423,8 @@ function dansCombien(t) {
 
 /** Noter une valeur d'un test (une mesure, donnée de santé, D3 modifiée). @param {string} test @param {string} unite @param {() => void} apres */
 export function noterValeur(test, unite, apres) {
+  const connu = mesTests().find(x => memeNom(x.nom, test));
+  if (connu) { noterUneValeur(connu, connu.nom, () => { message(K_.mesureNotee); apres(); }); return; }
   panneau(`${test}`, fermer => {
     const v = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'text', inputmode: 'decimal', 'aria-label': `${K_.valeur}${unite ? ` (${unite})` : ''}`, placeholder: unite }));
     const d = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: iso(Date.now()), 'aria-label': T.cap.quand }));
@@ -461,7 +468,7 @@ export function editeurObjectif(racine, retour, existant, o = {}) {
     horizon: existant ? String(lire(existant, 'horizon', '')) : '',
     debut: existant ? Number(lire(existant, 'debut', 0)) : PL.minuit(Date.now()),
     sert: /** @type {string[]} */ ([...(existant ? lire(existant, 'sert', []) : [])]),
-    note: existant ? String(lire(existant, 'note', '')) : ''
+    note: existant ? String(lire(existant, 'note', '')) : '', importance: existant ? String(lire(existant, 'importance', '')) : ''
   };
   const autres = mesObjectifs().filter(x => x.id !== existant?.id && !lire(x, 'abandonne', false));
   const zone = h('div.contenu');
@@ -485,7 +492,7 @@ export function editeurObjectif(racine, retour, existant, o = {}) {
     suiteQuand.replaceChildren(
       h('div.lignes.lignes-plates', h('button.ligne', { 'data-nom': 'horizon', on: { click: () => roue(K_.horizon, [{ valeurs: [{ v: '', t: K_.horizonAuto }, ...K.HORIZONS.map(x => ({ v: x, t: nomGroupe(x) }))], choix: v.horizon }], ([x]) => { v.horizon = String(x); dessinerQuand(); }) } },
         h('span.lib', K_.horizon), h('span.val', v.horizon ? K_.horizonChoisi(nomGroupe(hz)) : K_.horizonDeduit(nomGroupe(hz))), h('span.val', '›'))),
-      h('p.petit', { style: 'margin:0' }, K_.horizonAide));
+      h('p.petit', { style: 'margin:0' }, K_.horizonAide), v.echeance ? choixImportance(v.importance, k => { v.importance = k; dessinerQuand(); }) : '');
   };
   const zoneCriteres = h('section.carte', { style: 'gap:8px', 'data-nom': 'criteres-editeur' });
 
@@ -525,7 +532,7 @@ export function editeurObjectif(racine, retour, existant, o = {}) {
   const enregistrer = async () => {
     if (!v.titre.trim()) { err.textContent = K_.titreManque; titreEl.focus(); return; }
     if (v.echeance && v.echeance < v.debut) { carteQuand.scrollIntoView({ block: 'center' }); return; }
-    const champs = { titre: v.titre.trim(), sorte: v.sorte, criteres: v.criteres, echeance: v.echeance, horizon: v.horizon, debut: v.debut, sert: v.sert, note: v.note.trim() };
+    const champs = { titre: v.titre.trim(), sorte: v.sorte, criteres: v.criteres, echeance: v.echeance, horizon: v.horizon, debut: v.debut, sert: v.sert, note: v.note.trim(), ...(v.importance ? { importance: v.importance } : {}) };
     if (existant) await changer(coffre.trouver(existant.id) ?? existant, champs);
     else await ajouter('objectif', { ...champs, atteintLe: 0, abandonne: false, auto: 0, acquis: false });
     await o.apres?.();
@@ -670,35 +677,45 @@ export function construireSaison(racine, retour, idObjectif) {
   const tete = (/** @type {...import('./dom.js').Enfant} */ ...corps) => afficher(racine, h('section.ecran', { 'data-nom': 'construire-saison' },
     h('header.entete', h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'), h('div.titres', h('h1', K_.construireTitre))), ...corps));
   if (!cible) { tete(h('div.contenu', h('section.vide', h('strong', K_.choisirObjectif), h('span', K_.aucunObjectifDate), h('button.btn.principal', { on: { click: () => editeurObjectif(racine, () => construireSaison(racine, retour)) } }, K_.nouvelTitre)))); return; }
-  const ech = Number(lire(cible, 'echeance', 0));
+  // 1.9 (PR9) : tous les grands rendez-vous d'ici la fin ; celui qu'on a choisi en est toujours un
+  const rdvs = mesDates().filter(r => r.jour > depart), parId = new Map(rdvs.map(r => [r.id, r]));
+  const choisi = { id: cible.id, jour: PL.minuit(Number(lire(cible, 'echeance', 0))) }, grands = [choisi, ...rdvs.filter(r => r.importance === 'grand' && r.jour !== choisi.jour)].sort((a, b) => a.jour - b.jour);
+  const dernier = grands[grands.length - 1];
+  const nomRdv = (/** @type {string} */ i) => parId.get(i)?.titre || (i === cible.id ? titreDe(cible) : '') || T.rendezvous.uneDate;
+  const ech = dernier.jour;
   const dispo = K.semainesJusqua(depart, ech);
   if (dispo < 1) { tete(h('div.contenu', h('section.vide', h('strong', titreDe(cible)), h('span', K_.tropCourt)))); return; }
   const noms = K_.noms;
-  /** @type {import('../noyau/cap.js').LigneSaison[]} */
-  let lignes = K.proposerSaison(dispo, noms);
+  const propose = RV.saisonVers(depart, grands, { ...noms, ...T.rendezvous.saison }, { leger: monReglage('semainesGrand'), ecart: monReglage('ecartGrands') });
+  const lignes = propose.lignes;
   const zone = h('div.contenu');
+  /** @param {string} i */
+  const importanceDe = (i) => { const el = coffre.trouver(i); if (el) panneau(nomRdv(i), fermer => [choixImportance(String(lire(el, 'importance', '')), async k => { fermer(); await changer(coffre.trouver(i) ?? el, { importance: k }); ici(cible.id); })]); };
 
   const dessiner = () => {
     const poses = K.poserSaison(lignes, depart);
     const total = lignes.reduce((n, x) => n + x.semaines, 0);
-    const autres = mesObjectifs().filter(o => o.id !== cible.id && Number(lire(o, 'echeance', 0)) && !lire(o, 'abandonne', false));
+    const autres = mesObjectifs().filter(o => !grands.some(g => g.id === o.id) && Number(lire(o, 'echeance', 0)) && !lire(o, 'abandonne', false));
     const conseils = K.conseilsSaison(lignes, depart, ech, autres);
     zone.replaceChildren(
       h('section.carte', { style: 'gap:6px' }, h('h2', K_.jusqua),
         h('div.lignes.lignes-plates', h('button.ligne', { 'data-nom': 'objectif-saison', on: { click: () => panneau(K_.choisirObjectif, fermer => [h('div.lignes', ...dates.map(o => h('button.ligne', { 'aria-pressed': String(o.id === cible.id), on: { click: () => { fermer(); ici(o.id); } } },
             h('span.losange', '◆'), h('span.lib', titreDe(o), h('span.petit', sousObjectif(o))), h('span.val', o.id === cible.id ? '✓' : '›'))))]) } },
-          h('span.losange', '◆'), h('span.lib', titreDe(cible), h('span.petit', date(ech, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }))), h('span.val', '›'))),
+          h('span.losange', '◆'), h('span.lib', titreDe(cible), h('span.petit', date(choisi.jour, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }))), h('span.val', '›')),
+          ...grands.filter(g => g.id !== cible.id).map(g => h('button.ligne', { 'data-nom': 'autre-grand', on: { click: () => importanceDe(g.id) } }, h('span.losange', '◆'), h('span.lib', nomRdv(g.id), h('span.petit', date(g.jour, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }))), h('span.val', '›')))),
+        rdvs.length > grands.length && h('button.btn', { 'data-nom': 'plus-grand', on: { click: () => panneau(T.rendezvous.autreGrand, fermer => [h('p.petit', { style: 'margin:0' }, T.rendezvous.autreGrandAide), h('div.lignes', ...rdvs.filter(r => !grands.some(g => g.id === r.id)).map(r => h('button.ligne', { on: { click: async () => { fermer(); await changer(coffre.trouver(r.id) ?? r.el, { importance: 'grand' }); if (!lire(cible, 'importance', '')) await changer(coffre.trouver(cible.id) ?? cible, { importance: 'grand' }); ici(cible.id); } } }, h('span.lib', r.titre || T.rendezvous.uneDate, h('span.petit', date(r.jour, { weekday: 'short', day: 'numeric', month: 'long' }))), h('span.val', '+'))))]) } }, T.rendezvous.plusGrand),
         h('span.petit', K_.depuis(date(depart, { weekday: 'long', day: 'numeric', month: 'long' }), apres ? nomCycle(apres) : '', dispo))),
       h('section.carte', { style: 'gap:8px', 'data-nom': 'proposition' }, h('h2', K_.proposition, h('span.petit', K_.nSemaines(total))),
         bandePhases(lignes.flatMap(x => Array(x.semaines).fill(x.phase))),
         h('div.lignes.lignes-plates', ...poses.map((x, i) => h('div.ligne.ligne-saison', { class: x.phase },
-          h('span.lib', x.nom, h('span.petit', K_.saisonDu(jourMois(x.debut), jourMois(x.fin - JOUR)))),
+          h('span.lib', x.nom, h('span.petit', K_.saisonDu(jourMois(x.debut), jourMois(x.fin - JOUR)), grands.length > 1 ? ` · ${T.rendezvous.vers(nomRdv(String(lignes[i].vers ?? cible.id)))}` : '')),
           h('button.btn.petit-btn', { 'aria-label': `${K_.moins} : ${x.nom}`, disabled: x.semaines <= 1, on: { click: () => { lignes[i].semaines--; dessiner(); } } }, '−'),
           h('b.nb-sem', String(x.semaines)),
           h('button.btn.petit-btn', { 'aria-label': `${K_.plus} : ${x.nom}`, on: { click: () => { lignes[i].semaines++; dessiner(); } } }, '+'),
           lignes.length > 1 && h('button.btn.petit-btn', { 'aria-label': `${K_.retirerLigne} : ${x.nom}`, on: { click: () => { lignes.splice(i, 1); dessiner(); } } }, '×')))),
         h('button.btn.tonal', { on: { click: () => panneau(K_.ajouterLigne, fermer => [h('div.lignes', ...(/** @type {const} */ (['base', 'construction', 'realisation', 'decharge', 'respiration'])).map(p => h('button.ligne', { on: { click: () => {
-          lignes.splice(Math.max(0, lignes.length - 1), 0, { nom: noms[p], phase: p, semaines: p === 'respiration' || p === 'decharge' ? 1 : 2 }); fermer(); dessiner(); } } }, h('span.lib', noms[p]), h('span.val', '+'))))]) } }, K_.ajouterLigne)),
+          lignes.splice(Math.max(0, lignes.length - 1), 0, { vers: lignes.at(-1)?.vers, nom: noms[p], phase: p, semaines: p === 'respiration' || p === 'decharge' ? 1 : 2 }); fermer(); dessiner(); } } }, h('span.lib', noms[p]), h('span.val', '+'))))]) } }, K_.ajouterLigne)),
+      propose.proches.length > 0 ? h('section.rappel', { 'data-nom': 'trop-proches' }, ...propose.proches.map(([a, b, n]) => h('span', T.rendezvous.proches(nomRdv(a), nomRdv(b), n)))) : '',
       conseils.length > 0 ? h('section.rappel', { 'data-nom': 'conseil-saison' }, h('b', K_.conseil),
         ...conseils.map(c => h('span', c.code === 'objectif' ? K_.conseilObjectif(titreDe(c.objectif), jourMois(Number(lire(c.objectif, 'echeance', 0))), c.semaine, noms[/** @type {'base'} */ (c.phase)] ?? c.phase) : c.code === 'depasse' ? K_.conseilDepasse(c.n) : K_.conseilManque(c.n))),
         h('span.petit', K_.conseilFin)) : '',
@@ -709,9 +726,10 @@ export function construireSaison(racine, retour, idObjectif) {
   const creer = async () => {
     const poses = K.poserSaison(lignes, depart);
     await ensemble(async () => {
-      for (const x of poses) {
-        await ajouter('cycle', { nom: K_.nomCycle(x.nom, titreDe(cible)), source: 'moi', coach: '', texteCoach: '', depart: 'zero', debut: x.debut, semaines: x.semaines,
-          phases: Array(x.semaines).fill(x.phase), jours: {}, objectif: '', objectifs: [cible.id], filRouge: '', seances: {}, exceptions: {}, feux: [], termine: 0, aConstruire: true, bilan: '' });
+      for (const [i, x] of poses.entries()) {
+        const vers = String(lignes[i].vers ?? cible.id), el = coffre.trouver(vers), sert = el?.type === 'objectif' ? [el.id] : el ? /** @type {string[]} */ (lire(el, 'objectifs', [])) : [];
+        await ajouter('cycle', { nom: K_.nomCycle(x.nom, nomRdv(vers)), source: 'moi', coach: '', texteCoach: '', depart: 'zero', debut: x.debut, semaines: x.semaines,
+          phases: Array(x.semaines).fill(x.phase), jours: {}, objectif: '', objectifs: sert, filRouge: '', seances: {}, exceptions: {}, feux: [], termine: 0, aConstruire: true, bilan: '' });
       }
     });
     message(K_.cyclesCrees(poses.length));

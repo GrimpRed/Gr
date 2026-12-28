@@ -1,6 +1,8 @@
 // Petites pièces partagées par les écrans du plan (0.2) : listes du carnet, source d'un plan
 // (initiale ronde, violet pour un coach, ocre pour moi : Q254.2), dates, pilule d'activité.
 
+import { reglage } from '../noyau/reglages.js';
+import { departsDe } from '../noyau/entrainement.js';
 import { h, picto, PICTOS } from './dom.js';
 import { T } from '../textes.js';
 import { semainesEntre } from '../noyau/calculs.js';
@@ -10,6 +12,7 @@ import { lire } from '../noyau/modele.js';
 import { genreCycle } from '../noyau/plan.js';
 import { bornes, horizonDe, lireDurees } from '../noyau/cap.js';
 import { batterie, mesuresFc } from '../noyau/capacites.js';
+import { mesuresLues } from '../noyau/mesures.js';
 import { mesFiches } from '../noyau/fiches.js';
 import { aSurveiller } from '../noyau/surveiller.js';
 import { passagesCompetition } from '../noyau/competition.js';
@@ -26,6 +29,11 @@ let gardeA = { rev: -1, v: lireAffiche(undefined) };
 export function ceQueJaffiche() { if (gardeA.rev !== coffre.revision()) gardeA = { rev: coffre.revision(), v: lireAffiche(coffre.liste('profil').find(p => p.carnet === proprietaire())) }; return gardeA.v; }
 /** @param {import('../noyau/affichage.js').Partie} k */
 export const affiche = (k) => ceQueJaffiche()[k];
+
+/** 1.9 (PR12) : « Comment tu t'entraînes ? » : 'debute', 'seul', 'coach', ou '' (jamais répondu). */
+export const monEntrainement = () => String(lire(coffre.liste('profil').find(p => p.carnet === proprietaire()) ?? /** @type {any} */ ({ champs: {} }), 'entrainement', ''));
+/** 1.9 (PR12) : ses valeurs de départ, réglées une par une. */
+export const mesDeparts = () => departsDe(coffre.liste('profil').find(p => p.carnet === proprietaire()));
 
 export const P = T.plan;
 export const C = T.cycle;
@@ -87,16 +95,20 @@ export const mesModeles = () => miens('modele');
 export const mesMinuteurs = () => miens('minuteur');
 /** 0.3 : objectifs, mesures et bilans du carnet. */
 export const mesObjectifs = () => miens('objectif');
-export const mesMesures = () => { const fc = mesTests().find(t => t.cle === 'fc'); return [...miens('mesure'), ...mesuresFc(miens('jour'), fc?.nom ?? '')]; };
+/** 1.9 (PR3) : les valeurs prêtes à lire (côté le plus faible, % du poids) ; mesMesuresBrutes : ce qui a été noté. */
+export const mesMesuresBrutes = () => miens('mesure');
+export const mesMesures = () => { const tests = mesTests(), fc = tests.find(t => t.cle === 'fc'); return [...mesuresLues(miens('mesure'), tests), ...mesuresFc(miens('jour'), fc?.nom ?? '')]; };
 /** 1.1 : batterie de tests, épisodes, exercices suivis, douleurs. */
 export const elementsTests = () => miens('test');
 export const mesTests = () => batterie(elementsTests());
 export const mesEpisodes = () => miens('episode').sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)));
 export const mesExercices = () => mesFiches(miens('fiche'), mesSeances());
+/** 1.9 (PR24) : la charge en falaise, minutes par essai, réglables. */
+export const minutesParEssai = () => { const p = coffre.liste('profil').find(x => x.carnet === proprietaire()); return { voie: reglage(p, 'chargeVoie'), bloc: reglage(p, 'chargeBloc') }; };
 export const mesDouleurs = () => miens('douleur');
 export const mesJours = () => miens('jour');
 /** La phase du cycle en cours à un instant (le premier qui la couvre). @param {number} t */
-function phaseDu(t) {
+export function phaseDu(t) {
   for (const c of mesCycles()) {
     const k = semainesEntre(Number(lire(c, 'debut', 0)), t);
     const fin = Number(lire(c, 'termine', 0));
@@ -105,7 +117,7 @@ function phaseDu(t) {
   return '';
 }
 /** « À surveiller » sur le carnet (Q269). */
-export const signaux = () => aSurveiller({ douleurs: mesDouleurs(), jours: mesJours(), seances: mesSeances(), prevues: mesPrevues(), passages: miens('passage'), hors: horsCharge(), phaseDu });
+export const signaux = () => aSurveiller({ douleurs: mesDouleurs(), jours: mesJours(), seances: mesSeances(), prevues: mesPrevues(), passages: miens('passage'), hors: horsCharge(), phaseDu, minutes: minutesParEssai() });
 /**
  * Moi, Capacités et Santé regardent toute la carrière : les autres années se déchiffrent une fois, puis l'écran
  * se redessine s'il est encore là (Q246). @param {string} repere sélecteur de l'écran @param {() => void} redessiner

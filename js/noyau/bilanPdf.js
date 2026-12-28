@@ -12,7 +12,7 @@ import { duree, hm, resume, JOUR, lundi } from './calculs.js';
 import { avancement, etatObjectif } from './cap.js';
 import { etatFeu, finCycle, plusJours } from './plan.js';
 import { ecrire, valeurs } from './capacites.js';
-import { compteLigne, compteTour, estCompetition, formatDe, tourRempli, toursDe } from './competition.js';
+import { baremeDe, compteLigne, compteTour, estCompetition, formatDe, pointsTour, tourRempli, toursDe } from './competition.js';
 import { lundiSuivant, resumer, titreEntree, titreSeance } from './memoire.js';
 import { INCLINAISONS } from './echelles.js';
 import { T } from '../textes.js';
@@ -39,13 +39,13 @@ const jma = (/** @type {number} */ x) => new Date(x).toLocaleDateString('fr-BE',
 const court = (/** @type {number} */ x) => new Date(x).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' });
 const virgule = (/** @type {number} */ x) => String(Math.round(x * 10) / 10).replace('.', ',');
 
-/** « 3 tops, 4 zones » ou « top, 32+ » : le résultat d'un tour en quelques mots. @param {import('./competition.js').Tour} tour @param {import('./competition.js').Format} f */
-export function phraseTour(tour, f) {
+/** « 3 tops, 4 zones » ou « top, 32+ » : le résultat d'un tour en quelques mots. @param {import('./competition.js').Tour} tour @param {import('./competition.js').Format} f @param {import('./competition.js').Bareme} [b] 1.9 : les points, s'il y a un barème */
+export function phraseTour(tour, f, b) {
   const K = T.competition;
   if (f === 'autre') return (tour.texte ?? '').trim();
   const c = compteTour(tour, f);
   if (f === 'voie') return tour.lignes.map((l, i) => l.top ? K.voieTop(i + 1) : l.hauteur ? K.voieHauteur(i + 1, l.hauteur) : '').filter(Boolean).join(', ');
-  return c.notees ? K.compte(c.tops, c.zones, tour.lignes.length) : '';
+  return c.notees ? K.compte(c.tops, c.zones, tour.lignes.length) + (b && b.type !== 'simple' ? ` · ${K.points(pointsTour(tour, b))}` : '') : '';
 }
 
 /**
@@ -59,7 +59,7 @@ export function documentBilan(x, o, quand = new Date()) {
   const veut = (/** @type {Partie} */ p) => o.parties.has(p);
   /** @type {BlocPdf[]} */
   const out = [];
-  const forts = x.forts.filter(m => dans(m.t) && (m.sorte !== 'test' || veut('tests')) && (m.sorte !== 'entree' || veut('notes')));
+  const forts = x.forts.filter(m => dans(m.t) && (m.sorte !== 'test' || (veut('tests') && (veut('forme') || !/ %$/.test(m.titre)))) && (m.sorte !== 'entree' || veut('notes')));
   const r = resumer({ ...x, moments: forts }, o.de, o.a);
   const cote = (/** @type {{d: string, falaise: boolean, eq: string}} */ m) => `${m.d === 'voie' ? T.seance.activites.voie : T.seance.activites.bloc}${m.falaise ? ` ${T.falaise.falaise.toLowerCase()}` : ''} ${m.eq}`;
 
@@ -85,7 +85,7 @@ export function documentBilan(x, o, quand = new Date()) {
       out.push({ t: 'sous', texte: `${T.seance.activites.competition} · ${titreSeance(s, x.trouver)}` });
       const f = formatDe(s), K = T.competition;
       out.push({ t: 'texte', texte: [jma(n(s, 'debut')), t(s, 'lieu'), t(s, 'categorie'), n(s, 'rang') ? K.rang(n(s, 'rang'), n(s, 'sur')) : ''].filter(Boolean).join(' · ') });
-      const lignes = toursDe(s).filter(tourRempli).map(u => [K.tours[u.cle], phraseTour(u, f), f === 'bloc' ? u.lignes.map((k, i) => { const c = compteLigne(k); return c.essais ? K.ligneBloc(i + 1, c.essais, c.zone, c.top) : ''; }).filter(Boolean).join(' ; ') : '']).filter(u => u[1]);
+      const lignes = toursDe(s).filter(tourRempli).map(u => [K.tours[u.cle], phraseTour(u, f, baremeDe(s)), f === 'bloc' ? u.lignes.map((k, i) => { const c = compteLigne(k); return c.essais ? K.ligneBloc(i + 1, c.essais, c.zone, c.top) : ''; }).filter(Boolean).join(' ; ') : '']).filter(u => u[1]);
       if (lignes.length) out.push({ t: 'liste', lignes: lignes.map(u => `${u[0]} : ${u[1]}${u[2] ? ` (${u[2]})` : ''}`) });
     }
   }
@@ -98,7 +98,7 @@ export function documentBilan(x, o, quand = new Date()) {
       out.push({ t: 'sous', texte: t(k, 'titre') });
       out.push({ t: 'texte', texte: [n(k, 'atteintLe') ? T.cap.atteintLe(jma(n(k, 'atteintLe'))) : T.cap.etats[e], n(k, 'echeance') ? B.echeance(jma(n(k, 'echeance'))) : T.cap.sansDate].join(' · ') });
       // un critère de test dit une valeur mesurée : il suit l'interrupteur des tests
-      const cr = av.criteres.filter(c => c.critere.type !== 'test' || veut('tests'));
+      const cr = av.criteres.filter(c => c.critere.type !== 'test' || (veut('tests') && (veut('forme') || c.critere.unite !== '%')));
       if (cr.length) out.push({ t: 'liste', lignes: cr.map(c => `${x.phraseCritere(c.critere)} : ${c.atteint ? B.atteint : c.compte && c.compte !== '—' ? c.compte : B.pasEncore}`) });
     }
     const cycles = vivants(x.cycles).filter(c => n(c, 'debut') < o.a && finCycle(c) > o.de);
@@ -108,7 +108,7 @@ export function documentBilan(x, o, quand = new Date()) {
       out.push({ t: 'sous', texte: B.cycle(t(c, 'nom') || `${T.cycle.sansNom} ${jma(n(c, 'debut'))}`) });
       out.push({ t: 'texte', texte: `${jma(n(c, 'debut'))} - ${jma(finCycle(c) - JOUR)}` });
       // 1.6 : un feu « douleur » suit la règle de la santé, un feu « test » celle des tests
-      const montres = feux.filter(f => (f.type !== 'douleur' || veut('douleurs')) && (f.type !== 'test' || veut('tests')));
+      const montres = feux.filter(f => (f.type !== 'douleur' || veut('douleurs')) && (f.type !== 'test' || (veut('tests') && (veut('forme') || f.unite !== '%'))));
       const cy = { debut: n(c, 'debut'), fin: finCycle(c), prevues: vivants(x.prevues ?? []).filter(p => t(p, 'cycle') === c.id), seances: x.seances, douleurs: x.douleurs, mesures: x.mesures };
       if (montres.length) out.push({ t: 'liste', lignes: montres.map(f => { const e = etatFeu(f, x.contexte.passages, x.trouver, Math.min(a, finCycle(c)), cy); const quoi = T.feuEcrit(f, e.texte, f.type === 'cote' && f.inclinaison ? INCLINAISONS[/** @type {'dalle'} */ (f.inclinaison)]?.nom.toLowerCase() : ''); return `${quoi} : ${e.atteint ? B.atteint : e.compte && e.compte !== '✓' ? e.compte : B.pasEncore}`; }) });
     }
@@ -116,7 +116,9 @@ export function documentBilan(x, o, quand = new Date()) {
   }
 
   if (veut('tests')) {
-    const l = x.tests.map(k => ({ k, vs: valeurs(k.nom, x.mesures).filter(v => dans(v.date)) })).filter(k => k.vs.length);
+    // 1.9 (PR3) : rapportée au poids, une valeur dit le poids ; elle n'entre en % que si la forme (poids, sommeil) est allumée
+    const kilos = !veut('forme'), noms = new Set(x.tests.filter(k => k.relatif).map(k => k.nom)), lues = kilos ? x.mesures.map(m => noms.has(t(m, 'test')) && m.champs.brut ? { ...m, champs: { ...m.champs, valeur: m.champs.brut, g: undefined, d: undefined } } : m) : x.mesures;
+    const l = x.tests.map(k => kilos && k.relatif ? { ...k, unite: k.uniteSaisie } : k).map(k => ({ k, vs: valeurs(k.nom, /** @type {Element[]} */ (lues)).filter(v => dans(v.date)) })).filter(k => k.vs.length);
     out.push({ t: 'titre', texte: B.parties.tests });
     out.push(l.length ? { t: 'table', entetes: B.colTests, parts: [3, 2, 7], lignes: l.map(({ k, vs }) => [k.nom, T.capacites.qualites[k.qualite], vs.map(v => `${ecrire(v.v, k.unite)} (${new Date(v.date).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' })})`).join(', ')]) } : { t: 'petit', texte: B.rien });
   }
@@ -128,7 +130,7 @@ export function documentBilan(x, o, quand = new Date()) {
 
   if (veut('douleurs')) {
     out.push({ t: 'titre', texte: B.parties.douleurs });
-    const zone = (/** @type {Element} */ d) => [T.seance.zones[/** @type {'dos'} */ (t(d, 'zone'))] ?? t(d, 'zone'), T.seance.cotes[/** @type {'gauche'} */ (t(d, 'cote'))]?.toLowerCase() ?? ''].filter(Boolean).join(' ');
+    const zone = (/** @type {Element} */ d) => [T.zones.precis(T.seance.zones[/** @type {'dos'} */ (t(d, 'zone'))] ?? t(d, 'zone'), t(d, 'zone'), t(d, 'detail')), T.seance.cotes[/** @type {'gauche'} */ (t(d, 'cote'))]?.toLowerCase() ?? ''].filter(Boolean).join(' ');
     const ds = vivants(x.douleurs).filter(d => dans(n(d, 'heure'))).sort((p, q) => n(p, 'heure') - n(q, 'heure'));
     if (ds.length) out.push({ t: 'table', entetes: B.colDouleurs, parts: [2, 4, 2], lignes: ds.map(d => [court(n(d, 'heure')), zone(d), lire(d, 'passee', false) ? B.passee(n(d, 'intensite')) : `${n(d, 'intensite')} / 10`]) });
     const eps = vivants(x.episodes).filter(e => n(e, 'debut') < o.a && (!n(e, 'fin') || n(e, 'fin') >= o.de));

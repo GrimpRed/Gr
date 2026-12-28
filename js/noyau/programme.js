@@ -161,8 +161,8 @@ const TITRES = /** @type {Record<string, Record<string, string>>} */ ({
 
 /**
  * La séance proposée pour un rôle : des parties, un dosage par semaine. Au plus deux exercices du thème par séance.
- * @param {string} act @param {Role} role @param {{phases: string[], niveaux: {bloc?: string|null, voie?: string|null}, theme?: Frein|'', dose?: (nom: string) => string, minutes?: number, maison?: string[]}} x
- *   dose : celle de la fiche ; minutes : la séance la plus longue possible ; maison : le matériel (« elastique », « barre »)
+ * @param {string} act @param {Role} role @param {{phases: string[], niveaux: {bloc?: string|null, voie?: string|null}, theme?: Frein|'', dose?: (nom: string) => string, minutes?: number, maison?: string[], adapte?: (nom: string) => boolean}} x
+ *   adapte : 1.9 (PR12), l'exercice est-il à son niveau (sans réponse : oui) ; dose : celle de la fiche ; minutes : la séance la plus longue possible ; maison : le matériel (« elastique », « barre »)
  * @returns {Gabarit}
  */
 export function seanceProposee(act, role, x) {
@@ -183,7 +183,7 @@ export function seanceProposee(act, role, x) {
     else l = [g(d, i - 3, doser(ph, role === 'facile' ? 3 : courte ? 3 : 4, 'volume'), { note: 'sans t\'arrêter, 5 min de repos' }), ...(role === 'volume' ? [g(d, i - 1, doser(ph, 1, 'dur'), { mode: 'essais' })] : [])];
     if (l[0].type === 'grimper' && l[1]?.type === 'grimper' && l[0].cote === l[1].cote && l[0].mode === l[1].mode) l.pop();
     if (x.theme === 'devers' && d === 'bloc') l.push(g(d, i - 4, doser(ph, 2, 'volume'), { inclinaison: 'devers', note: 'proprement' }));
-    for (const nom of (t?.[d] ?? ['Pieds silencieux']).slice(0, role === 'dur' ? 1 : 2)) l.push(ex(nom));
+    for (const nom of (t?.[d] ?? ['Pieds silencieux']).filter(n => x.adapte?.(n) ?? true).slice(0, role === 'dur' ? 1 : 2)) l.push(ex(nom));
     /** @type {Partie[]} */
     const parties = [{ sorte: 'echauffement', minutes: 20, lignes: [{ type: 'routine', nom: d === 'bloc' ? 'Échauffement bloc' : 'Échauffement voie', n: [] }] }, { sorte: 'grimpe', minutes: courte ? 45 : role === 'dur' ? 80 : 70, lignes: l }];
     if (role === 'facile') parties.push({ sorte: 'renfo', minutes: 10, lignes: [ex('Planche latérale', 'volume'), ex('Pompes', 'volume'), ...(t?.renfo ?? []).slice(0, 1).map(n => ex(n, 'volume'))] });

@@ -2,6 +2,7 @@
 // dans chacune, de la grimpe dosée, des exercices, des routines, des tests ou du texte, avec un nombre par semaine du cycle.
 // Les parties passées en argument sont changées sur place ; l'écran qui les donne enregistre, ou pas.
 
+import { ficheAdaptee, rangGrimpeur } from '../noyau/entrainement.js';
 import { h, afficher, panneau, picto } from './dom.js';
 import { T } from '../textes.js';
 import * as coffre from '../stockage/coffre.js';
@@ -50,8 +51,10 @@ export const gabaritTests = () => ({ titre: T.tests.titre, consigne: '', etapes:
  */
 export function defautDe(b, o = {}) {
   if (!b.enParties) return (act, phase) => act === 'tests' ? gabaritTests() : gabaritParDefaut(act, phase);
-  const roles = rolesDe(b.jours, b.roles);
-  return (act, _phase, jour) => act === 'tests' ? gabaritTests() : seanceProposee(act, roles[`${jour}|${act}`] ?? 'volume', { phases: b.phases, niveaux: mesNiveaux(), theme: /** @type {any} */ (b.theme), dose: doseDe, ...o });
+  // 1.9 (PR12) : « l'app propose les séances » éteint, ou le programme d'un coach : rien n'est inventé
+  if (b.vides) return (act) => act === 'tests' ? gabaritTests() : { titre: '', etapes: [] };
+  const roles = rolesDe(b.jours, b.roles), rg = rangGrimpeur(mesNiveaux()), adapte = (/** @type {string} */ n) => ficheAdaptee(mesExercices().find(f => f.nom === n)?.niveau ?? 3, rg);
+  return (act, _phase, jour) => act === 'tests' ? gabaritTests() : seanceProposee(act, roles[`${jour}|${act}`] ?? 'volume', { phases: b.phases, niveaux: mesNiveaux(), theme: /** @type {any} */ (b.theme), dose: doseDe, adapte, ...o });
 }
 
 // ---- Une séance : ses parties ----

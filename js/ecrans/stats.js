@@ -15,10 +15,11 @@ import { chargeur } from '../noyau/surveiller.js';
 import { colonneTaux, nombres, roueEnLigne } from './roue.js';
 import * as N from '../noyau/stats.js';
 import { moisSaison } from './cap.js';
-import { affiche, classeAct, date, horsCharge, mesActivites, mesCycles, mesPrevues, mesReussites, mesSeances, nomAct, nomCycle, pastilleMot, touteLaCarriere } from './plancommun.js';
+import { affiche, classeAct, date, horsCharge, minutesParEssai, mesActivites, mesCycles, mesPrevues, mesReussites, mesSeances, nomAct, nomCycle, pastilleMot, touteLaCarriere } from './plancommun.js';
 import { listeVoir } from './filtres.js';
 import { ecranNiveau } from './niveau.js';
 import { iso, depuisIso } from './prevue.js';
+import { limitesDuMoment } from './conseils.js';
 
 /** @typedef {import('../noyau/modele.js').Element} Element */
 /** @typedef {'bloc'|'voie'|'falaise'} Quoi */
@@ -48,8 +49,8 @@ const milliers = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, '\u00A
 const signe = (/** @type {number} */ v, /** @type {string} */ t) => v > 0 ? `+${t}` : v < 0 ? `−${t}` : '=';
 
 export const monProfil = () => coffre.liste('profil').find(p => p.carnet === proprietaire());
-/** Ma règle pour une discipline (Q402). @param {'bloc'|'voie'} d */
-export const maRegle = (d) => N.regleDe(monProfil(), d);
+/** Ma règle pour une discipline et un lieu (Q402 ; 1.9 : la falaise a la sienne). @param {'bloc'|'voie'} d @param {'salle'|'falaise'} [lieu] */
+export const maRegle = (d, lieu) => N.regleDe(monProfil(), d, lieu);
 
 /** Tout ce qui se calcule une fois pour toutes, tant que le coffre ne change pas. @type {{rev: number, x: any}} */
 let garde = { rev: -1, x: null };
@@ -61,10 +62,10 @@ export function analyse() {
   if (garde.rev === coffre.revision() && garde.x) return garde.x;
   const notes = N.noter(mesReussites(), coffre.trouver);
   const seances = mesSeances().filter(s => lire(s, 'fin', 0));
-  const faits = N.faits(seances, chargeur(seances, mesReussites(), horsCharge()));
+  const faits = N.faits(seances, chargeur(seances, mesReussites(), horsCharge(), minutesParEssai()));
   /** @type {Map<string, Chrono>} */
   const m = new Map();
-  const chrono = (/** @type {'bloc'|'voie'} */ d, /** @type {'salle'|'falaise'} */ lieu) => { const k = d + lieu; let c = m.get(k); if (!c) { c = N.chronologie(notes, d, lieu, maRegle(d)); m.set(k, c); } return c; };
+  const chrono = (/** @type {'bloc'|'voie'} */ d, /** @type {'salle'|'falaise'} */ lieu) => { const k = d + lieu; let c = m.get(k); if (!c) { c = N.chronologie(notes, d, lieu, maRegle(d, lieu)); m.set(k, c); } return c; };
   garde = { rev: coffre.revision(), x: { notes, faits, chrono } };
   return garde.x;
 }
@@ -122,19 +123,25 @@ function principale(x, de, a, l) {
 
 /** « Ma règle » (St3) : le résultat se voit avant d'enregistrer. @param {ReturnType<typeof analyse>} x @param {number} a @param {() => void} ici */
 export function panneauRegle(x, a, ici) {
-  const avant = { bloc: maRegle('bloc'), voie: maRegle('voie') };
+  // 1.9 (PR1) : la falaise a sa règle ; on ne montre que ce que l'athlète pratique
+  /** @typedef {'bloc'|'voie'|'falaise-voie'|'falaise-bloc'} CleRegle */
+  const lieuDe = (/** @type {CleRegle} */ k) => /** @type {'salle'|'falaise'} */ (k.startsWith('falaise') ? 'falaise' : 'salle'), disc = (/** @type {CleRegle} */ k) => /** @type {'bloc'|'voie'} */ (k.replace('falaise-', ''));
+  const dehors = (/** @type {'bloc'|'voie'} */ d) => affiche('falaise') && x.notes.some(n => n.falaise && n.d === d);
+  const cles = /** @type {CleRegle[]} */ (['bloc', 'voie', ...(dehors('voie') || affiche('falaise') && !dehors('bloc') ? ['falaise-voie'] : []), ...(dehors('bloc') ? ['falaise-bloc'] : [])]);
+  const nomRegle = (/** @type {CleRegle} */ k) => k === 'falaise-voie' ? S.falaise : k === 'falaise-bloc' ? S.blocFalaise : S[/** @type {'bloc'} */ (k)];
+  const avant = /** @type {Record<CleRegle, import('../noyau/stats.js').Regle>} */ (Object.fromEntries((/** @type {CleRegle[]} */ (['bloc', 'voie', 'falaise-voie', 'falaise-bloc'])).map(k => [k, maRegle(disc(k), lieuDe(k))])));
   const r = structuredClone(avant);
   let plateau = N.plateauDe(monProfil());
-  const cote = (/** @type {'bloc'|'voie'} */ d, /** @type {import('../noyau/stats.js').Regle} */ g) => { const c = N.chronologie(x.notes, d, 'salle', g); const k = N.connuA(c, a); return S.niveauDe(S[d], k >= 0 ? COMMUNE[d][k] : ''); };
-  const phrase = (/** @type {typeof avant} */ g) => `${cote('bloc', g.bloc)}, ${cote('voie', g.voie)}`;
+  const cote = (/** @type {CleRegle} */ q, /** @type {import('../noyau/stats.js').Regle} */ g) => { const d = disc(q), c = N.chronologie(x.notes, d, lieuDe(q), g); const k = N.connuA(c, a); return S.niveauDe(nomRegle(q), k >= 0 ? COMMUNE[d][k] : ''); };
+  const phrase = (/** @type {typeof avant} */ g) => cles.map(k => cote(k, g[k])).join(', ');
   const texteAvant = phrase(avant);
   panneau(S.regleTitre, fermer => {
     const zone = h('div.zone-regle'), boiteApercu = h('div.apercu-regle', { role: 'status', 'data-nom': 'apercu-regle' });
     const apercu = () => boiteApercu.replaceChildren(h('b', S.avecRegle(phrase(r))), h('span.petit', S.avantRegle(texteAvant)));
     const dessiner = () => {
       // 1.5.1 : des roues, plus de liste fermée ; seul l'aperçu se redessine quand on tourne
-      zone.replaceChildren(...(/** @type {const} */ (['bloc', 'voie'])).flatMap(d => [h('span.pilule-act', { class: d }, S[d]),
-        roueEnLigne(S[d], [{ valeurs: nombres(...N.REGLE_N), choix: r[d].n }, { valeurs: nombres(...N.REGLE_SEMAINES, 1, S.semCourt), choix: r[d].semaines }, colonneTaux(r[d].taux)], ([a, b, t]) => { r[d] = { n: Number(a), semaines: Number(b), taux: Number(t) }; apercu(); }, { entetes: [S.differents, S.surLes, S.auMoins], nom: `regle-${d}` })]), h('span.petit', S.tauxAide),
+      zone.replaceChildren(...cles.flatMap(d => [h('span.pilule-act', { class: d.split('-')[0] }, nomRegle(d)),
+        roueEnLigne(nomRegle(d), [{ valeurs: nombres(...N.REGLE_N), choix: r[d].n }, { valeurs: nombres(...N.REGLE_SEMAINES, 1, S.semCourt), choix: r[d].semaines }, colonneTaux(r[d].taux)], ([a, b, t]) => { r[d] = { n: Number(a), semaines: Number(b), taux: Number(t) }; apercu(); }, { entetes: [S.differents, S.surLes, S.auMoins], nom: `regle-${d}` })]), h('span.petit', S.tauxAide),
         // Q416 (Red) : au bout de combien de temps dire « plateau »
         h('span.etiquette', S.plateauApres), roueEnLigne(S.plateauApres, [{ valeurs: nombres(...N.PLATEAU_BORNES, 1, S.semaines), choix: plateau }], ([v]) => { plateau = Number(v); }, { nom: 'plateau' }), h('span.petit', S.plateauAide),
         boiteApercu);
@@ -142,12 +149,12 @@ export function panneauRegle(x, a, ici) {
     };
     dessiner();
     const garder = async () => {
-      const p = monProfil(), v = { regleNiveau: structuredClone(r), plateauSemaines: plateau };
+      const p = monProfil(), v = { regleNiveau: { ...(p ? lire(p, 'regleNiveau', /** @type {any} */ ({})) : {}), ...structuredClone(r) }, plateauSemaines: plateau };
       if (p) await changer(p, v); else await ajouter('profil', v);
       fermer(); ici(); message(S.regleGardee);
     };
     return [h('p.petit', { style: 'margin:0;line-height:1.45' }, S.regleAide), zone, h('p.petit', { style: 'margin:0' }, S.regleRecalcul),
-      h('button.btn', { on: { click: () => { r.bloc = { ...N.REGLE }; r.voie = { ...N.REGLE }; plateau = N.PLATEAU; dessiner(); } } }, S.regleDefaut), h('button.btn.principal', { on: { click: garder } }, T.enregistrer)];
+      h('button.btn', { on: { click: () => { for (const k of /** @type {CleRegle[]} */ (Object.keys(r))) r[k] = { ...(lieuDe(k) === 'falaise' ? N.REGLE_FALAISE : N.REGLE) }; plateau = N.PLATEAU; dessiner(); } } }, S.regleDefaut), h('button.btn.principal', { on: { click: garder } }, T.enregistrer)];
   });
 }
 
@@ -182,7 +189,7 @@ function carteSemaines(x, de, a, ici) {
   const finies = barres.length > 1 && (barres.at(-1)?.a ?? 0) > a ? barres.slice(0, -1) : barres;
   const moyenne = finies.reduce((s, b) => s + total(b), 0) / Math.max(1, finies.length);
   const ORDRE = ordre(), presentes = ORDRE.filter(q => barres.some(b => b.temps[q] !== undefined));
-  const r = N.regularite(x.faits, de, a), estimees = N.entre(x.faits, de, a).filter(y => !y.hors);
+  const lim = limitesDuMoment(), r = N.regularite(x.faits, de, a, lim), estimees = N.entre(x.faits, de, a).filter(y => !y.hors);
   const quand = (/** @type {typeof barres[number]} */ b) => pas === 'semaine' ? dates(b.de, b.a) : premierDuMois(date(b.de, pas === 'mois' ? { month: 'long', year: 'numeric' } : { year: 'numeric' }));
   const detail = h('p.petit.detail-barre', { role: 'status' });
   const montrer = () => { const b = barres[etat.barre]; detail.textContent = b ? S.detail(quand(b), b.n, hm(Object.values(b.temps).reduce((s, v) => s + v, 0)), milliers(Object.values(b.charge).reduce((s, v) => s + v, 0))) : S.toucheBarre; graphe.querySelectorAll('.col-stat').forEach((e, i) => e.classList.toggle('choisie', i === etat.barre)); };
@@ -192,12 +199,12 @@ function carteSemaines(x, de, a, ici) {
   montrer();
   const milieu = barres[Math.floor(barres.length / 2)];
   const axe = (/** @type {typeof barres[number]} */ b) => pas === 'semaine' ? jm(b.de) : date(b.de, pas === 'mois' ? { month: 'short', year: '2-digit' } : { year: 'numeric' });
-  return h('section.carte', { 'data-nom': 'semaines' }, tete(pas === 'semaine' ? S.mesSemaines : pas === 'mois' ? S.mesMois : S.mesAnnees, (r.collees > 0 || r.chargees > 0) && r.recente && pastilleMot('surveiller'), [...S.semainesAide, S.estimees(estimees.filter(y => y.estimee).length, estimees.length)]),
+  return h('section.carte', { 'data-nom': 'semaines' }, tete(pas === 'semaine' ? S.mesSemaines : pas === 'mois' ? S.mesMois : S.mesAnnees, (r.collees > 0 || r.chargees > 0) && r.recente && pastilleMot('surveiller'), [...S.semainesAide.slice(0, 3), S.repere(lim.habitude), S.estimees(estimees.filter(y => y.estimee).length, estimees.length)]),
     h('div.segments', { role: 'group', 'aria-label': S.mesSemaines }, ...(/** @type {const} */ (['temps', 'charge'])).map(q => h('button', { 'aria-pressed': String(k === q), on: { click: () => { etat.mesure = q; ici(); } } }, S[q]))),
     graphe, h('div.axe-stat', { 'aria-hidden': 'true' }, h('span', axe(barres[0])), barres.length > 4 && h('span', axe(milieu)), barres.length > 1 && h('span', axe(barres[barres.length - 1]))),
     h('div.legende-stat', ...presentes.map(q => h('span', h('span.carre', { class: classeAct(q) }), nomAct(q)))), detail,
     h('p.phrase-stat', S.pointilles, h('b', S.regulier(r.avec, r.total)), S.regulierFin, r.pause.jours >= 2 ? S.pause(r.pause.jours, date(r.pause.debut, new Date(r.pause.debut).getFullYear() === new Date(a).getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' })) : S.sansPause),
-    r.collees > 0 && h('p.phrase-stat', S.collees(r.collees)), r.chargees > 0 && h('p.phrase-stat', S.chargees(r.chargees)));
+    r.collees > 0 && h('p.phrase-stat', S.collees(r.collees, lim.dures)), r.chargees > 0 && h('p.phrase-stat', S.chargees(r.chargees, lim.jours)));
 }
 
 // ---- Mon plan ----
@@ -265,7 +272,8 @@ function cartesGrimpe(x, quoi, de, a, ici) {
 
   // les causes d'échec
   const q = N.causes(l), plus = Math.max(1, ...q.lignes.map(y => y[1]));
-  const causes = h('section.carte', { 'data-nom': 'causes' }, tete(S.causes, q.assez ? null : pasAssez(), S.causesAide),
+  // 1.9 : une carte vide ne se montre pas
+  const causes = q.notees > 0 && h('section.carte', { 'data-nom': 'causes' }, tete(S.causes, q.assez ? null : pasAssez(), S.causesAide),
     ...(q.assez ? q.lignes.map(([k, n]) => ligneBarre(T.bilan.causes[/** @type {'bras'} */ (k)] ?? k, n / plus * .9, String(n), '', 'large neutre')) : []), h('p.phrase-stat', (q.assez ? S.causesNotees : S.causesPeu)(q.notees, q.echecs)));
   return [...(debut || []), pyramide, ...(comment ? [comment] : []), intensite, inclinaisons, causes].filter(y => y instanceof Node);
 }
