@@ -12,7 +12,11 @@ import { aleatoire } from '../stockage/crypto.js';
  * échoue, on garde le code seul et on le dit.
  */
 export async function disponible() {
-  try { return Boolean(window.PublicKeyCredential) && window.isSecureContext; } catch { return false; }
+  try {
+    return Boolean(window.PublicKeyCredential) && window.isSecureContext;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -52,22 +56,27 @@ export async function lire(credId, selPrf) {
  */
 export async function creer() {
   const selPrf = aleatoire(32);
-  const c = /** @type {PublicKeyCredential|null} */ (await navigator.credentials.create({
-    publicKey: /** @type {any} */ ({
-      rp: { name: 'Gᴿ' },
-      user: { id: aleatoire(16), name: 'Gᴿ', displayName: 'Gᴿ' },
-      challenge: aleatoire(32),
-      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-      authenticatorSelection: { residentKey: 'required', userVerification: 'required', authenticatorAttachment: 'platform' },
-      timeout: 60000,
-      extensions: { prf: { eval: { first: selPrf } } }
+  const c = /** @type {PublicKeyCredential|null} */ (
+    await navigator.credentials.create({
+      publicKey: /** @type {any} */ ({
+        rp: { name: 'Gᴿ' },
+        user: { id: aleatoire(16), name: 'Gᴿ', displayName: 'Gᴿ' },
+        challenge: aleatoire(32),
+        pubKeyCredParams: [
+          { type: 'public-key', alg: -7 },
+          { type: 'public-key', alg: -257 }
+        ],
+        authenticatorSelection: { residentKey: 'required', userVerification: 'required', authenticatorAttachment: 'platform' },
+        timeout: 60000,
+        extensions: { prf: { eval: { first: selPrf } } }
+      })
     })
-  }));
+  );
   if (!c) return null;
   const credId = new Uint8Array(c.rawId);
   const r = /** @type {any} */ (c.getClientExtensionResults());
   if (r?.prf?.enabled === false) return null;
   // Certains téléphones ne donnent la valeur qu'à la lecture : on la redemande.
-  const sortie = sortiePrf(c) ?? await lire(credId, selPrf);
+  const sortie = sortiePrf(c) ?? (await lire(credId, selPrf));
   return sortie ? { credId, selPrf, sortie } : null;
 }

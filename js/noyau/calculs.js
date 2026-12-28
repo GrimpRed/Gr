@@ -3,22 +3,23 @@
 // cote réussie sur au moins 3 blocs différents en 4 semaines, cotes plus dures comprises.
 // 1.4 (Q402) : l'athlète règle les deux nombres, par discipline (« Ma règle »).
 
-import { lire, estSupprime } from './modele.js';
-import { rang, equivalence, COMMUNE, coteTopo } from './echelles.js';
-import { cleVoie, longueursDe, numeroDe } from './falaise.js';
 import { ARRET_COMPETITION_MS, derniereNote, dureeTours, estCompetition } from './competition.js';
+import { JOUR } from './dates.js';
+import { COMMUNE, coteTopo, equivalence, rang } from './echelles.js';
+import { cleVoie, longueursDe, numeroDe } from './falaise.js';
+import { estSupprime, lire } from './modele.js';
 
 /** @typedef {import('./modele.js').Element} Element */
 /** @typedef {import('./echelles.js').Discipline} Discipline */
+/** @typedef {'salle'|'falaise'} Lieu */
+/** @typedef {{ok: number, essais: number}} Taux */
 
-export const JOUR = 86_400_000;
-/** 1.7.1 (AC4) : les jours du calendrier entre deux instants. Un jour de changement d'heure dure 23 ou 25 h : on arrondit. @param {number} de @param {number} a */
-export const joursEntre = (de, a) => Math.round((new Date(a).setHours(0, 0, 0, 0) - new Date(de).setHours(0, 0, 0, 0)) / JOUR);
-/** Les semaines entières entre deux instants, au calendrier (négatif si `a` est avant). @param {number} de @param {number} a */
-export const semainesEntre = (de, a) => Math.floor(joursEntre(de, a) / 7);
 export const SEMAINES_CONSOLIDE = 4;
+
 export const BLOCS_CONSOLIDE = 3;
+
 export const ARRET_AUTO_MS = 3 * 3_600_000;
+
 /** Q355 (1.2) : une journée de falaise a de longues pauses. */
 export const ARRET_FALAISE_MS = 6 * 3_600_000;
 
@@ -47,7 +48,9 @@ export function hm(ms) {
 /** @param {number} ms ex. 0:42 (minutes:secondes) ou 1:05:12 */
 export function chrono(ms) {
   const s = Math.floor(ms / 1000);
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  const h = Math.floor(s / 3600),
+    m = Math.floor((s % 3600) / 60),
+    x = s % 60;
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
 }
 
@@ -58,20 +61,24 @@ export function chrono(ms) {
  * @returns {{discipline: Discipline, eq: string, falaise?: boolean}|null}
  */
 export function coteCommune(passage, trouver) {
-  if (lire(passage, 'competition', false)) {   // 1.3 (Q376) : la cote notée est déjà dans l'échelle commune
+  if (lire(passage, 'competition', false)) {
+    // 1.3 (Q376) : la cote notée est déjà dans l'échelle commune
     const dc = /** @type {Discipline} */ (lire(passage, 'discipline', 'bloc'));
     const eq = coteTopo(dc, String(lire(passage, 'cote', '')));
     return eq ? { discipline: dc, eq } : null;
   }
   const bloc = trouver(String(lire(passage, 'bloc', '')));
-  if (!bloc && lire(passage, 'falaise', false) && lire(passage, 'cote', '')) {   // 1.5.1 : compté « En gros » en falaise, la cote est celle du topo
-    const df = /** @type {Discipline} */ (lire(passage, 'discipline', 'voie')), eq = coteTopo(df, String(lire(passage, 'cote', '')));
+  // 1.5.1 : compté « En gros » en falaise, la cote est celle du topo
+  if (!bloc && lire(passage, 'falaise', false) && lire(passage, 'cote', '')) {
+    const df = /** @type {Discipline} */ (lire(passage, 'discipline', 'voie')),
+      eq = coteTopo(df, String(lire(passage, 'cote', '')));
     return eq ? { discipline: df, eq, falaise: true } : null;
   }
   if (bloc?.type === 'ligne') {
     const dl = /** @type {Discipline} */ (lire(bloc, 'discipline', 'voie'));
     // 1.5 (Q429) : dans une grande voie, la cote est celle de la longueur
-    const n = numeroDe(passage), eq = coteTopo(dl, n ? String(longueursDe(bloc)[n - 1]?.cote ?? '') : String(lire(bloc, 'niveau', '')));
+    const n = numeroDe(passage),
+      eq = coteTopo(dl, n ? String(longueursDe(bloc)[n - 1]?.cote ?? '') : String(lire(bloc, 'niveau', '')));
     return eq ? { discipline: dl, eq, falaise: true } : null;
   }
   const idSalle = String(bloc ? lire(bloc, 'salle', '') : lire(passage, 'salle', ''));
@@ -83,8 +90,6 @@ export function coteCommune(passage, trouver) {
   const eq = equivalence(lire(salle, 'echelles', /** @type {Record<string, any>} */ ({}))[d] ?? [], niveau);
   return eq ? { discipline: d, eq } : null;
 }
-
-/** @typedef {'salle'|'falaise'} Lieu */
 
 /**
  * Q354 (1.2) : une voie de falaise réussie en moulinette est notée à part ; elle ne compte ni dans le
@@ -107,7 +112,8 @@ export function resume(seance, passages, trouver) {
   let meilleure = /** @type {{eq: string, discipline: Discipline}|null} */ (null);
   for (const p of ok) {
     const c = coteCommune(p, trouver);
-    if (c && compte(p, c) && (!meilleure || rang(c.discipline, c.eq) > rang(meilleure.discipline, meilleure.eq))) meilleure = { discipline: c.discipline, eq: c.eq };
+    if (c && compte(p, c) && (!meilleure || rang(c.discipline, c.eq) > rang(meilleure.discipline, meilleure.eq)))
+      meilleure = { discipline: c.discipline, eq: c.eq };
   }
   return {
     duree: duree(seance),
@@ -120,27 +126,24 @@ export function resume(seance, passages, trouver) {
 }
 
 /**
- * Lundi 0 h (heure locale) de la semaine d'un instant.
- * @param {number} t
- */
-export function lundi(t) {
-  const d = new Date(t);
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return d.getTime();
-}
-
-/**
  * Niveau consolidé pour une discipline à une date.
  * @param {Discipline} d
  * @param {Element[]} passages  tous les passages du carnet
  * @param {(id: string) => Element|undefined} trouver
  * @param {number} [maintenant]
  * @param {Lieu} [lieu] Q352 (1.2) : la salle et la falaise ont chacune leur niveau, avec la même règle
- * @param {{n: number, semaines: number, taux?: number}} [regle] la règle de l'athlète (Q402) ; 1.5.1 : taux = réussite minimum à cette cote, en % (0 = sans)
+ * @param {{n: number, semaines: number, taux?: number}} [regle] la règle de l'athlète (Q402) ; 1.5.1 : taux = réussite minimum à cette
+ * cote, en % (0 = sans)
  * @returns {string|null} cote commune, ou null si pas assez de passages
  */
-export function niveauConsolide(d, passages, trouver, maintenant = Date.now(), lieu = 'salle', regle = { n: BLOCS_CONSOLIDE, semaines: SEMAINES_CONSOLIDE, taux: 0 }) {
+export function niveauConsolide(
+  d,
+  passages,
+  trouver,
+  maintenant = Date.now(),
+  lieu = 'salle',
+  regle = { n: BLOCS_CONSOLIDE, semaines: SEMAINES_CONSOLIDE, taux: 0 }
+) {
   const depuis = maintenant - regle.semaines * 7 * JOUR;
   /** @type {Map<string, number>} bloc → meilleur rang réussi */
   const parBloc = new Map();
@@ -160,16 +163,18 @@ export function niveauConsolide(d, passages, trouver, maintenant = Date.now(), l
   if (!regle.taux) return COMMUNE[d][rangs[regle.n - 1]] ?? null;
   // la première cote, en descendant, qui a des essais et tient le taux
   const essais = essaisParRang(passages, trouver, { discipline: d, lieu, de: depuis, a: maintenant });
-  for (let r = rangs[regle.n - 1]; r >= 0; r--) if (essais.get(r)?.essais && tauxTenu(essais.get(r), regle.taux)) return COMMUNE[d][r] ?? null;
+  for (let r = rangs[regle.n - 1]; r >= 0; r--)
+    if (essais.get(r)?.essais && tauxTenu(essais.get(r), regle.taux)) return COMMUNE[d][r] ?? null;
   return null;
 }
 
-/** @typedef {{ok: number, essais: number}} Taux */
 /**
  * 1.5.1 (Red, 25/12) : les essais et les réussites à chaque cote, sur une période. Un « sec » est un essai, pas une
  * réussite ; une cote notée sans bloc, ou « En gros », compte ici. Les réussites de compétition ne comptent pas : leurs
  * essais ratés ne sont pas dans la liste.
- * @param {Element[]} passages @param {(id: string) => Element|undefined} trouver @param {{discipline: Discipline, lieu: Lieu, de: number, a: number, garder?: (p: Element) => boolean}} x
+ * @param {Element[]} passages
+ * @param {(id: string) => Element|undefined} trouver
+ * @param {{discipline: Discipline, lieu: Lieu, de: number, a: number, garder?: (p: Element) => boolean}} x
  * @returns {Map<number, Taux>}
  */
 export function essaisParRang(passages, trouver, x) {
@@ -180,18 +185,30 @@ export function essaisParRang(passages, trouver, x) {
     if (estSupprime(p) || t < x.de || t > x.a || lire(p, 'competition', false) || (x.garder && !x.garder(p))) continue;
     const c = coteCommune(p, trouver);
     if (!c || c.discipline !== x.discipline || Boolean(c.falaise) !== (x.lieu === 'falaise') || !compte(p, c)) continue;
-    const r = rang(x.discipline, c.eq), e = m.get(r) ?? { ok: 0, essais: 0 };
-    e.essais++; if (lire(p, 'resultat') === 'ok') e.ok++;
+    const r = rang(x.discipline, c.eq),
+      e = m.get(r) ?? { ok: 0, essais: 0 };
+    e.essais++;
+    if (lire(p, 'resultat') === 'ok') e.ok++;
     m.set(r, e);
   }
   return m;
 }
-/** Le taux demandé est-il tenu ? Sans aucun essai à cette cote, il n'y a rien à reprocher. @param {Taux|undefined} e @param {number} taux en % */
-export const tauxTenu = (e, taux) => !taux || !e?.essais || Math.round(e.ok / e.essais * 100) >= taux;
+
+/**
+ * Le taux demandé est-il tenu ? Sans aucun essai à cette cote, il n'y a rien à reprocher.
+ * @param {Taux|undefined} e
+ * @param {number} taux en %
+ */
+export const tauxTenu = (e, taux) => !taux || !e?.essais || Math.round((e.ok / e.essais) * 100) >= taux;
+
 /** @param {Taux|undefined} e @returns {number|null} en % */
-export const enPourcent = (e) => e?.essais ? Math.round(e.ok / e.essais * 100) : null;
+export const enPourcent = e => (e?.essais ? Math.round((e.ok / e.essais) * 100) : null);
+
 /** Un taux lu dans une donnée : de 0 (sans) à 100. @param {unknown} v */
-export const lireTaux = (v) => { const n = Math.round(Number(v)); return n > 0 && n <= 100 ? n : 0; };
+export const lireTaux = v => {
+  const n = Math.round(Number(v));
+  return n > 0 && n <= 100 ? n : 0;
+};
 
 /**
  * Séance à arrêter d'office : plus de 3 h après le dernier passage (décision du 8/12/2026), 6 h en falaise (Q355), 8 h en compétition.
@@ -203,13 +220,18 @@ export const lireTaux = (v) => { const n = Math.round(Number(v)); return n > 0 &
  */
 export function finAutomatique(seance, passages, maintenant = Date.now()) {
   if (lire(seance, 'fin', 0)) return null;
-  if (estCompetition(seance)) { const d = derniereNote(seance); return maintenant - d > ARRET_COMPETITION_MS ? d : null; }
+  if (estCompetition(seance)) {
+    const d = derniereNote(seance);
+    return maintenant - d > ARRET_COMPETITION_MS ? d : null;
+  }
   const dernier = passages.filter(p => !estSupprime(p)).reduce((m, p) => Math.max(m, Number(lire(p, 'heure', 0))), 0);
   // 1.7.1 (AC6) : après « Reprendre la séance », on repart de ce moment-là
   return dernier && maintenant - Math.max(dernier, Number(lire(seance, 'encoreLa', 0))) > delaiArret(seance) ? dernier : null;
 }
+
 /** Le temps sans rien noter après lequel l'app arrête la séance. @param {Element} seance */
-const delaiArret = (seance) => estCompetition(seance) ? ARRET_COMPETITION_MS : lire(seance, 'falaise', false) ? ARRET_FALAISE_MS : ARRET_AUTO_MS;
+const delaiArret = seance =>
+  estCompetition(seance) ? ARRET_COMPETITION_MS : lire(seance, 'falaise', false) ? ARRET_FALAISE_MS : ARRET_AUTO_MS;
 
 /**
  * 1.7.1 (AC6) : « on a fini trop tôt » (Q72) se dit dans les heures qui suivent : deux fois le temps de l'arrêt d'office
@@ -232,16 +254,27 @@ export function aDemander(seance, passages, maintenant = Date.now()) {
   return maintenant - repere > delaiArret(seance);
 }
 
-/** Les pauses d'une séance qui finit à `fin` : aucune ne dépasse la fin. @param {Element} seance @param {number} fin @returns {Array<{debut: number, fin: number}>} */
+/**
+ * Les pauses d'une séance qui finit à `fin` : aucune ne dépasse la fin.
+ * @param {Element} seance
+ * @param {number} fin
+ * @returns {Array<{debut: number, fin: number}>}
+ */
 export function pausesJusqua(seance, fin) {
   const l = /** @type {Array<{debut: number, fin?: number}>} */ (lire(seance, 'pauses', []));
   return l.filter(p => p.debut < fin).map(p => ({ debut: p.debut, fin: Math.min(p.fin || fin, fin) }));
 }
-/** 1.7.1 (AC2) : ce qui s'écrit quand une séance finit : l'heure, et la pause encore ouverte fermée à cette heure. @param {Element} seance @param {number} [fin] */
+
+/**
+ * 1.7.1 (AC2) : ce qui s'écrit quand une séance finit : l'heure, et la pause encore ouverte fermée à cette heure.
+ * @param {Element} seance
+ * @param {number} [fin]
+ */
 export const finDe = (seance, fin = Date.now()) => ({ fin, pauses: pausesJusqua(seance, fin) });
 
 /** Le plus long qu'une séance corrigée à la main peut durer. */
 export const SEANCE_MAX_MS = 16 * 3_600_000;
+
 /**
  * 1.7.1 (AC14) : corriger les heures d'une séance. Tout ce qui est daté dedans suit : la séance entière décalée garde ses
  * écarts ; sinon, seul ce qui déborde rentre dans les nouvelles heures, sans changer l'ordre.
@@ -249,13 +282,19 @@ export const SEANCE_MAX_MS = 16 * 3_600_000;
  * @returns {{pauses: Array<{debut: number, fin: number}>, placer: (l: number[]) => number[]}}
  */
 export function deplacerSeance(seance, debut, fin) {
-  const d0 = Number(lire(seance, 'debut', 0)), f0 = Number(lire(seance, 'fin', 0)) || fin, decale = debut - d0 === fin - f0 ? debut - d0 : 0;
+  const d0 = Number(lire(seance, 'debut', 0)),
+    f0 = Number(lire(seance, 'fin', 0)) || fin,
+    decale = debut - d0 === fin - f0 ? debut - d0 : 0;
   const placer = (/** @type {number[]} */ l) => {
-    const t = l.map(x => x + decale), tard = t.filter(x => x > fin).length;
-    let avant = 0, apres = 0;
-    return t.map(x => x < debut ? Math.min(fin, debut + avant++) : x > fin ? Math.max(debut, fin - (tard - ++apres)) : x);
+    const t = l.map(x => x + decale),
+      tard = t.filter(x => x > fin).length;
+    let avant = 0,
+      apres = 0;
+    return t.map(x => (x < debut ? Math.min(fin, debut + avant++) : x > fin ? Math.max(debut, fin - (tard - ++apres)) : x));
   };
-  const pauses = pausesJusqua(seance, f0).map(p => ({ debut: Math.max(debut, p.debut + decale), fin: Math.min(fin, p.fin + decale) })).filter(p => p.debut < p.fin);
+  const pauses = pausesJusqua(seance, f0)
+    .map(p => ({ debut: Math.max(debut, p.debut + decale), fin: Math.min(fin, p.fin + decale) }))
+    .filter(p => p.debut < p.fin);
   return { pauses, placer };
 }
 
@@ -266,15 +305,20 @@ export function deplacerSeance(seance, debut, fin) {
  * @returns {{style: 'a-vue'|'flash'|'travail', essais: number, heure: number}|null}
  */
 export function premiereReussite(passages) {
-  const ps = [...passages].filter(p => !lireChamp(p, 'supprime')).sort((a, b) => Number(lireChamp(a, 'heure')) - Number(lireChamp(b, 'heure')));
+  const ps = [...passages]
+    .filter(p => !lireChamp(p, 'supprime'))
+    .sort((a, b) => Number(lireChamp(a, 'heure')) - Number(lireChamp(b, 'heure')));
   const i = ps.findIndex(p => lireChamp(p, 'resultat') === 'ok');
   if (i < 0) return null;
   const p = ps[i];
   const style = i === 0 ? (lireChamp(p, 'aVue') ? 'a-vue' : 'flash') : 'travail';
   return { style, essais: i + 1, heure: Number(lireChamp(p, 'heure')) || 0 };
 }
+
 /** @param {import('./modele.js').Element} e @param {string} c */
-function lireChamp(e, c) { return /** @type {any} */ (e.champs)[c]?.v; }
+function lireChamp(e, c) {
+  return /** @type {any} */ (e.champs)[c]?.v;
+}
 
 /**
  * M9 (20/12) : douleurs actuelles. Une douleur reste actuelle jusqu'à « encore mal ? non »
@@ -293,7 +337,14 @@ export function douleursActuelles(douleurs, maintenant = Date.now()) {
     if (parZone.has(cle)) continue;
     parZone.set(cle, d);
   }
-  return [...parZone.values()].filter(d => !suivies.has(d.id) && !lire(d, 'passee', false) && Number(lire(d, 'heure', 0)) > maintenant - 14 * JOUR && Number(lire(d, 'heure', 0)) <= maintenant)
+  return [...parZone.values()]
+    .filter(
+      d =>
+        !suivies.has(d.id) &&
+        !lire(d, 'passee', false) &&
+        Number(lire(d, 'heure', 0)) > maintenant - 14 * JOUR &&
+        Number(lire(d, 'heure', 0)) <= maintenant
+    )
     .sort((a, b) => Number(lire(b, 'intensite', 0)) - Number(lire(a, 'intensite', 0)));
 }
 
@@ -303,6 +354,7 @@ export function douleursActuelles(douleurs, maintenant = Date.now()) {
  * @param {number} [maintenant]
  */
 export function douleursARedemander(douleurs, maintenant = Date.now()) {
-  const minuit = new Date(maintenant); minuit.setHours(0, 0, 0, 0);
+  const minuit = new Date(maintenant);
+  minuit.setHours(0, 0, 0, 0);
   return douleursActuelles(douleurs, maintenant).filter(d => Number(lire(d, 'heure', 0)) < minuit.getTime());
 }

@@ -7,8 +7,11 @@ import { CLES_INTERDITES } from './fusion.js';
 /** @typedef {import('./modele.js').Element} Element */
 
 export const FORMAT_SALLE = 'gr-salle';
+
 const TYPES_PERMIS = new Set(['salle', 'secteur', 'bloc']);
+
 const CHAMPS_REFUSES = new Set(['supprime']);
+
 const ID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
 /**
@@ -34,15 +37,20 @@ export function exporterSalle(salle, secteurs, blocs) {
 export function lireSalle(texte, maintenant = Date.now()) {
   /** @type {any} */
   let d;
-  try { d = JSON.parse(texte); } catch { throw new Error('fichier illisible'); }
-  if (!d || d.format !== FORMAT_SALLE || d.version !== 1 || !Array.isArray(d.elements)) throw new Error('ce n\'est pas un fichier de salle Gᴿ');
+  try {
+    d = JSON.parse(texte);
+  } catch {
+    throw new Error('fichier illisible');
+  }
+  if (!d || d.format !== FORMAT_SALLE || d.version !== 1 || !Array.isArray(d.elements))
+    throw new Error("ce n'est pas un fichier de salle Gᴿ");
   const salles = d.elements.filter((/** @type {any} */ e) => e?.type === 'salle');
   if (salles.length !== 1) throw new Error('le fichier doit contenir une seule salle');
   const idSalle = salles[0].id;
   return d.elements.map((/** @type {any} */ e) => {
     if (!e || !TYPES_PERMIS.has(e.type) || typeof e.id !== 'string' || !ID.test(e.id)) throw new Error('élément refusé');
     if (typeof e.champs !== 'object' || e.champs === null) throw new Error('élément refusé');
-    if (e.type !== 'salle' && e.champs.salle?.v !== idSalle) throw new Error('élément d\'une autre salle');
+    if (e.type !== 'salle' && e.champs.salle?.v !== idSalle) throw new Error("élément d'une autre salle");
     /** @type {Record<string, any>} */
     const champs = {};
     for (const [k, c] of Object.entries(e.champs)) {

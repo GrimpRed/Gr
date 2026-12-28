@@ -12,10 +12,21 @@ export function wav(instants, total, duree = 0.18) {
   const n = Math.round(total * CADENCE);
   const octets = new Uint8Array(44 + n * 2);
   const v = new DataView(octets.buffer);
-  const ecrire = (/** @type {number} */ o, /** @type {string} */ t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
-  ecrire(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); ecrire(8, 'WAVEfmt '); v.setUint32(16, 16, true);
-  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, CADENCE, true); v.setUint32(28, CADENCE * 2, true);
-  v.setUint16(32, 2, true); v.setUint16(34, 16, true); ecrire(36, 'data'); v.setUint32(40, n * 2, true);
+  const ecrire = (/** @type {number} */ o, /** @type {string} */ t) => {
+    for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i));
+  };
+  ecrire(0, 'RIFF');
+  v.setUint32(4, 36 + n * 2, true);
+  ecrire(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, CADENCE, true);
+  v.setUint32(28, CADENCE * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  ecrire(36, 'data');
+  v.setUint32(40, n * 2, true);
   for (let i = 0; i < n; i++) {
     const t = i / CADENCE;
     const d = instants.find(x => t >= x && t < x + duree);

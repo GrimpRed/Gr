@@ -21,15 +21,23 @@ import { aEcrire, aLire } from './jours.js';
  */
 
 export const FORMAT_SAUVEGARDE = 'gr-sauvegarde';
+
 /** 2 (1.7.2) : les jours s'écrivent en dates ; une app plus ancienne refuse le fichier au lieu de mal le lire. */
 const VERSION = 2;
+
 const enc = new TextEncoder();
+
 const dec = new TextDecoder();
 
 /** @param {Uint8Array} o */
-const b64 = (o) => { let s = ''; for (let i = 0; i < o.length; i += 0x8000) s += String.fromCharCode(...o.subarray(i, i + 0x8000)); return btoa(s); };
+const b64 = o => {
+  let s = '';
+  for (let i = 0; i < o.length; i += 0x8000) s += String.fromCharCode(...o.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+
 /** @param {string} s */
-const deB64 = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const deB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 
 /**
  * @param {Uint8Array} entropie
@@ -39,7 +47,11 @@ async function cleDeSauvegarde(entropie, sel) {
   const base = await crypto.subtle.importKey('raw', /** @type {Uint8Array<ArrayBuffer>} */ (entropie), 'HKDF', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
     { name: 'HKDF', hash: 'SHA-256', salt: /** @type {Uint8Array<ArrayBuffer>} */ (sel), info: enc.encode('Gr sauvegarde v1') },
-    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    base,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
 }
 
 /**
@@ -54,7 +66,7 @@ async function gzip(octets, sens) {
 }
 
 /** @param {Record<string, unknown>} e */
-const entete = (e) => enc.encode(JSON.stringify([e.format, e.version, e.cree, e.compression, e.sel, e.iv]));
+const entete = e => enc.encode(JSON.stringify([e.format, e.version, e.cree, e.compression, e.sel, e.iv]));
 
 /**
  * Fabrique le texte du fichier de sauvegarde.
@@ -86,7 +98,9 @@ export function lireEntete(texte) {
     if (o?.format !== FORMAT_SAUVEGARDE || typeof o.donnees !== 'string' || typeof o.cree !== 'number') return { ok: false };
     if (o.version > VERSION) return { ok: false };
     return { ok: true, cree: o.cree, taille: texte.length };
-  } catch { return { ok: false }; }
+  } catch {
+    return { ok: false };
+  }
 }
 
 /**
@@ -102,8 +116,12 @@ export async function dechiffrerSauvegarde(entropie, texte) {
   const cle = await cleDeSauvegarde(entropie, deB64(o.sel));
   let clair;
   try {
-    clair = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64(o.iv), additionalData: entete(o) }, cle, deB64(o.donnees)));
-  } catch { throw new Error('cle'); }
+    clair = new Uint8Array(
+      await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64(o.iv), additionalData: entete(o) }, cle, deB64(o.donnees))
+    );
+  } catch {
+    throw new Error('cle');
+  }
   if (o.compression === 'gzip') clair = await gzip(clair, 'decompress');
   const c = JSON.parse(dec.decode(clair));
   if (c?.format !== 'gr-contenu' || !Array.isArray(c.elements) || typeof c.carnet !== 'string') throw new Error('format');
@@ -117,9 +135,15 @@ export async function dechiffrerSauvegarde(entropie, texte) {
  * @returns {e is Element}
  */
 export function estElement(e) {
-  return !!e && typeof e.id === 'string' && typeof e.type === 'string' && typeof e.carnet === 'string'
-    && typeof e.champs === 'object' && e.champs !== null
-    && Object.values(e.champs).every(c => !!c && typeof c === 'object' && 't' in c && typeof c.t === 'number' && typeof c.a === 'string');
+  return (
+    !!e &&
+    typeof e.id === 'string' &&
+    typeof e.type === 'string' &&
+    typeof e.carnet === 'string' &&
+    typeof e.champs === 'object' &&
+    e.champs !== null &&
+    Object.values(e.champs).every(c => !!c && typeof c === 'object' && 't' in c && typeof c.t === 'number' && typeof c.a === 'string')
+  );
 }
 
 /**
@@ -129,7 +153,13 @@ export function estElement(e) {
 export function resumeContenu(c) {
   const vivants = c.elements.filter(e => e.champs.supprime?.v !== true);
   /** @param {string} t */
-  const n = (t) => vivants.filter(e => e.type === t && (e.type === 'salle' || e.type === 'bloc' || e.carnet === c.carnet)).length;
+  const n = t => vivants.filter(e => e.type === t && (e.type === 'salle' || e.type === 'bloc' || e.carnet === c.carnet)).length;
   const seances = vivants.filter(e => e.type === 'seance' && e.carnet === c.carnet).map(e => Number(e.champs.debut?.v ?? 0));
-  return { seances: n('seance'), passages: n('passage'), salles: n('salle'), douleurs: n('douleur'), derniere: seances.length ? Math.max(...seances) : 0 };
+  return {
+    seances: n('seance'),
+    passages: n('passage'),
+    salles: n('salle'),
+    douleurs: n('douleur'),
+    derniere: seances.length ? Math.max(...seances) : 0
+  };
 }

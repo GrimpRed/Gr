@@ -1,13 +1,16 @@
 // Ce qui part avec un élément qu'on supprime (1.0.2, B21 et B22). Aucun DOM ; rien n'est écrit ici :
 // l'écran passe la liste à `supprimer` (marque « supprimé », D3), et « Annuler » remet tout.
 
-import { lire, estSupprime } from './modele.js';
+import { estSupprime, lire } from './modele.js';
 
 /** @typedef {import('./modele.js').Element} Element */
 
 /**
  * B21 : une séance part avec ses passages et ses douleurs.
- * @param {Element} seance @param {Element[]} passages @param {Element[]} douleurs @param {Element[]} [mesures] 1.1 : une journée tests part avec ses valeurs
+ * @param {Element} seance
+ * @param {Element[]} passages
+ * @param {Element[]} douleurs
+ * @param {Element[]} [mesures] 1.1 : une journée tests part avec ses valeurs
  * @param {Element[]} [suspensions] 1.5
  * @returns {Element[]} la séance en dernier
  */
@@ -24,7 +27,11 @@ export function avecSeance(seance, passages, douleurs, mesures = [], suspensions
  */
 export function avecSalle(salle, secteurs, blocs, passages, projets) {
   const vivants = (/** @type {Element[]} */ l) => l.filter(e => !estSupprime(e));
-  const desBlocs = new Set(vivants(passages).map(p => String(lire(p, 'bloc', ''))).filter(Boolean));
+  const desBlocs = new Set(
+    vivants(passages)
+      .map(p => String(lire(p, 'bloc', '')))
+      .filter(Boolean)
+  );
   const siens = vivants(blocs).filter(b => lire(b, 'salle', '') === salle.id);
   const gardes = siens.filter(b => desBlocs.has(b.id));
   const partent = siens.filter(b => !desBlocs.has(b.id));

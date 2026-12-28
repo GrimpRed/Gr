@@ -1,0 +1,83 @@
+// L'annuaire des écrans : le seul endroit par où un écran en ouvre un autre. Un écran appelle « ecrans.ficheCycle(…) » sans importer
+// le module de l'autre ; le branchement se fait une fois, dans ecrans/branchements.js. Ainsi, aucun module n'en importe un qui
+// l'importe à son tour : on peut changer un écran sans relire tous les autres. Un test vérifie qu'il ne reste aucune boucle.
+
+/**
+ * @typedef {{
+ *   ecranAtteint: typeof import('./cap/atteint.js').ecranAtteint,
+ *   construireSaison: typeof import('./cap/construiresaison.js').construireSaison,
+ *   editeurObjectif: typeof import('./cap/editeurobjectif.js').editeurObjectif,
+ *   ficheObjectif: typeof import('./cap/ficheobjectif.js').ficheObjectif,
+ *   ficheSaison: typeof import('./cap/saison.js').ficheSaison,
+ *   ecranChercher: typeof import('./carnet/chercher.js').ecranChercher,
+ *   editeurEntree: typeof import('./carnet/editeurentree.js').editeurEntree,
+ *   ficheEntree: typeof import('./carnet/entree.js').ficheEntree,
+ *   seancePassee: typeof import('./carnet/journal.js').seancePassee,
+ *   ecranMontrer: typeof import('./carnet/montrer.js').ecranMontrer,
+ *   nouvelleSeancePassee: typeof import('./carnet/nouvelleseancepassee.js').nouvelleSeancePassee,
+ *   ecranCompetition: typeof import('./competition/competition.js').ecranCompetition,
+ *   ficheCompetition: typeof import('./competition/fichecompetition.js').ficheCompetition,
+ *   ecranTours: typeof import('./competition/tours.js').ecranTours,
+ *   ecranDoigts: typeof import('./corps/doigts.js').ecranDoigts,
+ *   editeurEpisode: typeof import('./corps/episodes.js').editeurEpisode,
+ *   ficheEpisode: typeof import('./corps/episodes.js').ficheEpisode,
+ *   ecranEtat: typeof import('./corps/etat.js').ecranEtat,
+ *   ecranNoterDoigts: typeof import('./corps/noterdoigts.js').ecranNoterDoigts,
+ *   ecranSante: typeof import('./corps/sante.js').ecranSante,
+ *   assistant: typeof import('./cycle/assistant.js').assistant,
+ *   ecranDosage: typeof import('./cycle/dosage.js').ecranDosage,
+ *   ficheCycle: typeof import('./cycle/fichecycle.js').ficheCycle,
+ *   ecranFinCycle: typeof import('./cycle/fincycle.js').ecranFinCycle,
+ *   ecranGrille: typeof import('./cycle/grille.js').ecranGrille,
+ *   ecranModeles: typeof import('./cycle/modeles.js').ecranModeles,
+ *   ecranProgramme: typeof import('./cycle/programme.js').ecranProgramme,
+ *   ecranSeanceEnParties: typeof import('./cycle/seanceenparties.js').ecranSeanceEnParties,
+ *   ecranBatterie: typeof import('./data/batterie.js').ecranBatterie,
+ *   ecranCapacites: typeof import('./data/capacites.js').ecranCapacites,
+ *   ecranCoachs: typeof import('./data/coachs.js').ecranCoachs,
+ *   editeurTest: typeof import('./data/editeurtest.js').editeurTest,
+ *   ficheCoach: typeof import('./data/fichecoach.js').ficheCoach,
+ *   ficheTest: typeof import('./data/fichetest.js').ficheTest,
+ *   ecranNiveau: typeof import('./data/niveau.js').ecranNiveau,
+ *   ecranStats: typeof import('./data/stats.js').ecranStats,
+ *   ecranTests: typeof import('./data/tests.js').ecranTests,
+ *   creerCle: typeof import('./depart/secours.js').creerCle,
+ *   revoirCle: typeof import('./depart/secours.js').revoirCle,
+ *   ficheBloc: typeof import('./lieux/bloc.js').ficheBloc,
+ *   ficheLigne: typeof import('./lieux/ficheligne.js').ficheLigne,
+ *   ecranGrandeVoie: typeof import('./lieux/grandevoie.js').ecranGrandeVoie,
+ *   ecranModifierSalle: typeof import('./lieux/modifiersalle.js').ecranModifierSalle,
+ *   modifierSite: typeof import('./lieux/modifiersite.js').modifierSite,
+ *   nouvelleSalle: typeof import('./lieux/nouvellesalle.js').nouvelleSalle,
+ *   ficheSalle: typeof import('./lieux/salle.js').ficheSalle,
+ *   ecranSeanceFalaise: typeof import('./lieux/seancefalaise.js').ecranSeanceFalaise,
+ *   ficheSite: typeof import('./lieux/site.js').ficheSite,
+ *   ecranActivites: typeof import('./outils/activites.js').ecranActivites,
+ *   ecranAffiche: typeof import('./outils/affiche.js').ecranAffiche,
+ *   ecranAide: typeof import('./outils/aide.js').ecranAide,
+ *   ecranBibliotheque: typeof import('./outils/bibliotheque.js').ecranBibliotheque,
+ *   editeurFiche: typeof import('./outils/editeurfiche.js').editeurFiche,
+ *   ecranFiche: typeof import('./outils/fiche.js').ecranFiche,
+ *   afficherReglages: typeof import('./outils/reglages.js').afficherReglages,
+ *   ecranRepriseGrimpe: typeof import('./outils/reprisegrimpe.js').ecranRepriseGrimpe,
+ *   ecranRoutine: typeof import('./outils/routine.js').ecranRoutine,
+ *   ecranResume: typeof import('./outils/sauvegarde.js').ecranResume,
+ *   ouvrirSauvegarde: typeof import('./outils/sauvegarde.js').ouvrirSauvegarde,
+ *   ecranAppliquer: typeof import('./plan/appliquerreco.js').ecranAppliquer,
+ *   editeurPrevue: typeof import('./plan/editeurprevue.js').editeurPrevue,
+ *   ecranJournal: typeof import('./plan/journalrecos.js').ecranJournal,
+ *   fichePrevue: typeof import('./plan/prevue.js').fichePrevue,
+ *   ecranBilan: typeof import('./seance/bilan.js').ecranBilan,
+ *   demarrerSeance: typeof import('./seance/demarrer.js').demarrerSeance,
+ *   ecranMinuteur: typeof import('./seance/minuteur.js').ecranMinuteur,
+ *   ecranEnMarche: typeof import('./seance/minuteurenmarche.js').ecranEnMarche,
+ *   ecranSeance: typeof import('./seance/seance.js').ecranSeance,
+ * }} Ecrans
+ */
+
+export const ecrans = /** @type {Ecrans} */ ({});
+
+/** @param {Ecrans} tous */
+export function brancher(tous) {
+  Object.assign(ecrans, tous);
+}

@@ -1,0 +1,132 @@
+// Le minuteur en marche, en très grand.
+
+import { duree as dureeSeance, hm } from '../../noyau/calculs.js';
+import { ecouleMs, mmss } from '../../noyau/minuteur.js';
+import { seanceEnCours } from '../../session.js';
+import { T } from '../../textes.js';
+import { afficher, h } from '../commun/dom.js';
+import { anneau, rangee } from '../commun/lumieres.js';
+import { nomAct } from '../commun/mesdonnees.js';
+import { enArret, S, ticMinuteur } from './intervalles.js';
+
+/** @typedef {import('./minuteur.js').Mode} Mode */
+
+const M = T.minuteur;
+
+/**
+ * En marche : l'anneau de lumières, et le chiffre seul, géant, quand le téléphone est couché. Sans calcul à faire :
+ * travail ou pause, quelle série, ce qui vient ensuite.
+ * @param {HTMLElement} racine
+ * @param {{mode: Mode, quitter: () => void, demarrer: () => void, annuler: () => void, ici: () => void, activite?: string}} o
+ */
+export function ecranEnMarche(racine, o) {
+  const chronoIci = o.mode === 'chrono',
+    inter = o.mode === 'intervalles',
+    pause = enArret(chronoIci ? S.chrono : S.marche),
+    n = chronoIci ? 60 : 40;
+  const s = seanceEnCours(),
+    a = anneau(n),
+    l = rangee(n),
+    chiffres = h('b.chiffres-marche', { role: 'timer' }),
+    mot = h('b.mot-marche'),
+    sous = h('span.sous-marche');
+  const nbSeries = inter ? S.inter.series : 0,
+    traits =
+      inter && nbSeries <= 12
+        ? h('span.traits-series', { 'aria-hidden': 'true' }, ...Array.from({ length: nbSeries }, () => h('i')))
+        : null;
+  const gauche = h('button.btn.arreter-marche', { on: { click: o.annuler } }, chronoIci ? M.remettre : M.arreter),
+    droite = h('button.btn.principal', { on: { click: o.demarrer } }, pause ? M.reprendre : M.pause);
+  const nom = chronoIci ? M.modes.chrono : inter ? S.inter.nom || M.modes.intervalles : S.nomMin || M.modes.minuteur;
+  const ecrireTemps = (/** @type {string} */ t) => {
+    if (chiffres.textContent === t) return;
+    chiffres.textContent = t;
+    chiffres.style.setProperty('--l', String(t.length <= 4 ? 2.3 : t.length === 5 ? 2.9 : 4.1));
+  };
+  /** @type {number|undefined} */
+  let minuterie;
+  const fini = () => {
+    // tout se rallume en vert : on lit de loin que c'est fini
+    clearInterval(minuterie);
+    ecrireTemps('0:00');
+    mot.textContent = M.fini;
+    mot.className = 'mot-marche fini';
+    sous.textContent = inter ? M.seriesFaites(nbSeries) : '';
+    a.verte();
+    l.verte();
+    gauche.textContent = T.fermer;
+    droite.textContent = M.recommencer;
+  };
+  const maj = () => {
+    if (!chiffres.isConnected) {
+      clearInterval(minuterie);
+      return;
+    }
+    if (chronoIci) {
+      const ms = S.chrono ? ecouleMs(S.chrono, Date.now()) : 0,
+        sec = Math.floor(ms / 1000);
+      ecrireTemps(mmss(sec));
+      a.fait(sec % 60);
+      l.fait((sec % 60) / 60);
+      mot.textContent = pause ? T.seance.enPauseLib : '';
+      sous.textContent = pause ? `${mmss(sec)},${Math.floor(ms / 100) % 10}` : M.chronoAide;
+      return;
+    }
+    ticMinuteur();
+    const e = S.dernier && S.actif ? S.dernier : null;
+    if (!e) {
+      fini();
+      return;
+    }
+    ecrireTemps(mmss(e.reste));
+    const p = e.duree ? e.reste / e.duree : 0;
+    a.reste(p);
+    l.reste(p);
+    mot.textContent = pause ? T.seance.enPauseLib : inter ? (e.phase === 'pause' ? M.pauseLib : M.travail) : '';
+    mot.className = `mot-marche ${e.phase === 'pause' ? 'pause' : ''}`;
+    if (inter) {
+      sous.textContent = M.ensuite(
+        e.serie,
+        nbSeries,
+        e.phase === 'travail'
+          ? e.serie < nbSeries && S.inter.pause
+            ? M.dePause(mmss(S.inter.pause))
+            : e.serie < nbSeries
+              ? M.deTravail(mmss(S.inter.travail))
+              : M.cestFini
+          : M.deTravail(mmss(S.inter.travail))
+      );
+      [...(traits?.children ?? [])].forEach((x, i) => x.classList.toggle('fait', i < e.serie));
+    } else sous.textContent = M.sur(mmss(S.min));
+  };
+  afficher(
+    racine,
+    h(
+      'section.ecran.nuit.en-marche',
+      { 'data-ecran': `minuteur-marche:${o.mode}` },
+      h(
+        'header.entete.tete-marche',
+        h('button.icone', { 'aria-label': T.retour, on: { click: o.quitter } }, '‹'),
+        h(
+          'div.titres',
+          h('h1', nom),
+          h(
+            'span.sous-titre',
+            [
+              nom === M.modes[o.mode] ? '' : M.modes[o.mode].toLowerCase(),
+              s ? `${o.activite ? nomAct(o.activite).toLowerCase() : M.seance} · ${hm(dureeSeance(s))}` : ''
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          )
+        )
+      ),
+      h('div.phase-marche', mot, traits, sous),
+      h('div.cadran-marche', a.el, chiffres),
+      l.el,
+      h('div.boutons-marche', gauche, droite)
+    )
+  );
+  maj();
+  minuterie = window.setInterval(maj, 200);
+}

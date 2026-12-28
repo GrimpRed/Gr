@@ -16,12 +16,12 @@
 // - les passages sans date sont rattachés à leur bloc, sans séance, et ignorés des calculs (Q168 = C) ;
 // - 1.1 : exercices suivis (état, jours faits), favoris et fiches à soi → fiches de la bibliothèque.
 
+import { FICHES } from './bibliotheque.js';
+import { joursEntre, semainesEntre } from './dates.js';
+import { COMMUNE, COULEURS, niveauxDuModele } from './echelles.js';
+import { normal } from './fiches.js';
 import { creer } from './modele.js';
 import { cleException } from './plan.js';
-import { FICHES } from './bibliotheque.js';
-import { normal } from './fiches.js';
-import { COMMUNE, COULEURS, niveauxDuModele } from './echelles.js';
-import { joursEntre, semainesEntre } from './calculs.js';
 
 /** @typedef {import('./modele.js').Element} Element */
 /** @typedef {import('./modele.js').TypeElement} TypeElement */
@@ -29,6 +29,7 @@ import { joursEntre, semainesEntre } from './calculs.js';
 /** @typedef {import('./echelles.js').Niveau} Niveau */
 
 export const FORMAT_GRIMPE = 'grimpe-export';
+
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 
 /**
@@ -41,7 +42,9 @@ export function lireGrimpe(texte) {
   try {
     const o = JSON.parse(texte);
     return o && o.format === FORMAT_GRIMPE && o.doc && typeof o.doc === 'object' ? o : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -56,31 +59,57 @@ export function carnetsGrimpe(obj) {
   const cleDe = (/** @type {any} */ doc, /** @type {string} */ id) => String(doc?.profil?.id || id || 'c1');
   const coach = Boolean(a && a.role === 'coach');
   const premier = infos(actif);
-  const out = [{ cle: cleDe(obj.doc, actif), prenom: String(obj.doc?.profil?.prenom || premier.prenom || ''), moi: !coach || Boolean(premier.moi), doc: obj.doc, programme: Array.isArray(obj.programme) ? obj.programme : null }];
-  if (a) for (const c of obj.carnets) {
-    if (!c || !c.doc || c.id === actif) continue;
-    const i = infos(c.id);
-    out.push({ cle: cleDe(c.doc, c.id), prenom: String(c.doc?.profil?.prenom || i.prenom || ''), moi: Boolean(i.moi), doc: c.doc, programme: null });
-  }
+  const out = [
+    {
+      cle: cleDe(obj.doc, actif),
+      prenom: String(obj.doc?.profil?.prenom || premier.prenom || ''),
+      moi: !coach || Boolean(premier.moi),
+      doc: obj.doc,
+      programme: Array.isArray(obj.programme) ? obj.programme : null
+    }
+  ];
+  if (a)
+    for (const c of obj.carnets) {
+      if (!c || !c.doc || c.id === actif) continue;
+      const i = infos(c.id);
+      out.push({
+        cle: cleDe(c.doc, c.id),
+        prenom: String(c.doc?.profil?.prenom || i.prenom || ''),
+        moi: Boolean(i.moi),
+        doc: c.doc,
+        programme: null
+      });
+    }
   return out;
 }
 
 /** Le fichier vient-il d'un coach (rôle coach dans l'annuaire) ? @param {any} obj */
-export const estFichierCoach = (obj) => Boolean(obj.annuaire && obj.annuaire.role === 'coach');
+export const estFichierCoach = obj => Boolean(obj.annuaire && obj.annuaire.role === 'coach');
 
 // --- Vocabulaires ---
-
 /** @param {string} iso @returns {number} minuit local */
 export function deIso(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime() : 0;
 }
+
 /** @param {number} t */
-const minuit = (t) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+const minuit = t => {
+  const d = new Date(t);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+};
+
 /** @param {number} t @param {number} n */
-const plusJours = (t, n) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime(); };
+const plusJours = (t, n) => {
+  const d = new Date(t);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime();
+};
+
 /** @param {number} t */
-const lundiDe = (t) => { const d = new Date(t); return plusJours(minuit(t), -((d.getDay() + 6) % 7)); };
+const lundiDe = t => {
+  const d = new Date(t);
+  return plusJours(minuit(t), -((d.getDay() + 6) % 7));
+};
 
 /**
  * Cotation de Grimpe → échelle commune de GrimpRed (« 5b+ » → « 5b », « 2 » → « 3 », au-delà de la liste → le plus haut).
@@ -106,6 +135,7 @@ export function coteCommune(d, cot) {
 
 /** @type {Record<string, Discipline>} */
 const DISC = { Bloc: 'bloc', Voie: 'voie' };
+
 /** @param {string} a @returns {'bloc'|'voie'|'maison'|'course'|''} */
 export function activiteDe(a) {
   if (a === 'Bloc') return 'bloc';
@@ -114,6 +144,7 @@ export function activiteDe(a) {
   if (a === 'Maison' || a === 'Repos actif' || a === 'Autre sport' || a === 'Autre') return 'maison';
   return '';
 }
+
 /** @param {string} p */
 export function inclinaisonDe(p) {
   if (p === 'Dalle') return 'dalle';
@@ -121,21 +152,60 @@ export function inclinaisonDe(p) {
   if (['Léger dévers', 'Dévers', 'Surplomb', 'Fort dévers'].includes(p)) return 'devers';
   return 'vertical';
 }
+
 /** @type {Record<string, [string, string]>} couleur de Grimpe → [couleur GrimpRed, nuance] */
 const TEINTES = {
-  'Rouge': ['rouge', ''], 'Corail': ['rouge', 'claire'], 'Framboise': ['rouge', 'foncee'], 'Bordeaux': ['rouge', 'foncee'],
-  'Rose': ['rose', ''], 'Rose pâle': ['rose', 'claire'], 'Fuchsia': ['rose', 'foncee'],
-  'Orange': ['orange', ''], 'Abricot': ['orange', 'claire'], 'Saumon': ['orange', 'claire'], 'Orange foncé': ['orange', 'foncee'],
-  'Jaune': ['jaune', ''], 'Jaune pâle': ['jaune', 'claire'], 'Jaune fluo': ['jaune', ''], 'Moutarde': ['jaune', 'foncee'],
-  'Vert': ['vert', ''], 'Vert clair': ['vert', 'claire'], 'Vert pomme': ['vert', 'claire'], 'Vert foncé': ['vert', 'foncee'], 'Kaki': ['vert', 'foncee'],
-  'Turquoise': ['bleu', 'claire'], 'Menthe': ['vert', 'claire'], 'Pétrole': ['bleu', 'foncee'],
-  'Bleu': ['bleu', ''], 'Bleu clair': ['bleu', 'claire'], 'Bleu ciel': ['bleu', 'claire'], 'Bleu roi': ['bleu', ''], 'Bleu foncé': ['bleu', 'foncee'],
-  'Violet': ['violet', ''], 'Mauve': ['violet', 'claire'], 'Lilas': ['violet', 'claire'], 'Prune': ['violet', 'foncee'],
-  'Marron': ['orange', 'foncee'], 'Caramel': ['orange', 'foncee'], 'Chocolat': ['orange', 'foncee'], 'Beige': ['blanc', 'foncee'],
-  'Gris': ['blanc', 'foncee'], 'Gris clair': ['blanc', 'foncee'], 'Anthracite': ['noir', 'claire'], 'Noir': ['noir', ''], 'Blanc': ['blanc', ''], 'Crème': ['blanc', '']
+  'Rouge': ['rouge', ''],
+  'Corail': ['rouge', 'claire'],
+  'Framboise': ['rouge', 'foncee'],
+  'Bordeaux': ['rouge', 'foncee'],
+  'Rose': ['rose', ''],
+  'Rose pâle': ['rose', 'claire'],
+  'Fuchsia': ['rose', 'foncee'],
+  'Orange': ['orange', ''],
+  'Abricot': ['orange', 'claire'],
+  'Saumon': ['orange', 'claire'],
+  'Orange foncé': ['orange', 'foncee'],
+  'Jaune': ['jaune', ''],
+  'Jaune pâle': ['jaune', 'claire'],
+  'Jaune fluo': ['jaune', ''],
+  'Moutarde': ['jaune', 'foncee'],
+  'Vert': ['vert', ''],
+  'Vert clair': ['vert', 'claire'],
+  'Vert pomme': ['vert', 'claire'],
+  'Vert foncé': ['vert', 'foncee'],
+  'Kaki': ['vert', 'foncee'],
+  'Turquoise': ['bleu', 'claire'],
+  'Menthe': ['vert', 'claire'],
+  'Pétrole': ['bleu', 'foncee'],
+  'Bleu': ['bleu', ''],
+  'Bleu clair': ['bleu', 'claire'],
+  'Bleu ciel': ['bleu', 'claire'],
+  'Bleu roi': ['bleu', ''],
+  'Bleu foncé': ['bleu', 'foncee'],
+  'Violet': ['violet', ''],
+  'Mauve': ['violet', 'claire'],
+  'Lilas': ['violet', 'claire'],
+  'Prune': ['violet', 'foncee'],
+  'Marron': ['orange', 'foncee'],
+  'Caramel': ['orange', 'foncee'],
+  'Chocolat': ['orange', 'foncee'],
+  'Beige': ['blanc', 'foncee'],
+  'Gris': ['blanc', 'foncee'],
+  'Gris clair': ['blanc', 'foncee'],
+  'Anthracite': ['noir', 'claire'],
+  'Noir': ['noir', ''],
+  'Blanc': ['blanc', ''],
+  'Crème': ['blanc', '']
 };
+
 /** @param {string} hex */
-const rgb = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); const n = m ? parseInt(m[1], 16) : 0; return [n >> 16, (n >> 8) & 255, n & 255]; };
+const rgb = hex => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  const n = m ? parseInt(m[1], 16) : 0;
+  return [n >> 16, (n >> 8) & 255, n & 255];
+};
+
 /**
  * Couleur de prise de Grimpe (nom de la palette, ou couleur propre à la salle) → [couleur, nuance].
  * @param {string} nom @param {any} salle
@@ -146,16 +216,44 @@ export function teinteDe(nom, salle) {
   const perso = (salle?.couleurs || []).find((/** @type {any} */ c) => c.nom === nom);
   if (!perso) return ['blanc', ''];
   const [r, g, b] = rgb(perso.hex);
-  let mieux = 'blanc', d0 = Infinity;
-  for (const [k, c] of Object.entries(COULEURS)) { const [r2, g2, b2] = rgb(c.fond); const d = (r - r2) ** 2 + (g - g2) ** 2 + (b - b2) ** 2; if (d < d0) { d0 = d; mieux = k; } }
+  let mieux = 'blanc',
+    d0 = Infinity;
+  for (const [k, c] of Object.entries(COULEURS)) {
+    const [r2, g2, b2] = rgb(c.fond);
+    const d = (r - r2) ** 2 + (g - g2) ** 2 + (b - b2) ** 2;
+    if (d < d0) {
+      d0 = d;
+      mieux = k;
+    }
+  }
   return [mieux, ''];
 }
+
 /** @type {Record<string, string>} */
-const ZONES = { 'Doigts': 'doigts', 'Poignet': 'poignet', 'Coude': 'coude', 'Coudes': 'coude', 'Épaule': 'epaule', 'Épaules': 'epaule', 'Dos': 'dos', 'Genou': 'genou' };
+const ZONES = {
+  'Doigts': 'doigts',
+  'Poignet': 'poignet',
+  'Coude': 'coude',
+  'Coudes': 'coude',
+  'Épaule': 'epaule',
+  'Épaules': 'epaule',
+  'Dos': 'dos',
+  'Genou': 'genou'
+};
+
 /** @type {Record<string, string>} */
-const CAUSES = { 'Lecture': 'technique', 'Pieds': 'technique', 'Placement ou gainage': 'technique', 'Force': 'bras', 'Endurance': 'bras', 'Peur': 'tete' };
+const CAUSES = {
+  'Lecture': 'technique',
+  'Pieds': 'technique',
+  'Placement ou gainage': 'technique',
+  'Force': 'bras',
+  'Endurance': 'bras',
+  'Peur': 'tete'
+};
+
 /** @type {Record<string, string>} rôle d'un jour dans un bloc de Grimpe → activité */
 export const ROLES = { voie: 'voie', dure: 'bloc', volume: 'bloc', bloc: 'bloc', course: 'course', prevention: 'maison', maison: 'maison' };
+
 const PHASES = new Set(['respiration', 'base', 'construction', 'realisation', 'decharge']);
 
 /**
@@ -183,30 +281,51 @@ export function echelleDe(salle, d) {
  * @param {string} contenu @param {string} defaut
  */
 export function lireContenu(contenu, defaut) {
-  let titre = '', dansB = false;
+  let titre = '',
+    dansB = false;
   /** @type {string[]} */ const consignes = [];
   /** @type {string[]} */ const etapes = [];
   /** @type {string[]} */ const planB = [];
-  const propre = (/** @type {string} */ l) => l.replace(/\{[^}]*\}/g, '').replace(/\s+/g, ' ').trim();
+  const propre = (/** @type {string} */ l) =>
+    l
+      .replace(/\{[^}]*\}/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
   for (const brut of String(contenu || '').split('\n')) {
     const l = brut.trim();
     if (!l) continue;
     if (l.startsWith('## ')) {
-      if (/remplacement|plan b|sans partenaire|pas de partenaire/i.test(l)) { dansB = true; continue; }
+      if (/remplacement|plan b|sans partenaire|pas de partenaire/i.test(l)) {
+        dansB = true;
+        continue;
+      }
       if (!titre) titre = propre(l.slice(3));
-      dansB = false; continue;
+      dansB = false;
+      continue;
     }
     const texte = propre(l.replace(/^[>!]\s*/, ''));
     if (!texte) continue;
-    if (dansB) { planB.push(texte); continue; }
-    if (l.startsWith('!')) { if (consignes.length < 2) consignes.push(texte); continue; }
+    if (dansB) {
+      planB.push(texte);
+      continue;
+    }
+    if (l.startsWith('!')) {
+      if (consignes.length < 2) consignes.push(texte);
+      continue;
+    }
     etapes.push(texte);
   }
   return { titre: titre || defaut, consigne: consignes.join(' '), etapes, planB: planB.join('\n') };
 }
 
 /** Mesures de Grimpe → tests de Gᴿ (nom et unité). */
-export const TESTS_GRIMPE = /** @type {const} */ ({ planche: ['Planche', 's'], course: ['Course continue', 'min'], tractions: ['Tractions', ''], genou: ['Genou contre le mur', 'cm'], squat: ['Squat profond', 's'] });
+export const TESTS_GRIMPE = /** @type {const} */ ({
+  planche: ['Planche', 's'],
+  course: ['Course continue', 'min'],
+  tractions: ['Tractions', ''],
+  genou: ['Genou contre le mur', 'cm'],
+  squat: ['Squat profond', 's']
+});
 
 /**
  * Le carnet de l'athlète dans le fichier (Q231 : athlète seul) : celui marqué « moi », sinon celui
@@ -221,20 +340,35 @@ export function carnetAthlete(obj) {
 
 /**
  * @typedef {{seances: number, passages: number, salles: number, blocs: number, douleurs: number, mesures: number, prevues: number, cycles: number,
- *   objectifs: number, sansDate: number, autres: number, exercices: number, prenom: string, premiere: number, derniere: number, sautees: number, formes: number}} ResumeGrimpe
+ * objectifs: number, sansDate: number, autres: number, exercices: number, prenom: string, premiere: number, derniere: number, sautees:
+ * number, formes: number}} ResumeGrimpe
  */
 
 /** Raisons d'une séance sautée dans Grimpe → puces de Gᴿ (Q297). @type {Record<string, string>} */
-export const RAISONS = { '': '', Fatigue: 'Fatigue', Douleur: 'Douleur', 'Pas le temps': 'Temps', Temps: 'Temps', 'Pas de partenaire': 'Pas de partenaire', Partenaire: 'Pas de partenaire', Autre: 'Autre' };
+export const RAISONS = {
+  '': '',
+  Fatigue: 'Fatigue',
+  Douleur: 'Douleur',
+  'Pas le temps': 'Temps',
+  Temps: 'Temps',
+  'Pas de partenaire': 'Pas de partenaire',
+  Partenaire: 'Pas de partenaire',
+  Autre: 'Autre'
+};
 
 /** Heure locale → AAAA-MM-JJ (clé de Mon jour). @param {number} t */
-function isoLocal(t) { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function isoLocal(t) {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 /** Titre d'un grand objectif sans texte (1.0.1, F4) : « Bloc 6B », « Voie 6a ». @param {any} g */
 export function titreObjectif(g) {
   const cb = g?.bloc?.cot || (typeof g?.bloc === 'string' ? g.bloc : '');
   const cv = g?.voie?.cot || (typeof g?.voie === 'string' ? g.voie : '');
-  return [cb ? `Bloc ${coteCommune('bloc', cb) || cb}` : '', cv ? `Voie ${coteCommune('voie', cv) || cv}` : ''].filter(Boolean).join(' et ');
+  return [cb ? `Bloc ${coteCommune('bloc', cb) || cb}` : '', cv ? `Voie ${coteCommune('voie', cv) || cv}` : '']
+    .filter(Boolean)
+    .join(' et ');
 }
 
 /** L'objectif écrit d'un bloc construit (1.0.1, F2). @param {any} b */
@@ -242,7 +376,9 @@ export function objectifBloc(b) {
   const o = b?.plan?.objectif;
   const d = o && DISC[o.disc];
   const obj = d && o.cot ? `${d === 'voie' ? 'Voie' : 'Bloc'} ${coteCommune(d, o.cot) || o.cot}` : '';
-  const sec = (b?.plan?.secondaires || []).filter((/** @type {any} */ x) => x && x.niveau).map((/** @type {any} */ x) => `${x.type === 'devers' ? 'dévers' : String(x.type || '')} en ${x.niveau}`);
+  const sec = (b?.plan?.secondaires || [])
+    .filter((/** @type {any} */ x) => x && x.niveau)
+    .map((/** @type {any} */ x) => `${x.type === 'devers' ? 'dévers' : String(x.type || '')} en ${x.niveau}`);
   return [obj, ...sec].filter(Boolean).join(' · ');
 }
 
@@ -271,7 +407,16 @@ export function feuxDe(b) {
         const cote = coteCommune(d, x.cot);
         if (!cote) return;
         const n = Number(x.min) || 1;
-        if (x.profil) out.push({ type: 'texte', texte: `${f.titre || ''} : ${n} ${d === 'voie' ? 'voies' : 'blocs'} ${cote} différents en ${String(x.profil).toLowerCase() === 'devers' ? 'dévers' : x.profil}`.replace(/^ : /, ''), fait: Boolean(b.coches?.[`${f.id}-${i}`]) });
+        if (x.profil)
+          out.push({
+            type: 'texte',
+            texte:
+              `${f.titre || ''} : ${n} ${d === 'voie' ? 'voies' : 'blocs'} ${cote} différents en ${String(x.profil).toLowerCase() === 'devers' ? 'dévers' : x.profil}`.replace(
+                /^ : /,
+                ''
+              ),
+            fait: Boolean(b.coches?.[`${f.id}-${i}`])
+          });
         else out.push({ type: 'cote', discipline: d, cote, blocs: n });
       } else if (x.type === 'coche' && (x.label || f.titre)) {
         out.push({ type: 'texte', texte: String(x.label || f.titre), fait: Boolean(b.coches?.[`${f.id}-${i}`]) });
@@ -293,17 +438,38 @@ export function convertirGrimpe(obj, o) {
   const els = new Map();
   const { carnet: c, autres } = carnetAthlete(obj);
   /** @type {ResumeGrimpe} */
-  const resume = { seances: 0, passages: 0, salles: 0, blocs: 0, douleurs: 0, mesures: 0, prevues: 0, cycles: 0, objectifs: 0, sansDate: 0, autres, exercices: 0, prenom: c.prenom, premiere: 0, derniere: 0, sautees: 0, formes: 0 };
+  const resume = {
+    seances: 0,
+    passages: 0,
+    salles: 0,
+    blocs: 0,
+    douleurs: 0,
+    mesures: 0,
+    prevues: 0,
+    cycles: 0,
+    objectifs: 0,
+    sansDate: 0,
+    autres,
+    exercices: 0,
+    prenom: c.prenom,
+    premiere: 0,
+    derniere: 0,
+    sautees: 0,
+    formes: 0
+  };
   const carnet = o.carnet;
   /** @param {TypeElement} type @param {string} id @param {Record<string, unknown>} v */
-  const mettre = (type, id, v) => { if (!els.has(id)) els.set(id, creer(type, v, { carnet, auteur: o.auteur, maintenant: t, id })); return id; };
+  const mettre = (type, id, v) => {
+    if (!els.has(id)) els.set(id, creer(type, v, { carnet, auteur: o.auteur, maintenant: t, id }));
+    return id;
+  };
   const doc = c.doc;
 
   // --- Salles (les siennes : une salle recopiée n'est créée qu'une fois) ---
   /** @type {Map<string, any>} */
   const salles = new Map();
   for (const s of doc.salles || []) if (s && s.id && !salles.has(s.id)) salles.set(s.id, s);
-  const idSalle = (/** @type {string} */ s) => salles.has(s) ? `G-salle-${s}` : '';
+  const idSalle = (/** @type {string} */ s) => (salles.has(s) ? `G-salle-${s}` : '');
   /** @type {Map<string, string>} */
   const idBloc = new Map();
   for (const s of salles.values()) {
@@ -321,9 +487,20 @@ export function convertirGrimpe(obj, o) {
     resume.salles++;
     const secteurs = (s.secteurs || []).filter((/** @type {any} */ x) => x && x.id);
     secteurs.forEach((/** @type {any} */ x, /** @type {number} */ i) => {
-      const discs = new Set(voies.filter((/** @type {any} */ v) => v.secteurId === x.id).map((/** @type {any} */ v) => DISC[v.disc]).filter(Boolean));
+      const discs = new Set(
+        voies
+          .filter((/** @type {any} */ v) => v.secteurId === x.id)
+          .map((/** @type {any} */ v) => DISC[v.disc])
+          .filter(Boolean)
+      );
       const d = discs.size === 1 ? [...discs][0] : [...ds][0];
-      mettre('secteur', `G-secteur-${s.id}-${x.id}`, { salle: sid, discipline: d, repere: `S${i + 1}`, nom: String(x.nom || ''), ordre: i });
+      mettre('secteur', `G-secteur-${s.id}-${x.id}`, {
+        salle: sid,
+        discipline: d,
+        repere: `S${i + 1}`,
+        nom: String(x.nom || ''),
+        ordre: i
+      });
     });
     for (const v of voies) {
       const d = DISC[v.disc] || [...ds][0];
@@ -333,10 +510,17 @@ export function convertirGrimpe(obj, o) {
       if (!ech.some(x => x.n === niveau)) niveau = ech.find(x => x.eq === app)?.n ?? niveau ?? '';
       const [couleur, nuance] = teinteDe(String(v.couleur || ''), s);
       const id = mettre('bloc', `G-bloc-${s.id}-${v.id}`, {
-        salle: sid, discipline: d, couleur, nuance, niveau, inclinaison: inclinaisonDe(String(v.profil || '')),
+        salle: sid,
+        discipline: d,
+        couleur,
+        nuance,
+        niveau,
+        inclinaison: inclinaisonDe(String(v.profil || '')),
         secteur: v.secteurId && secteurs.some((/** @type {any} */ x) => x.id === v.secteurId) ? `G-secteur-${s.id}-${v.secteurId}` : '',
-        nom: String(v.nom || ''), couloir: d === 'voie' ? String(v.couloir || '') : '',
-        monte: deIso(v.ouverte) || t, archive: Boolean(v.demontee) || v.statut === 'demontee'
+        nom: String(v.nom || ''),
+        couloir: d === 'voie' ? String(v.couloir || '') : '',
+        monte: deIso(v.ouverte) || t,
+        archive: Boolean(v.demontee) || v.statut === 'demontee'
       });
       idBloc.set(`${s.id}/${v.id}`, id);
       resume.blocs++;
@@ -359,7 +543,11 @@ export function convertirGrimpe(obj, o) {
     if (tt.cause && CAUSES[tt.cause]) v.cause = CAUSES[tt.cause];
     return v;
   };
-  const dater = (/** @type {number} */ x) => { if (!x) return; resume.premiere = resume.premiere ? Math.min(resume.premiere, x) : x; resume.derniere = Math.max(resume.derniere, x); };
+  const dater = (/** @type {number} */ x) => {
+    if (!x) return;
+    resume.premiere = resume.premiere ? Math.min(resume.premiere, x) : x;
+    resume.derniere = Math.max(resume.derniere, x);
+  };
 
   /** @type {Map<string, number>} jour (AAAA-MM-JJ) → forme */
   const formes = new Map();
@@ -372,22 +560,38 @@ export function convertirGrimpe(obj, o) {
     const fini = Number(sa.fin) > 0;
     if (!fini && !ts.length) continue;
     const debut = Number(sa.debut) || (date ? date + 18 * 3_600_000 : 0) || Number(ts[0]?.t) || 0;
-    if (!debut) { resume.sansDate++; continue; }
-    const finS = Number(sa.fin) || Math.max(debut + (Number(sa.duree) || 60) * 60_000, ...ts.map((/** @type {any} */ x) => Number(x.t) + 300_000));
+    if (!debut) {
+      resume.sansDate++;
+      continue;
+    }
+    const finS =
+      Number(sa.fin) || Math.max(debut + (Number(sa.duree) || 60) * 60_000, ...ts.map((/** @type {any} */ x) => Number(x.t) + 300_000));
     let act = activiteDe(String(p.activite || ''));
     if (!act && ts.length) act = DISC[ts[0].disc] || 'bloc';
     if (!act) act = 'maison';
     const salle = String(sa.salle || ts.find((/** @type {any} */ x) => x.salle)?.salle || '');
     // 1.0.1 (Q322) : une séance faite du programme reste reliée à sa séance prévue, reprise dans son cycle
     const pp = prog.get(sid);
-    const relie = Boolean(pp && activiteDe(String(pp.activite || '')) && deIso(String(pp.date || '')) && !pp.bonus) ? `G-prevue-${sid}` : '';
+    const relie = Boolean(pp && activiteDe(String(pp.activite || '')) && deIso(String(pp.date || '')) && !pp.bonus)
+      ? `G-prevue-${sid}`
+      : '';
     /** @type {Record<string, unknown>} */
-    const v = { activite: act, salle: act === 'bloc' || act === 'voie' ? idSalle(salle) : '', debut, fin: finS, pauses: Number(sa.pauseTotale) > 0 ? [{ debut: finS - Number(sa.pauseTotale), fin: finS }] : [],
-      bilanFait: true, prevue: relie, etapesFaites: [], importe: 'grimpe' };
+    const v = {
+      activite: act,
+      salle: act === 'bloc' || act === 'voie' ? idSalle(salle) : '',
+      debut,
+      fin: finS,
+      pauses: Number(sa.pauseTotale) > 0 ? [{ debut: finS - Number(sa.pauseTotale), fin: finS }] : [],
+      bilanFait: true,
+      prevue: relie,
+      etapesFaites: [],
+      importe: 'grimpe'
+    };
     if (Number(sa.effort) > 0) v.effort = Math.min(10, Number(sa.effort));
     if (sa.notes) v.appris = String(sa.notes);
     const idS = mettre('seance', `G-seance-${sid}`, v);
-    resume.seances++; dater(debut);
+    resume.seances++;
+    dater(debut);
     // 1.0.1 (Q323) : l'énergie notée dans la récupération (1 à 5) devient la forme de Mon jour, une par jour
     // (la plus basse si plusieurs séances) ; doigts, coudes, épaules et motivation restent dans Grimpe.
     const energie = Math.round(Number(sa.recup?.energie));
@@ -403,13 +607,28 @@ export function convertirGrimpe(obj, o) {
     });
     const dl = sa.douleur || {};
     /** @param {string} quoi @param {string} zone @param {number} n @param {number} heure */
-    const douleur = (quoi, zone, n, heure) => { if (!(n > 0)) return; mettre('douleur', `G-douleur-${sid}-${quoi}`, { seance: idS, zone: ZONES[zone] || 'autre', cote: '', intensite: Math.min(10, n), heure }); resume.douleurs++; };
+    const douleur = (quoi, zone, n, heure) => {
+      if (!(n > 0)) return;
+      mettre('douleur', `G-douleur-${sid}-${quoi}`, {
+        seance: idS,
+        zone: ZONES[zone] || 'autre',
+        cote: '',
+        intensite: Math.min(10, n),
+        heure
+      });
+      resume.douleurs++;
+    };
     douleur('avant', String(dl.zoneAvant || ''), Number(dl.avant), debut);
-    (Array.isArray(dl.pendant) ? dl.pendant : []).forEach((/** @type {any} */ x, /** @type {number} */ i) => douleur(`pendant-${i}`, String(x.zone || ''), Number(x.niveau), Math.round((debut + finS) / 2)));
+    (Array.isArray(dl.pendant) ? dl.pendant : []).forEach((/** @type {any} */ x, /** @type {number} */ i) =>
+      douleur(`pendant-${i}`, String(x.zone || ''), Number(x.niveau), Math.round((debut + finS) / 2))
+    );
     douleur('apres', String(dl.zone || ''), Number(dl.apres), finS);
   }
 
-  for (const [cle, forme] of formes) { mettre('jour', `G-jour-${cle}`, { date: cle, forme }); resume.formes++; }
+  for (const [cle, forme] of formes) {
+    mettre('jour', `G-jour-${cle}`, { date: cle, forme });
+    resume.formes++;
+  }
 
   // --- Passages anciens (sans séance dans Grimpe) : une séance passée par jour et par discipline ;
   //     sans date (Q168 = C) : rattachés à leur bloc, sans séance, heure 0 (ignorés des calculs) ---
@@ -421,22 +640,45 @@ export function convertirGrimpe(obj, o) {
     if (pa.dateInconnue || !iso) {
       const d = DISC[pa.disc] || 'bloc';
       const v = passage(pa, d, String(pa.salle || ''));
-      if (v.bloc) { mettre('passage', `G-ancien-${pa.id}`, { seance: '', heure: 0, dateInconnue: true, ...v }); resume.passages++; }
+      if (v.bloc) {
+        mettre('passage', `G-ancien-${pa.id}`, { seance: '', heure: 0, dateInconnue: true, ...v });
+        resume.passages++;
+      }
       resume.sansDate++;
       continue;
     }
-    const l = parJour.get(iso) ?? []; l.push(pa); parJour.set(iso, l);
+    const l = parJour.get(iso) ?? [];
+    l.push(pa);
+    parJour.set(iso, l);
   }
   for (const [iso, l] of parJour) {
     const d0 = deIso(iso) + 18 * 3_600_000;
     /** @type {Map<Discipline, any[]>} */
     const parDisc = new Map();
-    for (const pa of l) { const d = DISC[pa.disc] || 'bloc'; parDisc.set(d, [...(parDisc.get(d) ?? []), pa]); }
+    for (const pa of l) {
+      const d = DISC[pa.disc] || 'bloc';
+      parDisc.set(d, [...(parDisc.get(d) ?? []), pa]);
+    }
     for (const [d, ps] of parDisc) {
       const salle = String(ps.find((/** @type {any} */ x) => x.salle)?.salle || '');
-      const idS = mettre('seance', `G-anciens-${iso}-${d}`, { activite: d, salle: idSalle(salle), debut: d0, fin: d0 + 3_600_000, pauses: [], bilanFait: true, prevue: '', ajoutee: true, etapesFaites: [], importe: 'grimpe' });
-      resume.seances++; dater(d0);
-      for (const pa of ps) { mettre('passage', `G-ancien-${pa.id}`, { seance: idS, heure: Number(pa.t) || d0, ...passage(pa, d, salle) }); resume.passages++; }
+      const idS = mettre('seance', `G-anciens-${iso}-${d}`, {
+        activite: d,
+        salle: idSalle(salle),
+        debut: d0,
+        fin: d0 + 3_600_000,
+        pauses: [],
+        bilanFait: true,
+        prevue: '',
+        ajoutee: true,
+        etapesFaites: [],
+        importe: 'grimpe'
+      });
+      resume.seances++;
+      dater(d0);
+      for (const pa of ps) {
+        mettre('passage', `G-ancien-${pa.id}`, { seance: idS, heure: Number(pa.t) || d0, ...passage(pa, d, salle) });
+        resume.passages++;
+      }
     }
   }
 
@@ -460,19 +702,49 @@ export function convertirGrimpe(obj, o) {
   const txt = (/** @type {unknown} */ v) => (Array.isArray(v) ? v.join('\n') : String(v ?? '')).slice(0, 2000);
   for (const x of Array.isArray(doc.exos) ? doc.exos : []) {
     if (!x || !x.nom) continue;
-    exos.set(String(x.nom), { nom: String(x.nom).slice(0, 80), ...Object.fromEntries(Object.entries({ comment: x.comment ?? x.how, but: x.but, dose: x.dose, reussi: x.reussite ?? x.reussi, minutes: x.duree, securite: x.securite, erreurs: x.erreurs, facile: x.facile, difficile: x.difficile }).filter(([, v]) => v).map(([k, v]) => [k, k === 'minutes' ? Number(v) || 10 : txt(v)])) });
+    exos.set(String(x.nom), {
+      nom: String(x.nom).slice(0, 80),
+      ...Object.fromEntries(
+        Object.entries({
+          comment: x.comment ?? x.how,
+          but: x.but,
+          dose: x.dose,
+          reussi: x.reussite ?? x.reussi,
+          minutes: x.duree,
+          securite: x.securite,
+          erreurs: x.erreurs,
+          facile: x.facile,
+          difficile: x.difficile
+        })
+          .filter(([, v]) => v)
+          .map(([k, v]) => [k, k === 'minutes' ? Number(v) || 10 : txt(v)])
+      )
+    });
   }
   for (const nom of [...Object.keys(doc.exosSuivi || {}), ...favoris]) {
     const s = (doc.exosSuivi || {})[nom] || {};
-    exos.set(nom, { ...(exos.get(nom) ?? (deLapp.has(normal(nom)) ? {} : { nom })), etat: ['essaye', 'reussi', 'maitrise'].includes(s.etat) ? s.etat : '',
-      dates: (Array.isArray(s.dates) ? s.dates : []).map(String).filter((/** @type {string} */ d) => /^\d{4}-\d{2}-\d{2}$/.test(d)), favori: favoris.has(nom) });
+    exos.set(nom, {
+      ...(exos.get(nom) ?? (deLapp.has(normal(nom)) ? {} : { nom })),
+      etat: ['essaye', 'reussi', 'maitrise'].includes(s.etat) ? s.etat : '',
+      dates: (Array.isArray(s.dates) ? s.dates : []).map(String).filter((/** @type {string} */ d) => /^\d{4}-\d{2}-\d{2}$/.test(d)),
+      favori: favoris.has(nom)
+    });
   }
-  for (const [nom, v] of exos) mettre('fiche', `G-fiche-${normal(nom).replace(/[^a-z0-9]+/g, '-')}`, { base: deLapp.get(normal(nom)) ?? '', ...v });
+  for (const [nom, v] of exos)
+    mettre('fiche', `G-fiche-${normal(nom).replace(/[^a-z0-9]+/g, '-')}`, { base: deLapp.get(normal(nom)) ?? '', ...v });
   resume.exercices = exos.size;
 
   // --- Grand objectif → objectif de résultat ; jalons → objectifs qui le servent ---
   // 1.0.1 (F1) : sans date de début réglée, la semaine 1 est celle du début du journal (ou du programme)
-  const dateDebut = deIso(doc.reglages?.dateDebut || doc.programmeBase?.dateDebut || doc.profil?.debut || doc.debutJournal || (/^\d{4}-\d{2}-\d{2}$/.test(String(doc.programmeId || '')) ? doc.programmeId : '') || '') || 0;
+  const dateDebut =
+    deIso(
+      doc.reglages?.dateDebut ||
+        doc.programmeBase?.dateDebut ||
+        doc.profil?.debut ||
+        doc.debutJournal ||
+        (/^\d{4}-\d{2}-\d{2}$/.test(String(doc.programmeId || '')) ? doc.programmeId : '') ||
+        ''
+    ) || 0;
   const lundi0 = dateDebut ? lundiDe(dateDebut) : 0;
   const g = doc.grandObjectif;
   let idO = '';
@@ -483,70 +755,131 @@ export function convertirGrimpe(obj, o) {
     const criteres = (b, v) => {
       /** @type {Array<Record<string, unknown>>} */
       const l = [];
-      if (b?.cot) { l.push({ type: 'cote', discipline: 'bloc', cote: coteCommune('bloc', b.cot), n: Number(b.nb) || 5 });
-        if (Number(b.devers)) l.push({ type: 'cote', discipline: 'bloc', cote: coteCommune('bloc', b.cot), n: Number(b.devers), inclinaison: 'devers' }); }
-      else if (typeof b === 'string' && b) l.push({ type: 'cote', discipline: 'bloc', cote: coteCommune('bloc', b), n: 5 });
+      if (b?.cot) {
+        l.push({ type: 'cote', discipline: 'bloc', cote: coteCommune('bloc', b.cot), n: Number(b.nb) || 5 });
+        if (Number(b.devers))
+          l.push({ type: 'cote', discipline: 'bloc', cote: coteCommune('bloc', b.cot), n: Number(b.devers), inclinaison: 'devers' });
+      } else if (typeof b === 'string' && b) l.push({ type: 'cote', discipline: 'bloc', cote: coteCommune('bloc', b), n: 5 });
       const cv = v?.cot || (typeof v === 'string' ? v : '');
       if (cv) l.push({ type: 'cote', discipline: 'voie', cote: coteCommune('voie', cv), n: 3 });
       return l.filter(x => x.cote);
     };
     const base = { sorte: 'resultat', horizon: '', atteintLe: 0, abandonne: false, auto: 0, acquis: false, note: '' };
-    idO = mettre('objectif', 'G-objectif', { ...base, titre: String(g.texte || titreObjectif(g) || 'Grand objectif'), echeance: deIso(g.date) || plusJours(t, 365), criteres: criteres(g.bloc, g.voie), debut: dateDebut || t, sert: [] });
-    resume.objectifs++;
-    Object.entries(g.jalons || {}).sort((a, b) => Number(a[0]) - Number(b[0])).forEach(([n, j]) => {
-      const cr = criteres(j?.bloc, j?.voie);
-      if (!cr.length) return;
-      const k = Number(n);
-      const id = mettre('objectif', `G-jalon-${n}`, { ...base, titre: `Jalon ${k}`, echeance: lundi0 ? plusJours(lundi0, k * 56 - 1) : 0, criteres: cr, debut: lundi0 ? plusJours(lundi0, (k - 1) * 56) : (dateDebut || t), sert: [idO] });
-      jalons.set(k, id);
-      resume.objectifs++;
+    idO = mettre('objectif', 'G-objectif', {
+      ...base,
+      titre: String(g.texte || titreObjectif(g) || 'Grand objectif'),
+      echeance: deIso(g.date) || plusJours(t, 365),
+      criteres: criteres(g.bloc, g.voie),
+      debut: dateDebut || t,
+      sert: []
     });
+    resume.objectifs++;
+    Object.entries(g.jalons || {})
+      .sort((a, b) => Number(a[0]) - Number(b[0]))
+      .forEach(([n, j]) => {
+        const cr = criteres(j?.bloc, j?.voie);
+        if (!cr.length) return;
+        const k = Number(n);
+        const id = mettre('objectif', `G-jalon-${n}`, {
+          ...base,
+          titre: `Jalon ${k}`,
+          echeance: lundi0 ? plusJours(lundi0, k * 56 - 1) : 0,
+          criteres: cr,
+          debut: lundi0 ? plusJours(lundi0, (k - 1) * 56) : dateDebut || t,
+          sert: [idO]
+        });
+        jalons.set(k, id);
+        resume.objectifs++;
+      });
   }
 
   // --- Programme : blocs construits → cycles ; séances prévues à venir → séances prévues ---
-  const dateDe = (/** @type {any} */ s) => deIso(s.date) || (lundi0 && s.semaine ? plusJours(lundi0, (Number(s.semaine) - 1) * 7 + Math.max(0, JOURS.indexOf(s.jour))) : 0);
+  const dateDe = (/** @type {any} */ s) =>
+    deIso(s.date) || (lundi0 && s.semaine ? plusJours(lundi0, (Number(s.semaine) - 1) * 7 + Math.max(0, JOURS.indexOf(s.jour))) : 0);
   const blocs = (doc.blocs || []).filter((/** @type {any} */ b) => b && Number(b.debut) > 0 && Number(b.nb) > 0);
   /** @type {any[]} */
   // 1.0.1 (Q322) : les séances prévues passées sont reprises aussi (faites reliées, sautées avec leur raison,
   // les autres « pas faites ») ; le cycle garde ainsi son prévu contre fait.
-  let aVenir = c.programme ? [...c.programme] :
-    [...(doc.programmeBase?.seances || []), ...blocs.flatMap((/** @type {any} */ b) => b.seances || [])];
+  let aVenir = c.programme
+    ? [...c.programme]
+    : [...(doc.programmeBase?.seances || []), ...blocs.flatMap((/** @type {any} */ b) => b.seances || [])];
   aVenir = aVenir.map(s => ({ ...s, quand: dateDe(s) })).filter(s => s.quand > 0 && activiteDe(String(s.activite || '')) && !s.bonus);
-  /** @type {Array<{id: string, debut: number, fin: number, phases: string[], jours: Record<string, string[]>, exceptions: Record<string, unknown>, valeurs: Record<string, unknown>}>} */
+  /**
+   * @type {Array<{id: string, debut: number, fin: number, phases: string[], jours: Record<string, string[]>, exceptions: Record<string,
+   * unknown>, valeurs: Record<string, unknown>}>}
+   */
   const cycles = [];
   for (const b of blocs) {
     if (!lundi0) break;
     const debut = plusJours(lundi0, (Number(b.debut) - 1) * 7);
-    const sem = (b.plan?.semaines || []).map((/** @type {any} */ x) => PHASES.has(x?.type) ? x.type : 'construction');
+    const sem = (b.plan?.semaines || []).map((/** @type {any} */ x) => (PHASES.has(x?.type) ? x.type : 'construction'));
     const phases = Array.from({ length: Number(b.nb) }, (_, i) => sem[i] ?? 'construction');
     /** @type {Record<string, string[]>} */
     const jours = {};
-    JOURS.forEach((j, i) => { const a = ROLES[String(b.plan?.jours?.[j] || '')]; jours[String(i)] = a ? [a] : []; });
+    JOURS.forEach((j, i) => {
+      const a = ROLES[String(b.plan?.jours?.[j] || '')];
+      jours[String(i)] = a ? [a] : [];
+    });
     const feux = feuxDe(b);
     // le jalon du même numéro que le bloc (Grimpe : un jalon par bloc de 8 semaines), sinon le grand objectif
     const k = Math.floor((Number(b.debut) - 1) / 8) + 1;
     const objectifs = jalons.has(k) ? [/** @type {string} */ (jalons.get(k))] : idO ? [idO] : [];
     const id = `G-cycle-${b.id}`;
-    cycles.push({ id, debut, fin: plusJours(debut, Number(b.nb) * 7), phases, jours, exceptions: {},
-      valeurs: { nom: String(b.titre || b.plan?.titre || b.nom || 'Bloc'), source: 'moi', coach: '', texteCoach: '', depart: 'zero', debut, semaines: Number(b.nb), phases, jours,
-        objectif: objectifBloc(b), objectifs, filRouge: filRougeBloc(b), seances: {}, feux, termine: 0, aConstruire: false, bilan: '', importe: 'grimpe' } });
+    cycles.push({
+      id,
+      debut,
+      fin: plusJours(debut, Number(b.nb) * 7),
+      phases,
+      jours,
+      exceptions: {},
+      valeurs: {
+        nom: String(b.titre || b.plan?.titre || b.nom || 'Bloc'),
+        source: 'moi',
+        coach: '',
+        texteCoach: '',
+        depart: 'zero',
+        debut,
+        semaines: Number(b.nb),
+        phases,
+        jours,
+        objectif: objectifBloc(b),
+        objectifs,
+        filRouge: filRougeBloc(b),
+        seances: {},
+        feux,
+        termine: 0,
+        aConstruire: false,
+        bilan: '',
+        importe: 'grimpe'
+      }
+    });
     resume.cycles++;
   }
   for (const s of aVenir) {
     const cy = cycles.find(x => s.quand >= x.debut && s.quand < x.fin);
     const act = activiteDe(String(s.activite));
-    const lu = lireContenu(String(s.contenu || ''), String(s.phase || '').split('·').pop()?.trim() || act);
+    const lu = lireContenu(
+      String(s.contenu || ''),
+      String(s.phase || '')
+        .split('·')
+        .pop()
+        ?.trim() || act
+    );
     const gab = { titre: lu.titre, consigne: lu.consigne, etapes: lu.etapes, planB: lu.planB, duree: 0 };
     /** @type {Record<string, unknown>} */
     const v = { cycle: cy?.id ?? '', source: 'moi', coach: '', jour: s.quand, activite: act, salle: '', ...gab };
     const sg = doc.seances?.[s.id];
-    if (sg && sg.statut === 'sautee' && !(Number(sg.fin) > 0)) { v.sautee = true; v.raisonSaut = RAISONS[String(sg.raison || '')] ?? ''; resume.sautees++; }
+    if (sg && sg.statut === 'sautee' && !(Number(sg.fin) > 0)) {
+      v.sautee = true;
+      v.raisonSaut = RAISONS[String(sg.raison || '')] ?? '';
+      resume.sautees++;
+    }
     if (cy) {
       // la séance garde son contenu dans le cycle (une séance de sa semaine) : modifier le cycle ne l'efface pas
       const w = semainesEntre(cy.debut, s.quand);
       const j = joursEntre(plusJours(cy.debut, 7 * w), s.quand);
       const cle = cleException(w, j, act);
-      if (cy.exceptions[cle]) continue;   // deux séances de la même activité le même jour : la première
+      if (cy.exceptions[cle]) continue; // deux séances de la même activité le même jour : la première
       cy.exceptions[cle] = gab;
       if (!cy.jours[String(j)].includes(act)) cy.jours[String(j)] = [...cy.jours[String(j)], act].slice(0, 4);
       Object.assign(v, { semaine: w, cle });

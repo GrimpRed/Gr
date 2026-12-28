@@ -1,0 +1,158 @@
+// Les dernières étapes de l'assistant : feux verts et résumé.
+
+import { date, JOUR, jourMois, plusJours } from '../../noyau/dates.js';
+import { lire } from '../../noyau/modele.js';
+import * as PL from '../../noyau/plan.js';
+import * as coffre from '../../stockage/coffre.js';
+import { bandePhases, C, nomCycle, P } from '../commun/activite.js';
+import { h, picto } from '../commun/dom.js';
+import { mesCycles, mesPrevues, nomAct } from '../commun/mesdonnees.js';
+import { limitesDuMoment } from '../plan/conseils.js';
+import { JOURS3, objectifsCap, pourquoi } from './etapesassistant.js';
+import { etapeDesFeux } from './feux.js';
+import { mesNiveaux } from './gabarits.js';
+
+/** @typedef {import('../../noyau/modele.js').Element} Element */
+/** @typedef {import('../../noyau/plan.js').Feu} Feu */
+/** @typedef {import('./assistant.js').Atelier} Atelier */
+
+/**
+ * Des feux de départ (1.6) : ce que vise l'objectif du cycle, la régularité, et toujours la douleur.
+ * @param {Atelier} A
+ * @returns {Feu[]}
+ */
+const feuxProposes = A => {
+  const n = PL.seancesEnTout(A.b),
+    but = A.b.objectifs
+      .map(i => coffre.trouver(i))
+      .flatMap(x => (x ? /** @type {any[]} */ (lire(x, 'criteres', [])) : []))
+      .find(c => c?.type === 'cote');
+  const niveaux = mesNiveaux(),
+    d = /** @type {'bloc'|'voie'} */ (
+      but?.discipline ??
+        (Object.values(A.b.jours).flat().includes('bloc') || !Object.values(A.b.jours).flat().includes('voie') ? 'bloc' : 'voie')
+    ),
+    cote = but?.cote ?? niveaux[d];
+  return [
+    ...(cote
+      ? [
+          /** @type {Feu} */ ({
+            type: 'cote',
+            discipline: d,
+            cote,
+            blocs: Math.min(3, but?.n ?? 3),
+            depuis: 'cycle',
+            ...(but?.lieu === 'falaise' ? { lieu: 'falaise' } : {}),
+            ...(but?.assurage ? { assurage: 'tete' } : {})
+          })
+        ]
+      : []),
+    ...(cote && A.b.theme === 'devers'
+      ? [/** @type {Feu} */ ({ type: 'cote', discipline: d, cote, blocs: 1, inclinaison: 'devers', depuis: 'cycle' })]
+      : []),
+    ...(n ? [/** @type {Feu} */ ({ type: 'seances', n: Math.max(1, Math.round(n * 0.75)) })] : []),
+    { type: 'douleur', zone: 'doigts', max: 2, semaines: Math.min(2, A.b.semaines), obligatoire: true }
+  ];
+};
+
+export const etapeFeux = (/** @type {Atelier} */ A) => [
+  ...etapeDesFeux(
+    A.b,
+    A.marquer,
+    A.ici,
+    () => objectifsCap(A),
+    () => feuxProposes(A)
+  ),
+  pourquoi(C.pourquoiFeux)
+];
+
+export const etapeRecap = (/** @type {Atelier} */ A) => {
+  const prevues = PL.seancesDuBrouillon(A.b, A.defaut());
+  const fin = plusJours(A.b.debut, 7 * A.b.semaines);
+  const autres = mesPrevues()
+    .filter(p => (A.existant ? lire(p, 'cycle', '') !== A.existant.id : true))
+    .map(p => ({ jour: Number(lire(p, 'jour', 0)), activite: String(lire(p, 'activite', '')) }))
+    .filter(p => p.jour >= A.b.debut && p.jour < fin);
+  const alertes = PL.alertesPlan([...prevues.map(p => ({ jour: p.jour, activite: p.activite })), ...autres], A.b, limitesDuMoment());
+  const chevauche = mesCycles().filter(
+    c => c.id !== A.existant?.id && PL.genreCycle(c) !== 'passe' && Number(lire(c, 'debut', 0)) < fin && PL.finCycle(c) > A.b.debut
+  );
+  const coach = coffre.trouver(A.b.coach);
+  const jours = JOURS3.map((n, j) =>
+    (A.b.jours[String(j)] ?? []).length ? `${n} ${(A.b.jours[String(j)] ?? []).map(a => nomAct(a).toLowerCase()).join(', ')}` : ''
+  )
+    .filter(Boolean)
+    .join(' · ');
+  return [
+    h(
+      'section.carte.recap',
+      { style: 'gap:6px' },
+      h('b.titre-recap', A.b.nom.trim() || C.sansNom),
+      h(
+        'span.petit',
+        [
+          A.b.source === 'coach' ? P.source.coachLong(coach ? String(lire(coach, 'nom', '')) : P.sansNomCoach) : P.source.moi,
+          P.du(jourMois(A.b.debut), date(fin - JOUR, { day: 'numeric', month: 'short', year: 'numeric' })),
+          P.nSemaines(A.b.semaines)
+        ].join(' · ')
+      ),
+      bandePhases(A.b.phases),
+      h('span', { style: 'font-size:calc(15px*var(--t))' }, C.joursLigne(jours)),
+      h('span', { style: 'font-size:calc(15px*var(--t))' }, C.recapSeances(prevues.length)),
+      A.b.objectif && h('span', { style: 'font-size:calc(15px*var(--t))' }, `${P.sert} ${A.b.objectif}`),
+      A.b.objectifs.length > 0 &&
+        h(
+          'span',
+          { style: 'font-size:calc(15px*var(--t))' },
+          `${P.sert} ${A.b.objectifs
+            .map(i => coffre.trouver(i))
+            .filter(Boolean)
+            .map(x => String(lire(/** @type {Element} */ (x), 'titre', '')))
+            .join(' · ')}`
+        ),
+      A.b.feux.length > 0 && h('span', { style: 'font-size:calc(15px*var(--t))' }, P.feuxVerts(String(A.b.feux.length)))
+    ),
+    h(
+      'section.carte',
+      { style: 'gap:6px' },
+      h('h2', C.alertesTitre),
+      ...(alertes.length || chevauche.length
+        ? [
+            ...alertes.map(a => h('span.alerte-ligne', picto('M12 3l10 18H2zM12 10v5M12 18v.5', { taille: 16 }), texteAlerte(a))),
+            ...chevauche.map(c => h('span.petit', C.seChevauche(nomCycle(c))))
+          ]
+        : [h('span.petit', C.aucuneAlerte)])
+    ),
+    !A.existant &&
+      h(
+        'div.lignes',
+        h(
+          'button.ligne',
+          {
+            role: 'switch',
+            'aria-checked': String(A.etat.aussiModele),
+            on: {
+              click: () => {
+                A.etat.aussiModele = !A.etat.aussiModele;
+                A.garder();
+                A.ici();
+              }
+            }
+          },
+          h('span.lib', C.aussiModele),
+          h('span.interrupteur', { 'aria-hidden': 'true' })
+        )
+      ),
+    h('p.petit', { style: 'margin:0' }, C.recapAide)
+  ];
+};
+
+/** Texte d'une alerte du plan. @param {{code: string, jour?: number, n?: number}} a */
+export function texteAlerte(a) {
+  const A = P.alertes;
+  const j = a.jour ? date(a.jour, { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+  if (a.code === 'colles') return A.colles(j);
+  if (a.code === 'jour') return A.jour(j, a.n ?? 0);
+  if (a.code === 'semaine') return A.semaine(date(a.jour ?? 0, { day: 'numeric', month: 'short' }), a.n ?? 0);
+  return A.decharge;
+}

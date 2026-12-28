@@ -37,7 +37,11 @@ export function etatA(r, m, t) {
   return { phase: 'pause', serie: i + 1, reste: cycle - dans, duree: r.pause, ecoule: e, total };
 }
 
-/** Un bip est dû quand la phase ou la série change entre deux états. @param {Etat|null} avant @param {Etat} apres */
+/**
+ * Un bip est dû quand la phase ou la série change entre deux états.
+ * @param {Etat|null} avant
+ * @param {Etat} apres
+ */
 export function changement(avant, apres) {
   return !!avant && (avant.phase !== apres.phase || avant.serie !== apres.serie);
 }
@@ -45,7 +49,9 @@ export function changement(avant, apres) {
 /** « 3:00 », « 1:05:00 » à partir de secondes (arrondies au-dessus, comme iOS). @param {number} s */
 export function mmss(s) {
   const n = Math.max(0, Math.ceil(s - 1e-9));
-  const h = Math.floor(n / 3600), m = Math.floor((n % 3600) / 60), x = n % 60;
+  const h = Math.floor(n / 3600),
+    m = Math.floor((n % 3600) / 60),
+    x = n % 60;
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
 }
 

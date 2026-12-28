@@ -7,22 +7,47 @@ import { estSupprime, lire } from './modele.js';
 
 /** @typedef {import('./modele.js').Element} Element */
 /** @typedef {{cote: string, ok: number, essais: number}} Ligne */
+
 export const MAX_GROS = 60;
 
 /** Les passages « En gros » d'une séance. @param {Element[]} passages */
-export const lesGros = (passages) => passages.filter(p => !estSupprime(p) && lire(p, 'enGros', false));
+export const lesGros = passages => passages.filter(p => !estSupprime(p) && lire(p, 'enGros', false));
 
-/** Une ligne par cote, dans l'ordre des cotes ; `ordre` : de la plus facile à la plus dure. @param {Element[]} passages @param {string[]} ordre @returns {Ligne[]} */
+/**
+ * Une ligne par cote, dans l'ordre des cotes ; `ordre` : de la plus facile à la plus dure.
+ * @param {Element[]} passages
+ * @param {string[]} ordre
+ * @returns {Ligne[]}
+ */
 export function lignesDe(passages, ordre) {
   /** @type {Map<string, Ligne>} */
   const m = new Map();
-  for (const p of lesGros(passages)) { const c = String(lire(p, 'cote', '')), x = m.get(c) ?? { cote: c, ok: 0, essais: 0 }; x.essais++; if (lire(p, 'resultat') === 'ok') x.ok++; m.set(c, x); }
+  for (const p of lesGros(passages)) {
+    const c = String(lire(p, 'cote', '')),
+      x = m.get(c) ?? { cote: c, ok: 0, essais: 0 };
+    x.essais++;
+    if (lire(p, 'resultat') === 'ok') x.ok++;
+    m.set(c, x);
+  }
   return ranger([...m.values()], ordre);
 }
-/** @param {Ligne[]} l @param {string[]} ordre */
-export const ranger = (l, ordre) => { const i = (/** @type {string} */ c) => { const k = ordre.indexOf(c); return k < 0 ? 999 : k; }; return [...l].sort((a, b) => i(a.cote) - i(b.cote)); };
 
-/** On essaie au moins autant de fois qu'on réussit : les essais montent tout seuls. @param {Ligne} l @param {'ok'|'essais'} k @param {number} n @returns {Ligne} */
+/** @param {Ligne[]} l @param {string[]} ordre */
+export const ranger = (l, ordre) => {
+  const i = (/** @type {string} */ c) => {
+    const k = ordre.indexOf(c);
+    return k < 0 ? 999 : k;
+  };
+  return [...l].sort((a, b) => i(a.cote) - i(b.cote));
+};
+
+/**
+ * On essaie au moins autant de fois qu'on réussit : les essais montent tout seuls.
+ * @param {Ligne} l
+ * @param {'ok'|'essais'} k
+ * @param {number} n
+ * @returns {Ligne}
+ */
 export function regler(l, k, n) {
   const v = Math.max(0, Math.min(MAX_GROS, Math.round(n)));
   return k === 'ok' ? { ...l, ok: v, essais: Math.max(l.essais, v) } : { ...l, essais: Math.max(v, l.ok) };
@@ -38,11 +63,13 @@ export function difference(passages, voulu) {
   const plus = [];
   /** @type {Element[]} */
   const moins = [];
-  const gros = lesGros(passages), cotes = new Set([...gros.map(p => String(lire(p, 'cote', ''))), ...voulu.map(l => l.cote)]);
+  const gros = lesGros(passages),
+    cotes = new Set([...gros.map(p => String(lire(p, 'cote', ''))), ...voulu.map(l => l.cote)]);
   for (const cote of cotes) {
     const l = voulu.find(x => x.cote === cote) ?? { ok: 0, essais: 0 };
     for (const resultat of /** @type {const} */ (['ok', 'echec'])) {
-      const ici = gros.filter(p => String(lire(p, 'cote', '')) === cote && (lire(p, 'resultat') === 'ok') === (resultat === 'ok')), n = resultat === 'ok' ? l.ok : l.essais - l.ok;
+      const ici = gros.filter(p => String(lire(p, 'cote', '')) === cote && (lire(p, 'resultat') === 'ok') === (resultat === 'ok')),
+        n = resultat === 'ok' ? l.ok : l.essais - l.ok;
       for (let i = ici.length; i < n; i++) plus.push({ cote, resultat });
       moins.push(...ici.slice(n));
     }

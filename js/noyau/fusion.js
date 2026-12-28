@@ -30,7 +30,7 @@ export function fusionnerElement(a, b) {
   /** @type {Record<string, Champ>} */
   const champs = { ...a.champs };
   for (const [k, cb] of Object.entries(b.champs)) {
-    if (CLES_INTERDITES.has(k)) continue;   // audit 1.0 : un fichier reçu ne touche jamais au prototype
+    if (CLES_INTERDITES.has(k)) continue; // audit 1.0 : un fichier reçu ne touche jamais au prototype
     const ca = champs[k];
     champs[k] = ca ? plusRecent(ca, cb) : cb;
   }

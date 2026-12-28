@@ -8,22 +8,42 @@
  */
 export function poserRideau(aCacher) {
   const el = document.createElement('div');
-  el.className = 'rideau'; el.hidden = true; el.setAttribute('aria-hidden', 'true');
-  const nom = document.createElement('b'); nom.textContent = 'Gᴿ'; el.append(nom);
+  el.className = 'rideau';
+  el.hidden = true;
+  el.setAttribute('aria-hidden', 'true');
+  const nom = document.createElement('b');
+  nom.textContent = 'Gᴿ';
+  el.append(nom);
   document.body.append(el);
-  let retenu = false, veille = 0;
-  const lever = () => { if (document.hidden || retenu) return; el.hidden = true; clearInterval(veille); veille = 0; };
+  let retenu = false,
+    veille = 0;
+  const lever = () => {
+    if (document.hidden || retenu) return;
+    el.hidden = true;
+    clearInterval(veille);
+    veille = 0;
+  };
   const baisser = () => {
     if (!aCacher()) return;
     el.hidden = false;
-    void el.offsetHeight;   // dessiné tout de suite
+    void el.offsetHeight; // dessiné tout de suite
     // filet : si l'iPhone ne dit pas qu'on est revenu, le rideau se lève quand même
-    if (!veille) veille = window.setInterval(() => { if (document.hasFocus()) lever(); }, 500);
+    if (!veille)
+      veille = window.setInterval(() => {
+        if (document.hasFocus()) lever();
+      }, 500);
   };
   window.addEventListener('blur', baisser);
   window.addEventListener('pagehide', baisser);
   window.addEventListener('focus', lever);
   window.addEventListener('pageshow', lever);
   el.addEventListener('pointerdown', lever);
-  return { baisser, lever, retenir: (oui) => { retenu = oui; if (!oui) lever(); } };
+  return {
+    baisser,
+    lever,
+    retenir: oui => {
+      retenu = oui;
+      if (!oui) lever();
+    }
+  };
 }

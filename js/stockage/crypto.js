@@ -7,6 +7,7 @@
 export const ITERATIONS_PBKDF2 = 600_000;
 
 const enc = new TextEncoder();
+
 const dec = new TextDecoder();
 
 /** @param {number} n */
@@ -44,7 +45,11 @@ export async function cleDepuisCode(code, sel, iterations = ITERATIONS_PBKDF2) {
   const base = await crypto.subtle.importKey('raw', enc.encode(code.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
     { name: 'PBKDF2', hash: 'SHA-256', salt: sel, iterations },
-    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    base,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
 }
 
 /**
@@ -57,7 +62,11 @@ export async function cleDepuisPrf(sortiePrf, sel) {
   const base = await crypto.subtle.importKey('raw', sortiePrf, 'HKDF', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
     { name: 'HKDF', hash: 'SHA-256', salt: sel, info: enc.encode('Gr ouverture v1') },
-    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    base,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
 }
 
 /**

@@ -11,8 +11,10 @@
 export async function partager(nom, texte, type = 'application/json') {
   const fichier = new File([texte], nom, { type });
   if (navigator.canShare?.({ files: [fichier] })) {
-    try { await navigator.share({ files: [fichier], title: nom }); return 'partage'; }
-    catch (e) {
+    try {
+      await navigator.share({ files: [fichier], title: nom });
+      return 'partage';
+    } catch (e) {
       const n = /** @type {Error} */ (e).name;
       if (n === 'AbortError') return 'annule';
       // trop de temps depuis le toucher (préparation du fichier) : il faut un nouveau toucher
@@ -21,10 +23,28 @@ export async function partager(nom, texte, type = 'application/json') {
   }
   const url = URL.createObjectURL(fichier);
   const a = document.createElement('a');
-  a.href = url; a.download = nom;
-  document.body.appendChild(a); a.click(); a.remove();
+  a.href = url;
+  a.download = nom;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   return 'telecharge';
+}
+
+/**
+ * Le texte d'un fichier. 1.9.1 : Excel pour Windows enregistre ses tableaux dans son ancien alphabet (« activité » deviendrait
+ * illisible), et « Texte Unicode » sur deux octets. @param {ArrayBuffer} b
+ */
+export function enTexte(b) {
+  const o = new Uint8Array(b),
+    utf16 = o[0] === 0xff && o[1] === 0xfe ? 'utf-16le' : o[0] === 0xfe && o[1] === 0xff ? 'utf-16be' : '';
+  if (utf16) return new TextDecoder(utf16).decode(b);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(b);
+  } catch {
+    return new TextDecoder('windows-1252').decode(b);
+  }
 }
 
 /**
@@ -35,9 +55,17 @@ export async function partager(nom, texte, type = 'application/json') {
 export function choisirFichier() {
   return new Promise(ok => {
     const i = document.createElement('input');
-    i.type = 'file'; i.style.display = 'none';
-    i.addEventListener('change', async () => { const f = i.files?.[0]; i.remove(); ok(f ? { nom: f.name, texte: await f.text() } : null); });
-    i.addEventListener('cancel', () => { i.remove(); ok(null); });
+    i.type = 'file';
+    i.style.display = 'none';
+    i.addEventListener('change', async () => {
+      const f = i.files?.[0];
+      i.remove();
+      ok(f ? { nom: f.name, texte: enTexte(await f.arrayBuffer()) } : null);
+    });
+    i.addEventListener('cancel', () => {
+      i.remove();
+      ok(null);
+    });
     document.body.appendChild(i);
     i.click();
   });
@@ -51,9 +79,18 @@ export function choisirFichier() {
 export function choisir(accepte = '.json,application/json') {
   return new Promise(ok => {
     const i = document.createElement('input');
-    i.type = 'file'; i.accept = accepte; i.style.display = 'none';
-    i.addEventListener('change', async () => { const f = i.files?.[0]; i.remove(); ok(f ? await f.text() : null); });
-    i.addEventListener('cancel', () => { i.remove(); ok(null); });
+    i.type = 'file';
+    i.accept = accepte;
+    i.style.display = 'none';
+    i.addEventListener('change', async () => {
+      const f = i.files?.[0];
+      i.remove();
+      ok(f ? await f.text() : null);
+    });
+    i.addEventListener('cancel', () => {
+      i.remove();
+      ok(null);
+    });
     document.body.appendChild(i);
     i.click();
   });

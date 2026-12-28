@@ -7,9 +7,18 @@ const COTE = 256;
 export function choisirPhoto() {
   return new Promise(ok => {
     const i = document.createElement('input');
-    i.type = 'file'; i.accept = 'image/*'; i.style.display = 'none';
-    i.addEventListener('change', async () => { const f = i.files?.[0]; i.remove(); ok(f ? await reduire(f) : null); });
-    i.addEventListener('cancel', () => { i.remove(); ok(null); });
+    i.type = 'file';
+    i.accept = 'image/*';
+    i.style.display = 'none';
+    i.addEventListener('change', async () => {
+      const f = i.files?.[0];
+      i.remove();
+      ok(f ? await reduire(f) : null);
+    });
+    i.addEventListener('cancel', () => {
+      i.remove();
+      ok(null);
+    });
     document.body.appendChild(i);
     i.click();
   });
@@ -22,11 +31,20 @@ async function reduire(f) {
     const im = new Image();
     im.src = url;
     await im.decode();
-    const c = document.createElement('canvas'), x = c.getContext('2d'), l = im.naturalWidth, h = im.naturalHeight, m = Math.min(l, h);
+    const c = document.createElement('canvas'),
+      x = c.getContext('2d'),
+      l = im.naturalWidth,
+      h = im.naturalHeight,
+      m = Math.min(l, h);
     if (!x || !m) return '';
-    c.width = COTE; c.height = COTE;
+    c.width = COTE;
+    c.height = COTE;
     x.drawImage(im, (l - m) / 2, (h - m) / 2, m, m, 0, 0, COTE, COTE);
-    const v = c.toDataURL('image/jpeg', .82);
+    const v = c.toDataURL('image/jpeg', 0.82);
     return v.startsWith('data:image/jpeg') ? v : '';
-  } catch { return ''; } finally { URL.revokeObjectURL(url); }
+  } catch {
+    return '';
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

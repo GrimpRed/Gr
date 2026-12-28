@@ -3,12 +3,13 @@
 // Le bon code remet tout à zéro ; Face ID n'est pas concerné. Rien n'est jamais effacé.
 // Aucun DOM ; le compteur est gardé à côté du coffre (il ne dit rien du carnet).
 
+/** @typedef {{faux: number, jusqua: number}} Essais */
+
 /** Codes faux permis avant la première attente. */
 export const ESSAIS_LIBRES = 5;
+
 /** Attentes successives, en secondes. */
 export const ATTENTES = /** @type {const} */ ([30, 60, 120, 300, 900]);
-
-/** @typedef {{faux: number, jusqua: number}} Essais */
 
 /**
  * Attente (en ms) imposée après `faux` codes faux de suite.

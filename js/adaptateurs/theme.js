@@ -1,7 +1,7 @@
 // Thème : Auto (comme le téléphone), Clair ou Sombre. Le choix n'est pas une
 // donnée personnelle : il est gardé en clair pour colorer l'écran de déverrouillage.
 
-import { lireMeta, ecrireMeta } from '../stockage/base.js';
+import { ecrireMeta, lireMeta } from '../stockage/base.js';
 
 /** @typedef {'auto'|'clair'|'sombre'} Theme */
 
@@ -16,10 +16,21 @@ export function appliquer(t) {
 
 /** 1.5.1 (N6) : la taille du texte ; un réglage de ce téléphone, sans donnée personnelle. */
 export const TAILLES = /** @type {const} */ (['normal', 'grand', 'tres-grand']);
-export function taille() { const t = localStorage.getItem('gr-texte') ?? ''; return TAILLES.includes(/** @type {any} */ (t)) ? /** @type {typeof TAILLES[number]} */ (t) : 'normal'; }
-export function appliquerTaille() { document.documentElement.setAttribute('data-texte', taille()); }
+
+export function taille() {
+  const t = localStorage.getItem('gr-texte') ?? '';
+  return TAILLES.includes(/** @type {any} */ (t)) ? /** @type {typeof TAILLES[number]} */ (t) : 'normal';
+}
+
+export function appliquerTaille() {
+  document.documentElement.setAttribute('data-texte', taille());
+}
+
 /** @param {typeof TAILLES[number]} t */
-export function choisirTaille(t) { localStorage.setItem('gr-texte', t); appliquerTaille(); }
+export function choisirTaille(t) {
+  localStorage.setItem('gr-texte', t);
+  appliquerTaille();
+}
 
 /** @returns {Promise<Theme>} */
 export async function lire() {
@@ -34,5 +45,10 @@ export async function choisir(t) {
 
 /** 1.7.2 (AC18) : après « Tout effacer », plus aucune trace de l'app sur l'appareil (réglages, dernière erreur). */
 export function toutOublier() {
-  try { for (const k of Object.keys(localStorage)) if (k.startsWith('gr-')) localStorage.removeItem(k); sessionStorage.clear(); } catch { /* rien à oublier */ }
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('gr-')) localStorage.removeItem(k);
+    sessionStorage.clear();
+  } catch {
+    /* rien à oublier */
+  }
 }

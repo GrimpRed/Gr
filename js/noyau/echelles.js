@@ -5,14 +5,75 @@
 
 /** @typedef {'bloc'|'voie'} Discipline */
 /** @typedef {{n: string, eq: string}} Niveau  n = cotation de la salle, eq = cotation commune */
+/** @typedef {'niveaux'|'couleurs'|'fontainebleau'|'francaise'} Modele */
 
 /** @type {Record<Discipline, string[]>} */
 export const COMMUNE = {
-  bloc: ['3', '4', '4+', '5', '5+', '6A', '6A+', '6B', '6B+', '6C', '6C+', '7A', '7A+', '7B', '7B+', '7C', '7C+', '8A', '8A+', '8B', '8B+', '8C', '8C+', '9A'],
-  voie: ['3', '4a', '4b', '4c', '5a', '5b', '5c', '6a', '6a+', '6b', '6b+', '6c', '6c+', '7a', '7a+', '7b', '7b+', '7c', '7c+', '8a', '8a+', '8b', '8b+', '8c', '8c+', '9a', '9a+', '9b', '9b+', '9c']
+  bloc: [
+    '3',
+    '4',
+    '4+',
+    '5',
+    '5+',
+    '6A',
+    '6A+',
+    '6B',
+    '6B+',
+    '6C',
+    '6C+',
+    '7A',
+    '7A+',
+    '7B',
+    '7B+',
+    '7C',
+    '7C+',
+    '8A',
+    '8A+',
+    '8B',
+    '8B+',
+    '8C',
+    '8C+',
+    '9A'
+  ],
+  voie: [
+    '3',
+    '4a',
+    '4b',
+    '4c',
+    '5a',
+    '5b',
+    '5c',
+    '6a',
+    '6a+',
+    '6b',
+    '6b+',
+    '6c',
+    '6c+',
+    '7a',
+    '7a+',
+    '7b',
+    '7b+',
+    '7c',
+    '7c+',
+    '8a',
+    '8a+',
+    '8b',
+    '8b+',
+    '8c',
+    '8c+',
+    '9a',
+    '9a+',
+    '9b',
+    '9b+',
+    '9c'
+  ]
 };
-/** 1.9 (PR17) : une salle neuve va jusqu'en haut de l'échelle ; les graphes n'en montrent que la partie utile (B30). @param {Discipline} d */
-const pourSalle = (d) => [...COMMUNE[d]];
+
+/**
+ * 1.9 (PR17) : une salle neuve va jusqu'en haut de l'échelle ; les graphes n'en montrent que la partie utile (B30).
+ * @param {Discipline} d
+ */
+const pourSalle = d => [...COMMUNE[d]];
 
 /**
  * Les cotes qu'on trouve dans un topo de falaise (1.2, Q357) : telles qu'elles sont écrites. Celles qui
@@ -21,7 +82,27 @@ const pourSalle = (d) => [...COMMUNE[d]];
  */
 export const COTES_TOPO = {
   bloc: COMMUNE.bloc,
-  voie: ['3', '3+', '4', '4+', '4a', '4a+', '4b', '4b+', '4c', '4c+', '5', '5+', '5a', '5a+', '5b', '5b+', '5c', '5c+', ...COMMUNE.voie.slice(COMMUNE.voie.indexOf('6a'))]
+  voie: [
+    '3',
+    '3+',
+    '4',
+    '4+',
+    '4a',
+    '4a+',
+    '4b',
+    '4b+',
+    '4c',
+    '4c+',
+    '5',
+    '5+',
+    '5a',
+    '5a+',
+    '5b',
+    '5b+',
+    '5c',
+    '5c+',
+    ...COMMUNE.voie.slice(COMMUNE.voie.indexOf('6a'))
+  ]
 };
 
 /**
@@ -40,8 +121,6 @@ export function coteTopo(d, cote) {
   if (d === 'bloc' && /^[45][ABC]$/.test(base)) return base[0];
   return undefined;
 }
-
-/** @typedef {'niveaux'|'couleurs'|'fontainebleau'|'francaise'} Modele */
 
 /** Modèles d'échelle proposés pour une salle neuve, à ajuster ensuite. */
 export const MODELES = /** @type {const} */ ({
@@ -64,7 +143,8 @@ export function niveauxDuModele(m, d) {
     const eqs = d === 'bloc' ? ['4', '5', '5+', '6A', '6B', '6C', '7A'] : ['4c', '5b', '6a', '6b', '6c', '7a', '7b'];
     return ['Vert', 'Bleu', 'Jaune', 'Orange', 'Rouge', 'Noir', 'Violet'].map((n, i) => ({ n, eq: eqs[i] }));
   }
-  const eqs = d === 'bloc' ? ['4', '4+', '5', '5+', '6A', '6B+', '6C+', '7A+', '7B+'] : ['4b', '5a', '5c', '6a', '6b', '6c', '7a', '7b', '7c'];
+  const eqs =
+    d === 'bloc' ? ['4', '4+', '5', '5+', '6A', '6B+', '6C+', '7A+', '7B+'] : ['4b', '5a', '5c', '6a', '6b', '6c', '7a', '7b', '7c'];
   return eqs.map((eq, i) => ({ n: String(i + 1), eq }));
 }
 
@@ -123,12 +203,25 @@ export const NUANCES = /** @type {const} */ ({ claire: 'clair', normale: '', fon
 function melanger(hex, vers, t) {
   const a = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
   const b = [1, 3, 5].map(i => parseInt(vers.slice(i, i + 2), 16));
-  return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join('').toUpperCase();
+  return (
+    '#' +
+    a
+      .map((v, i) =>
+        Math.round(v + (b[i] - v) * t)
+          .toString(16)
+          .padStart(2, '0')
+      )
+      .join('')
+      .toUpperCase()
+  );
 }
+
 /** @param {string} hex */
 function luminance(hex) {
-  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
-  return .2126 * r + .7152 * g + .0722 * b;
+  const [r, g, b] = [1, 3, 5]
+    .map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 /**
@@ -140,9 +233,12 @@ function luminance(hex) {
 export function teinte(couleur, nuance = '') {
   const c = COULEURS[/** @type {keyof typeof COULEURS} */ (couleur)] ?? COULEURS.blanc;
   if (nuance !== 'claire' && nuance !== 'foncee') return c;
-  const fond = nuance === 'claire' ? melanger(c.fond, '#FFFFFF', couleur === 'noir' ? .45 : .45) : melanger(c.fond, '#000000', couleur === 'blanc' ? .18 : .35);
+  const fond =
+    nuance === 'claire'
+      ? melanger(c.fond, '#FFFFFF', couleur === 'noir' ? 0.45 : 0.45)
+      : melanger(c.fond, '#000000', couleur === 'blanc' ? 0.18 : 0.35);
   const L = luminance(fond);
-  const encre = (L + .05) / (luminance('#151515') + .05) >= 1.05 / (L + .05) ? '#151515' : '#FFFFFF';
+  const encre = (L + 0.05) / (luminance('#151515') + 0.05) >= 1.05 / (L + 0.05) ? '#151515' : '#FFFFFF';
   return { nom: `${c.nom} ${NUANCES[nuance]}`, fond, encre };
 }
 
@@ -169,13 +265,21 @@ export function plageUtile(totaux) {
  * Ce que l'athlète a choisi n'est jamais réécrit : l'ancienne valeur montre la nouvelle teinte, au même rang.
  */
 export const LIEUX = ['#EBCF8A', '#E4C0CC', '#BFCDE1', '#C9D4AE', '#EABFA3', '#CFC5E0', '#B8D4C7', '#CDCCC5'];
+
 const LIEUX_AVANT = ['#F2D98A', '#E8C3E1', '#C6D3F0', '#CFE3BE', '#F5C9B4', '#D9D0F0', '#BFE8D6', '#CFD6DE'];
-/** Le rang (1 à 8) d'une couleur gardée ; une couleur inconnue (fichier reçu) prend la plus proche ; 0 si rien n'est choisi. @param {string} c */
+
+/**
+ * Le rang (1 à 8) d'une couleur gardée ; une couleur inconnue (fichier reçu) prend la plus proche ; 0 si rien n'est choisi.
+ * @param {string} c
+ */
 export function rangLieu(c) {
   if (!/^#[0-9a-f]{6}$/i.test(c)) return 0;
-  const x = c.toUpperCase(), i = LIEUX.indexOf(x), j = i >= 0 ? i : LIEUX_AVANT.indexOf(x);
+  const x = c.toUpperCase(),
+    i = LIEUX.indexOf(x),
+    j = i >= 0 ? i : LIEUX_AVANT.indexOf(x);
   if (j >= 0) return j + 1;
-  const rgb = (/** @type {string} */ h) => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)), v = rgb(x);
+  const rgb = (/** @type {string} */ h) => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)),
+    v = rgb(x);
   const ecart = LIEUX.map(l => rgb(l).reduce((n, y, k) => n + (y - v[k]) ** 2, 0));
   return ecart.indexOf(Math.min(...ecart)) + 1;
 }
@@ -186,6 +290,8 @@ export function rangLieu(c) {
  */
 export function priseConfondue(fond) {
   if (!/^#[0-9a-f]{6}$/i.test(fond)) return '';
-  const [r, v, b] = [1, 3, 5].map(k => parseInt(fond.slice(k, k + 2), 16)), l = (r * 299 + v * 587 + b * 114) / 1000, gris = Math.max(r, v, b) - Math.min(r, v, b) < 60;
+  const [r, v, b] = [1, 3, 5].map(k => parseInt(fond.slice(k, k + 2), 16)),
+    l = (r * 299 + v * 587 + b * 114) / 1000,
+    gris = Math.max(r, v, b) - Math.min(r, v, b) < 60;
   return gris && l > 205 ? 'prise-claire' : gris && l < 95 ? 'prise-foncee' : '';
 }

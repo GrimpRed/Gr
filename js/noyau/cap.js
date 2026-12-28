@@ -10,20 +10,24 @@
 // - bilan (journal) : {horizon: 'saison', saison (année de fin), date, texte}
 // Le cycle (0.2) gagne : objectifs (id[] des objectifs qu'il sert), aConstruire, bilan.
 
-import { valeurPour } from './mesures.js';
-import { lire, estSupprime } from './modele.js';
-import { rang } from './echelles.js';
-import { compte, coteCommune, JOUR, lundi, enPourcent, essaisParRang, semainesEntre, tauxTenu } from './calculs.js';
-import { cleVoie } from './falaise.js';
-import { minuit, plusJours, finCycle, genreCycle } from './plan.js';
+import { compte, coteCommune, enPourcent, essaisParRang, tauxTenu } from './calculs.js';
 import { estCompetition } from './competition.js';
+import { JOUR, lundi, minuit, plusJours, semainesEntre } from './dates.js';
+import { rang } from './echelles.js';
+import { cleVoie } from './falaise.js';
+import { valeurPour } from './mesures.js';
+import { estSupprime, lire } from './modele.js';
+import { finCycle, genreCycle } from './plan.js';
 
 /** @typedef {import('./modele.js').Element} Element */
 /** @typedef {import('./echelles.js').Discipline} Discipline */
 /** @typedef {(id: string) => Element|undefined} Trouver */
 /** @typedef {'resultat'|'performance'|'processus'|'apprentissage'} Sorte */
-/** 1.6 (Q474) : « annees », entre la saison et la vision. @typedef {'vision'|'annees'|'saison'|'cycle'|'semaine'} Horizon */
 /** @typedef {'nonevalue'|'avenir'|'encours'|'aconfirmer'|'atteint'|'nonatteint'|'abandonne'} EtatObjectif */
+/** @typedef {{nom: string, phase: string, semaines: number}} LigneSaison */
+
+/** 1.6 (Q474) : « annees », entre la saison et la vision. @typedef {'vision'|'annees'|'saison'|'cycle'|'semaine'} Horizon */
+
 /**
  * Un critère (Q264, toujours facultatif) :
  * - cote : n blocs ou voies différents réussis à une cote commune ou plus dure, sur les `semaines` dernières
@@ -42,19 +46,30 @@ import { estCompetition } from './competition.js';
  *  | {type: 'classement', n: number, competition?: string}
  *  | {type: 'acquis'}} Critere
  */
+
 /**
  * Ce que les critères regardent.
  * @typedef {{passages: Element[], seances: Element[], mesures: Element[], trouver: Trouver, maintenant?: number}} Contexte
  */
 
 export const SORTES = /** @type {const} */ (['resultat', 'performance', 'processus', 'apprentissage']);
+
 export const HORIZONS = /** @type {const} */ (['vision', 'annees', 'saison', 'cycle', 'semaine']);
+
 /** Critères proposés selon la sorte (Q264). */
-export const CRITERES_DE = /** @type {const} */ ({ resultat: ['cote', 'classement', 'coche'], performance: ['test'], processus: ['regularite', 'coche'], apprentissage: ['auto', 'acquis'] });
+export const CRITERES_DE = /** @type {const} */ ({
+  resultat: ['cote', 'classement', 'coche'],
+  performance: ['test'],
+  processus: ['regularite', 'coche'],
+  apprentissage: ['auto', 'acquis']
+});
+
 /** Semaines regardées par un critère de régularité (Q264 : 4 semaines). */
 export const SEMAINES_REGULARITE = 4;
+
 /** Fenêtre par défaut d'un critère de résultat (1.0, Q306 : 4 semaines glissantes, comme les feux verts). */
 export const SEMAINES_RESULTAT = 4;
+
 /** Fenêtres proposées pour un critère de résultat (0 = depuis le début de l'objectif). */
 export const FENETRES_RESULTAT = /** @type {const} */ ([1, 2, 3, 4, 6, 8, 12, 26, 52, 0]);
 
@@ -65,12 +80,23 @@ const vivants = (/** @type {Element[]} */ l) => l.filter(e => !estSupprime(e));
  * 0 = jusqu'à la fin de la saison ; `de` à `a` en années.
  * @typedef {{cycle: number, saison: number, de: number, a: number}} Durees
  */
+
 export const DUREES = /** @type {Durees} */ ({ cycle: 3, saison: 0, de: 3, a: 5 });
+
 /** Celles du profil, bornées. @param {unknown} x @returns {Durees} */
 export function lireDurees(x) {
-  const v = /** @type {any} */ (x ?? {}), n = (/** @type {unknown} */ y, /** @type {number} */ d, /** @type {number} */ min, /** @type {number} */ max) => { const k = Math.round(Number(y)); return y !== undefined && y !== null && Number.isFinite(k) ? Math.max(min, Math.min(max, k)) : d; };
+  const v = /** @type {any} */ (x ?? {}),
+    n = (/** @type {unknown} */ y, /** @type {number} */ d, /** @type {number} */ min, /** @type {number} */ max) => {
+      const k = Math.round(Number(y));
+      return y !== undefined && y !== null && Number.isFinite(k) ? Math.max(min, Math.min(max, k)) : d;
+    };
   const de = n(v.de, DUREES.de, 1, 19);
-  return { cycle: n(v.cycle, DUREES.cycle, 1, 6), saison: n(v.saison, DUREES.saison, 0, 24), de, a: Math.max(de + 1, n(v.a, DUREES.a, 2, 20)) };
+  return {
+    cycle: n(v.cycle, DUREES.cycle, 1, 6),
+    saison: n(v.saison, DUREES.saison, 0, 24),
+    de,
+    a: Math.max(de + 1, n(v.a, DUREES.a, 2, 20))
+  };
 }
 
 /**
@@ -78,8 +104,10 @@ export function lireDurees(x) {
  * @param {Durees} [d] @param {number} [moisDebut] début de saison, 1 à 12 @param {number} [maintenant]
  */
 export function bornes(d = DUREES, moisDebut = 9, maintenant = Date.now()) {
-  const t = new Date(maintenant), dans = (/** @type {number} */ mois) => new Date(t.getFullYear(), t.getMonth() + mois, t.getDate()).getTime();
-  const cycle = dans(d.cycle), s = saisonDe(maintenant, moisDebut);
+  const t = new Date(maintenant),
+    dans = (/** @type {number} */ mois) => new Date(t.getFullYear(), t.getMonth() + mois, t.getDate()).getTime();
+  const cycle = dans(d.cycle),
+    s = saisonDe(maintenant, moisDebut);
   const saison = Math.max(plusJours(cycle, 1), d.saison ? dans(d.saison) : s.fin > cycle ? s.fin : saisonDe(s.fin, moisDebut).fin);
   return { cycle, saison, annees: Math.max(plusJours(saison, 1), dans(12 * d.a)) };
 }
@@ -94,16 +122,29 @@ export function horizonDeduit(echeance, maintenant = Date.now(), b = bornes(DURE
   return echeance < b.cycle ? 'cycle' : echeance < b.saison ? 'saison' : echeance < b.annees ? 'annees' : 'vision';
 }
 
-/** Horizon d'un objectif : choisi, sinon déduit. @param {Element} o @param {number} [maintenant] @param {{cycle: number, saison: number, annees: number}} [b] @returns {Horizon} */
+/**
+ * Horizon d'un objectif : choisi, sinon déduit.
+ * @param {Element} o
+ * @param {number} [maintenant]
+ * @param {{cycle: number, saison: number, annees: number}} [b]
+ * @returns {Horizon}
+ */
 export function horizonDe(o, maintenant = Date.now(), b) {
   const h = String(lire(o, 'horizon', ''));
-  return /** @type {Horizon} */ (HORIZONS.includes(/** @type {any} */ (h)) ? h : horizonDeduit(Number(lire(o, 'echeance', 0)), maintenant, b));
+  return /** @type {Horizon} */ (
+    HORIZONS.includes(/** @type {any} */ (h)) ? h : horizonDeduit(Number(lire(o, 'echeance', 0)), maintenant, b)
+  );
 }
 
 /**
  * Blocs (ou voies) différents réussis à une cote commune ou plus dure, entre deux instants.
  * Un passage sans bloc précis ne compte pas (B17) ; une cote inconnue n'est jamais atteinte.
- * @param {{discipline: Discipline, cote: string, inclinaison?: string, lieu?: 'salle'|'falaise', assurage?: 'tete'}} c lieu : la salle si absent (Q352) @param {Element[]} passages @param {Trouver} trouver @param {number} de @param {number} a
+ * @param {{discipline: Discipline, cote: string, inclinaison?: string, lieu?: 'salle'|'falaise', assurage?: 'tete'}} c lieu : la salle si
+ * absent (Q352)
+ * @param {Element[]} passages
+ * @param {Trouver} trouver
+ * @param {number} de
+ * @param {number} a
  */
 export function blocsReussis(c, passages, trouver, de, a) {
   const seuil = rang(c.discipline, c.cote);
@@ -116,10 +157,17 @@ export function blocsReussis(c, passages, trouver, de, a) {
     const idBloc = String(lire(p, 'bloc', ''));
     if (!idBloc) continue;
     const bloc = trouver(idBloc);
-    if (c.assurage && String(lire(p, 'assurage', '')) !== c.assurage) continue;   // 1.6 (Q475)
+    if (c.assurage && String(lire(p, 'assurage', '')) !== c.assurage) continue; // 1.6 (Q475)
     if (c.inclinaison && (!bloc || lire(bloc, 'inclinaison', '') !== c.inclinaison)) continue;
     const cc = coteCommune(p, trouver);
-    if (!cc || cc.discipline !== c.discipline || Boolean(cc.falaise) !== (c.lieu === 'falaise') || !compte(p, cc) || rang(c.discipline, cc.eq) < seuil) continue;
+    if (
+      !cc ||
+      cc.discipline !== c.discipline ||
+      Boolean(cc.falaise) !== (c.lieu === 'falaise') ||
+      !compte(p, cc) ||
+      rang(c.discipline, cc.eq) < seuil
+    )
+      continue;
     ids.add(cleVoie(p));
   }
   return ids;
@@ -131,7 +179,13 @@ export function blocsReussis(c, passages, trouver, de, a) {
  */
 export function derniereMesure(test, mesures) {
   const n = test.trim().toLowerCase();
-  return vivants(mesures).filter(m => String(lire(m, 'test', '')).trim().toLowerCase() === n && Number.isFinite(Number(lire(m, 'valeur', NaN))))
+  return vivants(mesures)
+    .filter(
+      m =>
+        String(lire(m, 'test', ''))
+          .trim()
+          .toLowerCase() === n && Number.isFinite(Number(lire(m, 'valeur', NaN)))
+    )
     .sort((a, b) => Number(lire(b, 'date', 0)) - Number(lire(a, 'date', 0)))[0];
 }
 
@@ -146,18 +200,31 @@ export function testsConnus(mesures) {
   return [...vus.values()];
 }
 
-/** Une compétition est-elle celle que vise un critère ? Prévue, puis faite : la séance garde l'identifiant de sa prévue. @param {{competition?: string}} c @param {Element} e */
-export const viseCompetition = (c, e) => Boolean(c.competition) && (e.id === c.competition || String(lire(e, 'prevue', '')) === c.competition);
+/**
+ * Une compétition est-elle celle que vise un critère ? Prévue, puis faite : la séance garde l'identifiant de sa prévue.
+ * @param {{competition?: string}} c
+ * @param {Element} e
+ */
+export const viseCompetition = (c, e) =>
+  Boolean(c.competition) && (e.id === c.competition || String(lire(e, 'prevue', '')) === c.competition);
 
 /**
  * La meilleure place notée pour un critère « classement », 0 si aucune.
  * @param {{competition?: string}} c @param {Element} o @param {Element[]} seances @param {number} maintenant
  */
 export function meilleurePlace(c, o, seances, maintenant) {
-  const debut = Number(lire(o, 'debut', 0)), fin = Number(lire(o, 'echeance', 0)), a = fin ? Math.min(maintenant, plusJours(fin, 1)) : maintenant;
-  const places = vivants(seances).filter(s => estCompetition(s) && lire(s, 'fin', 0))
-    .filter(s => { if (c.competition) return viseCompetition(c, s); const t = Number(lire(s, 'debut', 0)); return t >= debut && t < a; })
-    .map(s => Math.round(Number(lire(s, 'rang', 0)))).filter(r => r > 0);
+  const debut = Number(lire(o, 'debut', 0)),
+    fin = Number(lire(o, 'echeance', 0)),
+    a = fin ? Math.min(maintenant, plusJours(fin, 1)) : maintenant;
+  const places = vivants(seances)
+    .filter(s => estCompetition(s) && lire(s, 'fin', 0))
+    .filter(s => {
+      if (c.competition) return viseCompetition(c, s);
+      const t = Number(lire(s, 'debut', 0));
+      return t >= debut && t < a;
+    })
+    .map(s => Math.round(Number(lire(s, 'rang', 0))))
+    .filter(r => r > 0);
   return places.length ? Math.min(...places) : 0;
 }
 
@@ -173,7 +240,7 @@ export function seancesParSemaine(seances, activite, n, maintenant) {
     if (!lire(s, 'fin', 0)) continue;
     if (activite && lire(s, 'activite', '') !== activite) continue;
     const t = Number(lire(s, 'debut', 0));
-    const k = semainesEntre(lundi(t), l0);   // 1 = semaine dernière
+    const k = semainesEntre(lundi(t), l0); // 1 = semaine dernière
     if (k >= 1 && k <= n) out[n - k]++;
   }
   return out;
@@ -215,8 +282,28 @@ export function etatCritere(c, o, x) {
     const req = Math.max(1, c.n);
     if (!c.taux) return { atteint: n >= req, part: Math.min(1, n / req), compte: `${Math.min(n, req)} / ${req}`, calcule: true };
     // 1.5.1 (Red, 25/12) : « 5 blocs différents en 7, à 50 % »
-    const e = essaisParRang(x.passages, x.trouver, { discipline: c.discipline, lieu: c.lieu ?? 'salle', de: f.de, a: f.a, garder: c.inclinaison || c.assurage ? p => (!c.inclinaison || String(lire(/** @type {any} */ (x.trouver(String(lire(p, 'bloc', ''))) ?? { champs: {} }), 'inclinaison', '')) === c.inclinaison) && (!c.assurage || String(lire(p, 'assurage', '')) === c.assurage) : undefined }).get(rang(c.discipline, c.cote)), pct = enPourcent(e), tenu = tauxTenu(e, c.taux);
-    return { atteint: n >= req && tenu, part: (Math.min(1, n / req) + (tenu && n ? 1 : Math.min(1, (pct ?? 0) / c.taux))) / 2, compte: `${Math.min(n, req)} / ${req}${pct !== null ? ` · ${pct} %` : ''}`, calcule: true };
+    const e = essaisParRang(x.passages, x.trouver, {
+        discipline: c.discipline,
+        lieu: c.lieu ?? 'salle',
+        de: f.de,
+        a: f.a,
+        garder:
+          c.inclinaison || c.assurage
+            ? p =>
+                (!c.inclinaison ||
+                  String(lire(/** @type {any} */ (x.trouver(String(lire(p, 'bloc', ''))) ?? { champs: {} }), 'inclinaison', '')) ===
+                    c.inclinaison) &&
+                (!c.assurage || String(lire(p, 'assurage', '')) === c.assurage)
+            : undefined
+      }).get(rang(c.discipline, c.cote)),
+      pct = enPourcent(e),
+      tenu = tauxTenu(e, c.taux);
+    return {
+      atteint: n >= req && tenu,
+      part: (Math.min(1, n / req) + (tenu && n ? 1 : Math.min(1, (pct ?? 0) / c.taux))) / 2,
+      compte: `${Math.min(n, req)} / ${req}${pct !== null ? ` · ${pct} %` : ''}`,
+      calcule: true
+    };
   }
   if (c.type === 'coche') return { atteint: Boolean(c.fait), part: c.fait ? 1 : 0, compte: c.fait ? '✓' : '', calcule: false };
   if (c.type === 'test') {
@@ -224,7 +311,15 @@ export function etatCritere(c, o, x) {
     const v = m ? valeurPour(m, c.unite) : null;
     if (v === null || !Number.isFinite(v)) return { atteint: false, part: 0, compte: '—', calcule: true };
     const ok = c.sens === 'bas' ? v <= c.cible : v >= c.cible;
-    const part = ok ? 1 : c.sens === 'bas' ? (v > 0 ? Math.min(1, c.cible / v) : 0) : (c.cible > 0 ? Math.max(0, Math.min(1, v / c.cible)) : 0);
+    const part = ok
+      ? 1
+      : c.sens === 'bas'
+        ? v > 0
+          ? Math.min(1, c.cible / v)
+          : 0
+        : c.cible > 0
+          ? Math.max(0, Math.min(1, v / c.cible))
+          : 0;
     return { atteint: ok, part, compte: String(v).replace('.', ','), calcule: true, valeur: v };
   }
   if (c.type === 'regularite') {
@@ -234,7 +329,8 @@ export function etatCritere(c, o, x) {
     return { atteint: tenues >= n, part: tenues / n, compte: `${tenues} / ${n}`, calcule: true };
   }
   if (c.type === 'classement') {
-    const p = meilleurePlace(c, o, x.seances, maintenant), n = Math.max(1, c.n);
+    const p = meilleurePlace(c, o, x.seances, maintenant),
+      n = Math.max(1, c.n);
     return { atteint: p > 0 && p <= n, part: p ? Math.min(1, n / p) : 0, compte: p ? `${p}${p === 1 ? 're' : 'e'}` : '—', calcule: true };
   }
   if (c.type === 'auto') {
@@ -287,9 +383,13 @@ export function aConfirmer(objectifs, x) {
   return vivants(objectifs).filter(o => etatObjectif(o, x) === 'aconfirmer');
 }
 
-/** Les objectifs qui servent `o` (ses « jalons »). @param {Element} o @param {Element[]} objectifs */
+/**
+ * Les objectifs qui servent `o` (ses « jalons »).
+ * @param {Element} o
+ * @param {Element[]} objectifs
+ */
 export function servants(o, objectifs) {
-  return vivants(objectifs).filter(x => (/** @type {string[]} */ (lire(x, 'sert', []))).includes(o.id));
+  return vivants(objectifs).filter(x => /** @type {string[]} */ (lire(x, 'sert', [])).includes(o.id));
 }
 
 /**
@@ -300,7 +400,8 @@ export function servants(o, objectifs) {
 export function feraitBoucle(de, vers, objectifs) {
   if (de === vers) return true;
   const parId = new Map(vivants(objectifs).map(o => [o.id, o]));
-  const pile = [vers], vus = new Set();
+  const pile = [vers],
+    vus = new Set();
   while (pile.length) {
     const id = /** @type {string} */ (pile.pop());
     if (id === de) return true;
@@ -314,12 +415,12 @@ export function feraitBoucle(de, vers, objectifs) {
 
 /** Les cycles qui servent un objectif. @param {Element} o @param {Element[]} cycles */
 export function cyclesDe(o, cycles) {
-  return vivants(cycles).filter(c => (/** @type {string[]} */ (lire(c, 'objectifs', []))).includes(o.id))
+  return vivants(cycles)
+    .filter(c => /** @type {string[]} */ (lire(c, 'objectifs', [])).includes(o.id))
     .sort((a, b) => Number(lire(a, 'debut', 0)) - Number(lire(b, 'debut', 0)));
 }
 
 // ---- Saisons (Q267.4 : de septembre à août par défaut, réglable) ----
-
 /**
  * La saison qui contient `t`. Elle porte le nom de l'année où elle se termine (« saison 2027 » :
  * sept. 2026 → août 2027) ; si elle commence en janvier, c'est l'année civile.
@@ -345,14 +446,12 @@ export function saisonNommee(nom, moisDebut = 9) {
  * @param {Element[]} cycles @param {{debut: number, fin: number}} s
  */
 export function cyclesDeSaison(cycles, s) {
-  return vivants(cycles).filter(c => Number(lire(c, 'debut', 0)) < s.fin && finCycle(c) > s.debut)
+  return vivants(cycles)
+    .filter(c => Number(lire(c, 'debut', 0)) < s.fin && finCycle(c) > s.debut)
     .sort((a, b) => Number(lire(a, 'debut', 0)) - Number(lire(b, 'debut', 0)));
 }
 
 // ---- Construire la saison (Q265, Cap5) ----
-
-/** @typedef {{nom: string, phase: string, semaines: number}} LigneSaison */
-
 /**
  * D'où part la saison (Q267.3) : après le cycle en cours ou à venir le plus tardif, sans le toucher ;
  * sinon le prochain lundi.
@@ -377,21 +476,38 @@ export function proposerSaison(semaines, noms, leger = 1) {
   const n = Math.max(0, Math.floor(semaines));
   if (n <= 0) return [];
   if (n === 1) return [{ nom: noms.decharge, phase: 'decharge', semaines: 1 }];
-  if (leger > 1 && n > leger + 2) { const l = proposerSaison(n - leger + 1, noms); l[l.length - 1].semaines = leger; return l; }
-  if (n <= 3) return [{ nom: noms.construction, phase: 'construction', semaines: n - 1 }, { nom: noms.decharge, phase: 'decharge', semaines: 1 }];
+  if (leger > 1 && n > leger + 2) {
+    const l = proposerSaison(n - leger + 1, noms);
+    l[l.length - 1].semaines = leger;
+    return l;
+  }
+  if (n <= 3)
+    return [
+      { nom: noms.construction, phase: 'construction', semaines: n - 1 },
+      { nom: noms.decharge, phase: 'decharge', semaines: 1 }
+    ];
   const reste = n - 1;
   const base = Math.max(1, Math.round(reste * 0.25));
   const real = Math.max(1, Math.round(reste * 0.25));
   const constr = Math.max(1, reste - base - real);
   /** @type {LigneSaison[]} */
-  const l = [{ nom: noms.base, phase: 'base', semaines: base }, { nom: noms.construction, phase: 'construction', semaines: constr }, { nom: noms.realisation, phase: 'realisation', semaines: real }, { nom: noms.decharge, phase: 'decharge', semaines: 1 }];
+  const l = [
+    { nom: noms.base, phase: 'base', semaines: base },
+    { nom: noms.construction, phase: 'construction', semaines: constr },
+    { nom: noms.realisation, phase: 'realisation', semaines: real },
+    { nom: noms.decharge, phase: 'decharge', semaines: 1 }
+  ];
   // si les arrondis dépassent, on reprend sur la construction
   const total = l.reduce((k, x) => k + x.semaines, 0);
   if (total > n) l[1].semaines = Math.max(1, l[1].semaines - (total - n));
   return l;
 }
 
-/** Semaines entre le départ (lundi) et l'échéance (la semaine de l'échéance comprise). @param {number} depart @param {number} echeance */
+/**
+ * Semaines entre le départ (lundi) et l'échéance (la semaine de l'échéance comprise).
+ * @param {number} depart
+ * @param {number} echeance
+ */
 export function semainesJusqua(depart, echeance) {
   if (!echeance || echeance < depart) return 0;
   return semainesEntre(depart, lundi(echeance)) + 1;
@@ -403,14 +519,22 @@ export function semainesJusqua(depart, echeance) {
  */
 export function poserSaison(lignes, depart) {
   let d = depart;
-  return lignes.map(x => { const debut = d; d = plusJours(d, 7 * x.semaines); return { ...x, debut, fin: d }; });
+  return lignes.map(x => {
+    const debut = d;
+    d = plusJours(d, 7 * x.semaines);
+    return { ...x, debut, fin: d };
+  });
 }
 
 /**
  * Conseils (jamais bloquants) : un autre objectif daté qui tombe dans la saison construite,
  * avec la semaine et la phase où il tombe ; et le total qui dépasse l'échéance.
- * @param {LigneSaison[]} lignes @param {number} depart @param {number} echeance @param {Element[]} autres objectifs datés
- * @returns {Array<{code: 'objectif', objectif: Element, semaine: number, phase: string}|{code: 'depasse', n: number}|{code: 'manque', n: number}>}
+ * @param {LigneSaison[]} lignes
+ * @param {number} depart
+ * @param {number} echeance
+ * @param {Element[]} autres objectifs datés
+ * @returns {Array<{code: 'objectif', objectif: Element, semaine: number, phase: string}|{code: 'depasse', n: number}|{code: 'manque', n:
+ * number}>}
  */
 export function conseilsSaison(lignes, depart, echeance, autres) {
   /** @type {Array<any>} */

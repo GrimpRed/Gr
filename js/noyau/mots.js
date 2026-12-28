@@ -7,7 +7,11 @@ import { MOTS } from './liste-mots.js';
 /** Mot sans accents ni majuscules, pour comparer ce qui est tapé. */
 /** @param {string} m */
 export function simplifier(m) {
-  return m.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  return m
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
 }
 
 /** @type {Map<string, number>} */
@@ -91,5 +95,8 @@ export async function depuisMots(tapes) {
  * @param {string} texte
  */
 export function decouper(texte) {
-  return texte.split(/[\s,;.\-]+/).map(x => x.replace(/^\d+[).:]?/, '')).filter(Boolean);
+  return texte
+    .split(/[\s,;.\-]+/)
+    .map(x => x.replace(/^\d+[).:]?/, ''))
+    .filter(Boolean);
 }

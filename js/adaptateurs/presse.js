@@ -2,5 +2,9 @@
 
 /** @returns {Promise<string|null>} null si le téléphone ne le permet pas */
 export async function lirePresse() {
-  try { return await navigator.clipboard.readText(); } catch { return null; }
+  try {
+    return await navigator.clipboard.readText();
+  } catch {
+    return null;
+  }
 }
