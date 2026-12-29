@@ -1,7 +1,7 @@
 // « Mois par mois » (1.12, CV12), dans Douleurs et blessures : les douleurs, et dessous le temps d'entraînement des mêmes mois.
 // L'athlète, ou son kiné, compare ; l'app ne conclut rien. La carte n'est pas là tant que deux mois n'ont pas une douleur.
 
-import { date } from '../../noyau/dates.js';
+import { date, moisAnnee } from '../../noyau/dates.js';
 import { douleursParMois } from '../../noyau/douleursmois.js';
 import { T } from '../../textes.js';
 import { majuscule } from '../commun/activite.js';
@@ -30,7 +30,7 @@ export function carteMoisParMois(ici) {
   if (!zones.includes(vue.zone)) vue.zone = '';
   const siennes = (/** @type {Mois} */ m) => m.douleurs.filter(d => !vue.zone || d.zone === vue.zone),
     c = mois.find(m => m.de === vue.mois) ?? mois.filter(m => siennes(m).length).at(-1) ?? mois[mois.length - 1],
-    nom = (/** @type {Mois} */ m) => date(m.de, { month: 'long', year: 'numeric' }),
+    nom = (/** @type {Mois} */ m) => moisAnnee(m.de),
     heures = (/** @type {Mois} */ m) => Math.round(m.temps / 3_600_000);
   /**
    * @param {string} classe

@@ -104,9 +104,9 @@ function carteObjectif(racine, nav, o, x) {
       h('span.fleche-obj', { 'aria-hidden': 'true' }, '›')
     ),
     a.evalue && barre(a.part, e),
-    // 1.11 (RS28) : la date sur une ligne, ce que l'objectif sert sur la suivante
+    // 1.13 (R65) : ce que l'objectif sert à gauche, sa date à droite
     (quand || sert.length > 0) &&
-      h('span.sous-obj', quand && h('span', quand), sert.length > 0 && h('span', K_.pour(sert.map(titreDe).join(' · '))))
+      h('span.sous-obj', quand && h('span.quand-obj', quand), sert.length > 0 && h('span.sert-obj', K_.pour(sert.map(titreDe).join(' · '))))
   );
   return toucherOuAppuyer(
     b,

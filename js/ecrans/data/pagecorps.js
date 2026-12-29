@@ -1,6 +1,6 @@
 // Profil › Corps (1.12) : douleurs et blessures d'abord, puis ce qui est à surveiller et l'état. Les tests sont dans Progrès.
 
-import { date, JOUR } from '../../noyau/dates.js';
+import { date, JOUR, moisAnnee } from '../../noyau/dates.js';
 import { lire } from '../../noyau/modele.js';
 import { suitesEnCours } from '../../noyau/surveiller.js';
 import { T } from '../../textes.js';
@@ -77,10 +77,7 @@ export function pageCorps(racine, nav) {
           h(
             'span.lib',
             h('b', String(lire(e, 'titre', ''))),
-            h(
-              'span.petit',
-              fin ? D.finie(date(deb, { month: 'long' }), date(fin, { month: 'long', year: 'numeric' })) : D.depuisLe(jm(deb))
-            )
+            h('span.petit', fin ? D.finie(date(deb, { month: 'long' }), moisAnnee(fin)) : D.depuisLe(jm(deb)))
           ),
           h('span.fleche', { 'aria-hidden': 'true' }, '›')
         );

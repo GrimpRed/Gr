@@ -63,7 +63,7 @@ function panneauAjouter(racine, nav) {
             'ajout-prevue'
           ),
         ligneAjout(
-          h('span.lettre-act.bloc', picto(PICTOS.lancer, { taille: 15, plein: true, trait: 1.5 })),
+          h('span.lettre-act.vie', { 'aria-hidden': 'true' }, '✓'),
           C.seancePassee,
           C.seancePasseeAide,
           () => ecrans.nouvelleSeancePassee(racine, nav.revenir),

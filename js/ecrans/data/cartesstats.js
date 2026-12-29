@@ -1,7 +1,7 @@
 // Les cartes des stats : chiffres, semaines, plan, grimpe.
 
 import { hm } from '../../noyau/calculs.js';
-import { date, jm, jma, JOUR, minuit, premierDuMois } from '../../noyau/dates.js';
+import { date, jm, jma, JOUR, minuit, moisAnnee, premierDuMois } from '../../noyau/dates.js';
 import { COMMUNE, INCLINAISONS } from '../../noyau/echelles.js';
 import { lire } from '../../noyau/modele.js';
 import * as N from '../../noyau/stats.js';
@@ -129,9 +129,7 @@ export function carteSemaines(x, de, a, ici) {
     r = N.regularite(x.faits, de, a, lim),
     estimees = N.entre(x.faits, de, a).filter(y => !y.hors);
   const quand = (/** @type {typeof barres[number]} */ b) =>
-    pas === 'semaine'
-      ? dates(b.de, b.a)
-      : premierDuMois(date(b.de, pas === 'mois' ? { month: 'long', year: 'numeric' } : { year: 'numeric' }));
+    pas === 'semaine' ? dates(b.de, b.a) : premierDuMois(pas === 'mois' ? moisAnnee(b.de) : date(b.de, { year: 'numeric' }));
   const detail = h('p.petit.detail-barre', { role: 'status' });
   const montrer = () => {
     const b = barres[etat.barre];
@@ -227,7 +225,7 @@ export function carteSemaines(x, de, a, ici) {
             r.pause.jours,
             date(
               r.pause.debut,
-              new Date(r.pause.debut).getFullYear() === new Date(a).getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' }
+              new Date(r.pause.debut).getFullYear() === new Date(a).getFullYear() ? { month: 'long' } : { month: 'long', year: '2-digit' }
             )
           )
         : S.sansPause

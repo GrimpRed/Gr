@@ -1,6 +1,6 @@
 // Le journal des recommandations : appliquées, repoussées.
 
-import { date, dateCourte } from '../../noyau/dates.js';
+import { dateCourte, moisAnnee } from '../../noyau/dates.js';
 import { lire } from '../../noyau/modele.js';
 import * as R from '../../noyau/recos.js';
 import { changer } from '../../session.js';
@@ -28,7 +28,7 @@ export function ecranJournal(racine, retour) {
   /** @type {Map<string, Element[]>} */
   const mois = new Map();
   for (const e of l) {
-    const m = majuscule(date(Number(lire(e, 'date', 0)), { month: 'long', year: 'numeric' }));
+    const m = majuscule(moisAnnee(Number(lire(e, 'date', 0))));
     mois.set(m, [...(mois.get(m) ?? []), e]);
   }
   const rouvrir = async (/** @type {Element} */ e) => {

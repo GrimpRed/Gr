@@ -311,7 +311,7 @@ export const T = {
     semaineAvant: "Semaine d'avant",
     semaineApres: "Semaine d'après",
     aujourdhuiJour: (/** @type {string} */ j) => `Aujourd'hui, ${j}`,
-    ensuite: 'Ensuite',
+    resteSemaine: 'Reste de la semaine',
     prevoirJour: '+ Prévoir ce jour-là',
     jourConseille: 'En pointillés',
     jourConseilleAide: "les jours conseillés, avec un jour de repos à côté. Tu peux choisir n'importe quel autre jour.",
@@ -353,7 +353,6 @@ export const T = {
     semainesPassees: 'semaines passées',
     finiMaisPrevues: (/** @type {number} */ n) =>
       `Ce cycle est marqué fini, mais ${n > 1 ? `${n} séances sont encore prévues` : 'une séance est encore prévue'}.`,
-    surSemaines: (/** @type {number} */ k, /** @type {number} */ n, /** @type {string} */ p) => `S${k} sur ${n}${p ? ` · ${p}` : ''}`,
     source: {
       moi: 'mon plan',
       coach: (/** @type {string} */ n) => `plan de ${n}`,
@@ -401,7 +400,7 @@ export const T = {
     cycleEnCours: 'Cycle en cours',
     cycleAVenir: 'Cycle à venir',
     cycleFini: 'Cycle fini',
-    semaineParSemaine: 'Semaine par semaine',
+    semaines: 'Semaines',
     semaineAria: (/** @type {number} */ k, /** @type {string} */ ph, /** @type {number} */ f, /** @type {number} */ n) =>
       `Semaine ${k}${ph ? `, ${ph}` : ''} : ${n ? `${f} séance${f > 1 ? 's' : ''} faite${f > 1 ? 's' : ''} sur ${n}` : 'rien de prévu'}`,
     rienCetteSemaine: 'Rien de prévu cette semaine-là.',
@@ -987,7 +986,7 @@ export const T = {
       aucuneValeur: 'aucune valeur notée'
     },
     // saisons
-    saison: (/** @type {number} */ n) => `Saison ${n}`,
+    saison: (/** @type {string} */ n) => `Saison ${n}`,
     saisonDu: (/** @type {string} */ a, /** @type {string} */ b) => `${a} → ${b}`,
     nSemaines: (/** @type {number} */ n) => `${n} semaine${n > 1 ? 's' : ''}`,
     aujourdhui: "aujourd'hui",
@@ -1005,7 +1004,6 @@ export const T = {
     encoreSemaines: (/** @type {number} */ n) => `encore ${n} semaine${n > 1 ? 's' : ''}`,
     saisonAvant: "Saison d'avant",
     saisonApres: "Saison d'après",
-    bilanSaison: (/** @type {number} */ n) => `Saison ${n}`,
     bilanEcrit: (/** @type {string} */ d) => `écrit le ${d}`,
     bilanAFaire: (/** @type {string} */ m) => `à faire en ${m}`,
     bilanAEcrire: 'à écrire',
@@ -3257,7 +3255,7 @@ export const T = {
           "La barre du bandeau, en haut, change de page (Ma journée, Journal) ; celle où tu es est en vert. L'entonnoir, dans la page, filtre : il cache des éléments, et le dit. « Tout voir » les ramène.",
           "Dans une fiche, ‹ ramène à la page d'avant. « Auj. » suivi d'un nombre, en haut, te ramène à aujourd'hui.",
           "Chaque onglet a son rôle, et ce qui s'explique dans l'app a un ⓘ. Le numéro de version est en bas de Profil. Texte trop petit ? Profil › Apparence, séance, code › Taille du texte.",
-          'Les couleurs ont chacune un sens. Violet : ce qui compte pour toi (la séance du jour, tes objectifs, tes projets). Orange : agir. Nuit (crème en sombre) : ce que tu as choisi. Dans une carte, un fond beige se touche.'
+          'Les couleurs ont chacune un sens. Violet : ce qui compte pour toi (la séance du jour, tes objectifs, tes projets). Orange : agir. Vert pâle, cadre vert : ce que tu as choisi. Dans une carte, un fond beige se touche.'
         ]
       ],
       [
@@ -3276,11 +3274,11 @@ export const T = {
         'Le plan',
         [
           "Ta semaine est dans Carnet › Ma journée : aujourd'hui en haut, le calendrier dessous, puis la séance du jour. Plan a deux pages. Cycles : ta saison, et où en est chaque cycle. Objectifs : où tu veux aller.",
-          'Point plein : fait. Cercle : prévu. Losange : une compétition, dans un rond plein quand elle est faite. Cadre vert : le jour choisi. Un toucher sur S1, S2… (ou « sem. ») choisit la semaine entière.',
-          "Touche le nom du mois pour voir 5 semaines. ‹ et › avancent. Touche un jour pour voir ce qu'il contient, ou pour prévoir quelque chose. La carte du jour montre les parties de la séance, sa durée et l'heure de fin si tu commences maintenant. À gauche, S1, S2… sont les semaines du cycle, dans la couleur de leur phase : plus elle est foncée, plus la semaine est dure (en sombre, plus elle est claire).",
+          "Point plein : fait. Cercle : prévu. Losange : une compétition, dans un rond plein quand elle est faite. Cadre ocre : aujourd'hui. Vert pâle, cadre vert : ce que tu as choisi. Un toucher sur S1, S2… (ou « sem. ») choisit la semaine entière.",
+          "Touche le nom du mois pour voir 5 semaines. ‹ et › avancent. Touche un jour pour voir ce qu'il contient, ou pour prévoir quelque chose. La carte du jour montre les parties de la séance, sa durée et l'heure de fin si tu commences maintenant. À gauche, S1, S2… sont les semaines du cycle, dans la couleur de leur phase, du bleu (décharge) au rouge (réalisation) : plus elle est chaude, plus la semaine est dure. L'effort du bilan a les mêmes couleurs.",
           "Une semaine choisie montre toutes ses séances et le temps en tout. « Déplacer » les change de semaine, chacune garde son jour. « Copier » les ajoute à une autre semaine : rien n'y est remplacé, et la copie ne fait partie d'aucun cycle. « Annuler » revient en arrière. « Voir le cycle » ouvre le cycle sur cette semaine ; ‹, en haut, te ramène au même endroit.",
           'Un appui long sur un jour prévu prend sa séance ; touche ensuite le nouveau jour. En pointillés : les jours conseillés, avec un jour de repos à côté. Tous les autres restent permis.',
-          "Dans Cycles, la saison est en haut, une case par cycle. « Construire » ajoute un cycle : le tien, celui d'un coach, un modèle, un fichier reçu. Sous le cycle choisi, une bande montre les phases, et chaque semaine un point par séance : plein, faite ; vide, prévue ; gris, pas faite.",
+          "Dans Cycles, la saison est en haut : le cycle en cours en grand, avec la semaine où tu en es, puis une case par cycle. « Construire » ajoute un cycle : le tien, celui d'un coach, un modèle, un fichier reçu. Sous le cycle choisi, une bande montre les phases, et chaque semaine un point par séance : plein, faite ; vide, prévue ; gris, pas faite.",
           '« Fiche et réglages », dans la carte du cycle, montre tout ce que tu as réglé ; ✎ change une étape.',
           "L'assistant garde ce que tu fais : si tu t'arrêtes ou si l'app se verrouille, « Reprendre » t'attend.",
           "Un cycle arrêté trop tôt ? L'app te dit quelles séances partent avant de les retirer. « Rouvrir le cycle », dans sa fiche, les ramène.",

@@ -240,7 +240,7 @@ export function ecranTests(racine, id, nav) {
                 ecrire(meilleur(l, t.sens), u) + (t.relatif && corps ? ` = ${ecrire(enPart(meilleur(l, t.sens), corps), '%')}` : '')
               )
             ),
-          h('span', avant ? X.avant(dire(avant), date(avant.date, { month: 'short', year: 'numeric' })) : X.premiere)
+          h('span', avant ? X.avant(dire(avant), date(avant.date, { month: 'short', year: '2-digit' })) : X.premiere)
         )
       ),
       c &&

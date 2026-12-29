@@ -1,9 +1,9 @@
 // Le calendrier de Plan, et déplacer une séance en touchant un jour.
 
-import { date, iso, JOUR, lundi, minuit, plusJours } from '../../noyau/dates.js';
+import { date, iso, JOUR, lundi, minuit, moisAnnee, plusJours } from '../../noyau/dates.js';
 import { lire } from '../../noyau/modele.js';
 import * as PL from '../../noyau/plan.js';
-import { C, classeAct, lettreAct, nomCycle, nomPhase, P, pointsJour, sourceDe, titrePrevue } from '../commun/activite.js';
+import { C, classeAct, lettreAct, majuscule, nomCycle, nomPhase, P, pointsJour, sourceDe, titrePrevue } from '../commun/activite.js';
 import { h, panneau, picto, PICTOS } from '../commun/dom.js';
 import { mesCycles, mesPrevues, mesSeances } from '../commun/mesdonnees.js';
 import { deplacerVers } from './bougerprevue.js';
@@ -13,18 +13,21 @@ import { etat, N_SEMAINES } from './etatplan.js';
 /** @typedef {import('./etatplan.js').Nav} Nav */
 
 /**
- * « février 2027 », ou « févr. – mars 2027 » à cheval.
+ * « Février 27 », « Févr. – Mars 27 » à cheval, « Déc. 26 – Janv. 27 » d'une année à l'autre (1.13, R57).
  * @param {number} de
  * @param {number} a dernier jour
  */
 export function titreCal(de, a) {
   const x = new Date(de),
     y = new Date(a),
-    grand = (/** @type {string} */ t) => t.slice(0, 1).toUpperCase() + t.slice(1);
-  if (x.getMonth() === y.getMonth() && x.getFullYear() === y.getFullYear()) return grand(date(de, { month: 'long', year: 'numeric' }));
-  if (x.getFullYear() !== y.getFullYear())
-    return grand(`${date(de, { month: 'short', year: 'numeric' })} – ${date(a, { month: 'short', year: 'numeric' })}`);
-  return grand(`${date(de, { month: 'long' })} – ${date(a, { month: 'long', year: 'numeric' })}`);
+    an = (/** @type {Date} */ d) => String(d.getFullYear()).slice(-2),
+    // un mois court s'écrit en entier : « Avril », « Déc. »
+    nom = (/** @type {Date} */ d) => {
+      const l = date(d.getTime(), { month: 'long' });
+      return majuscule(l.length < 6 ? l : date(d.getTime(), { month: 'short' }));
+    };
+  if (x.getMonth() === y.getMonth() && x.getFullYear() === y.getFullYear()) return majuscule(moisAnnee(de));
+  return x.getFullYear() === y.getFullYear() ? `${nom(x)} – ${nom(y)} ${an(y)}` : `${nom(x)} ${an(x)} – ${nom(y)} ${an(y)}`;
 }
 
 /**

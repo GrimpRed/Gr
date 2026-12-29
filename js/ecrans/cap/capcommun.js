@@ -98,8 +98,8 @@ export async function confirmerAtteint(o) {
 }
 
 // ---- La fiche d'une saison (W19) ----
-/** « 2026-2027 », ou « 2027 » quand elle suit l'année civile. @param {number} nom */
-export const nomSaison = nom => (moisSaison() === 1 ? String(nom) : `${nom - 1}-${nom}`);
+/** « 26-27 » (1.13, R58), ou « 2027 » quand elle suit l'année civile. @param {number} nom */
+export const nomSaison = nom => (moisSaison() === 1 ? String(nom) : `${String(nom - 1).slice(-2)}-${String(nom).slice(-2)}`);
 
 /** Les objectifs datés d'une saison, dans l'ordre. @param {{debut: number, fin: number}} s */
 export const objectifsDeSaison = s =>

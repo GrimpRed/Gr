@@ -25,7 +25,7 @@ export function lignePrevue(p, seances, f) {
   const duree = Number(lire(p, 'duree', 0));
   const infos = [
     [
-      date(Number(lire(p, 'jour', 0)), { weekday: 'short' }),
+      date(Number(lire(p, 'jour', 0)), { weekday: 'short', day: 'numeric' }),
       V.moments[/** @type {'matin'} */ (String(lire(p, 'moment', '')))]?.toLowerCase() ?? ''
     ]
       .filter(Boolean)
@@ -34,14 +34,23 @@ export function lignePrevue(p, seances, f) {
     duree ? P.environ(duree) : '',
     lire(p, 'planB', '') ? T.cycle.planBCourt : ''
   ].filter(Boolean);
-  const lib = { aujourdhui: P.aujourdhuiCourt, avenir: '', sautee: P.sautee, passee: P.passee, 'en-cours': P.enCours, faite: P.fait }[
-    st
-  ];
+  const lib = { aujourdhui: P.aujourdhuiCourt, avenir: '', sautee: P.sautee, passee: P.passee, 'en-cours': P.enCours, faite: P.fait }[st];
   return h(
     'button.ligne-fil.prevue',
     { class: st, on: { click: f } },
     lettreAct(act),
-    h('span.corps-fil', h('b', titrePrevue(p)), h('span.petit', infos.join(' · '))),
+    h(
+      'span.corps-fil',
+      h('b', titrePrevue(p)),
+      h(
+        'span.petit',
+        h('b.quand-prevue', infos[0]),
+        infos
+          .slice(1)
+          .map(x => ` · ${x}`)
+          .join('')
+      )
+    ),
     // 1.11 (RS44) : seulement ce qui apprend quelque chose : le coach, ou un autre état que « prévu »
     sourceDe(p).coach && rondSource(p),
     lib && h('span.etat-fil', { class: st }, lib),

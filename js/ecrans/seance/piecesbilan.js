@@ -23,7 +23,7 @@ import { arreterComptes } from './programmeseance.js';
 
 const B = T.bilan;
 
-export const EFFORT = ['#218529', '#2F8521', '#448321', '#577E20', '#6A7C1F', '#7A781F', '#8D7223', '#A16828', '#A34E29', '#A33329'];
+export const EFFORT = ['#BFD9EA', '#D3DDDB', '#E5E2CC', '#EFDAB4', '#F4CD9B', '#F5B880', '#F39A62', '#EC7A4B', '#CD3F3A', '#D43443'];
 
 export const corrigerHeures = (/** @type {BilanOuvert} */ O) =>
   panneau(B.heures, fermer => {
@@ -219,7 +219,7 @@ export const dessinerJauge = (/** @type {BilanOuvert} */ O) =>
           role: 'radio',
           'aria-checked': String(n === O.etat.effort),
           'aria-label': B.effortN(n),
-          style: plein ? `background:${c};border-color:${c};color:#fff` : '',
+          style: plein ? `background:${c};border-color:${c};color:${n < 9 ? '#261F30' : '#FFFFFF'}` : '',
           class: n === O.etat.effort ? 'choisi' : '',
           on: {
             click: () => {

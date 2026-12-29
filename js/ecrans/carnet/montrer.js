@@ -10,7 +10,7 @@ import { documentBilan, PARTIES, PARTIES_SANTE, partiesParDefaut } from '../../s
 import { ecrirePdf } from '../../sorties/pdf.js';
 import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
-import { contexte, phraseCritere } from '../cap/capcommun.js';
+import { contexte, nomSaison, phraseCritere } from '../cap/capcommun.js';
 import { nomCycle } from '../commun/activite.js';
 import { afficher, h, message } from '../commun/dom.js';
 import { listeUn } from '../commun/filtres.js';
@@ -64,7 +64,7 @@ export function ecranMontrer(racine, retour, o) {
     }
     if (etat.sorte === 'saison') {
       const s = saisonNommee(etat.saison, mois);
-      return { de: s.debut, a: s.fin, nom: `${T.cap.saison(s.nom)} · ` };
+      return { de: s.debut, a: s.fin, nom: `${T.cap.saison(nomSaison(s.nom))} · ` };
     }
     if (etat.sorte === 'annee')
       return {
@@ -92,7 +92,12 @@ export function ecranMontrer(racine, retour, o) {
               const n = saisonDe(auj, mois).nom;
               roue(
                 B.periodes.saison,
-                [{ valeurs: Array.from({ length: n - anPremier }, (_, i) => ({ v: n - i, t: T.cap.saison(n - i) })), choix: etat.saison }],
+                [
+                  {
+                    valeurs: Array.from({ length: n - anPremier }, (_, i) => ({ v: n - i, t: T.cap.saison(nomSaison(n - i)) })),
+                    choix: etat.saison
+                  }
+                ],
                 ([x]) => {
                   etat.saison = Number(x);
                   dessiner();

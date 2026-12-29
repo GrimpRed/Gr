@@ -2,7 +2,7 @@
 // un jour touché se lit en entier. Le calendrier, le filtre et la période au-dessus ; seulement le passé.
 
 import { duree, hm, resume } from '../../noyau/calculs.js';
-import { date, lundi, plusJours } from '../../noyau/dates.js';
+import { date, lundi, moisAnnee, plusJours } from '../../noyau/dates.js';
 import { lire } from '../../noyau/modele.js';
 import { monCarnet } from '../../session.js';
 import * as coffre from '../../stockage/coffre.js';
@@ -172,7 +172,7 @@ function listeContinue(racine, nav, jours, debut) {
   /** @type {Map<string, Ligne[]>} */
   const parMois = new Map();
   for (const x of lignes) {
-    const k = date(x.d0, { month: 'long', year: 'numeric' });
+    const k = moisAnnee(x.d0);
     parMois.set(k, [...(parMois.get(k) ?? []), x]);
   }
   const avant = coffre.liste('seance').some(s => s.carnet === monCarnet() && Number(lire(s, 'debut', 0)) < debut);

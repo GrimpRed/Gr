@@ -7,6 +7,12 @@
  */
 export const date = (t, o) => new Date(t).toLocaleDateString('fr-BE', o);
 
+/**
+ * « mars 27 » : un mois sans jour, l'année en deux chiffres (1.13, R57). Avec un jour, l'année reste entière.
+ * @param {number} t @param {'long'|'short'} [mois]
+ */
+export const moisAnnee = (t, mois = 'long') => date(t, { month: mois, year: '2-digit' });
+
 /** « lun. 4 janv. » @param {number} t */
 export const dateCourte = t => date(t, { weekday: 'short', day: 'numeric', month: 'short' });
 

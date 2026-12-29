@@ -89,7 +89,7 @@ export function pageAujourdhui(racine, nav) {
       h(
         'section.carte',
         { 'data-nom': 'semaine', style: 'gap:4px' },
-        h('h2', P.ensuite, h('span.petit', P.faitesSur(faites, prevuesSem.length))),
+        h('h2', P.resteSemaine, h('span.petit', P.faitesSur(faites, prevuesSem.length))),
         aVenir.length
           ? h(
               'div.lignes-semaine',

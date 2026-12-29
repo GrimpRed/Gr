@@ -1,7 +1,7 @@
 // Les périodes de coach en mots, en couleur et sur une courbe.
 
 import * as K from '../../noyau/coachs.js';
-import { date, JOUR } from '../../noyau/dates.js';
+import { JOUR, moisAnnee } from '../../noyau/dates.js';
 import { lire } from '../../noyau/modele.js';
 import { monCarnet } from '../../session.js';
 import * as coffre from '../../stockage/coffre.js';
@@ -26,7 +26,7 @@ export const nomDe = id => {
 
 export const nomPeriode = (/** @type {Periode} */ p) => (p.coach ? nomDe(p.coach) : C.SansCoach);
 
-export const moisAn = (/** @type {number} */ t) => date(t, { month: 'short', year: 'numeric' });
+export const moisAn = (/** @type {number} */ t) => moisAnnee(t, 'short');
 
 /** « sept. 2022 à juin 2024 », « depuis janv. 2026 », « août 2026 ». @param {Periode} p */
 export const duAu = p => {

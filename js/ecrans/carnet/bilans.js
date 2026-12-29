@@ -3,7 +3,7 @@
 import { resumer } from '../../mots/souvenirs.js';
 import { periodeAnPasse } from '../../noyau/anpasse.js';
 import { saisonDe, saisonNommee } from '../../noyau/cap.js';
-import { date } from '../../noyau/dates.js';
+import { date, moisAnnee } from '../../noyau/dates.js';
 import { COMMUNE, rang } from '../../noyau/echelles.js';
 import * as M from '../../noyau/memoire.js';
 import { lire } from '../../noyau/modele.js';
@@ -404,7 +404,7 @@ export function pageBilans(racine, nav) {
     debut = ouvert ? premierInstant() : saisonNommee(l[0][0], moisDebut).debut;
   return [
     voir,
-    cartePeriode(X.depuisDate(date(debut, { month: 'long', year: 'numeric' })), {
+    cartePeriode(X.depuisDate(moisAnnee(debut)), {
       ...tout[0],
       seances: somme(r => r.seances),
       temps: somme(r => r.temps),
@@ -457,7 +457,7 @@ export function pageBilans(racine, nav) {
         )
       )
     ),
-    carteMoments(racine, X.grandesEtapes, moments, ici, { month: 'long', year: 'numeric' }),
+    carteMoments(racine, X.grandesEtapes, moments, ici, { month: 'long', year: '2-digit' }),
     carteGardes(
       racine,
       tout.flatMap(r => r.gardes),

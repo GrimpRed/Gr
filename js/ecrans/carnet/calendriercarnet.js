@@ -1,6 +1,6 @@
 // Le calendrier du Journal : une semaine, cinq, ou un mois entier ; les jours où quelque chose est fait. Et le jour vide qu'on touche.
 
-import { date, minuit, plusJours } from '../../noyau/dates.js';
+import { date, minuit, moisAnnee, plusJours } from '../../noyau/dates.js';
 import { FORME } from '../../noyau/forme.js';
 import { lire } from '../../noyau/modele.js';
 import { T } from '../../textes.js';
@@ -78,7 +78,7 @@ export function calendrier(l0, l1, n, ici) {
       'div.tete-mois',
       h('button.fleche-nav', { 'aria-label': C.semainePrecedente, on: { click: aller(-1) } }, '‹'),
       mois
-        ? h('b', majuscule(date(vue.ref, { month: 'long', year: 'numeric' })))
+        ? h('b', majuscule(moisAnnee(vue.ref)))
         : titreDeplie('deplier-carnet', titreCal(l0, plusJours(l1, -1)), vue.ouvert, () => {
             vue.ouvert = !vue.ouvert;
             ici();

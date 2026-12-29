@@ -1,11 +1,12 @@
 // La période regardée dans les stats.
 
 import { saisonDe, saisonNommee } from '../../noyau/cap.js';
-import { date, depuisIso, iso, minuit, plusJours } from '../../noyau/dates.js';
+import { depuisIso, iso, minuit, moisAnnee, plusJours } from '../../noyau/dates.js';
 import { lire } from '../../noyau/modele.js';
 import { finCycle, genreCycle } from '../../noyau/plan.js';
 import * as N from '../../noyau/stats.js';
 import { T } from '../../textes.js';
+import { nomSaison } from '../cap/capcommun.js';
 import { nomCycle } from '../commun/activite.js';
 import { h, panneau } from '../commun/dom.js';
 import { mesCycles, moisSaison } from '../commun/mesdonnees.js';
@@ -49,10 +50,8 @@ export function choisirPeriode(ici) {
     const s = saisonNommee(n, mois);
     saisons.push({
       id: `s${n}`,
-      nom: T.cap.saison(n),
-      sous:
-        S.dates(date(s.debut, { month: 'short', year: 'numeric' }), date(plusJours(s.fin, -1), { month: 'short', year: 'numeric' })) +
-        (s.fin > auj ? S.enCours : ''),
+      nom: T.cap.saison(nomSaison(n)),
+      sous: S.dates(moisAnnee(s.debut, 'short'), moisAnnee(plusJours(s.fin, -1), 'short')) + (s.fin > auj ? S.enCours : ''),
       de: s.debut,
       au: plusJours(s.fin, -1)
     });

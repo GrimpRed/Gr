@@ -85,9 +85,7 @@ function carteSaison(racine, nav, choisi) {
                   }
                 }
               },
-              h('span.etat', mot),
-              h('b', nomCycle(c)),
-              h('span.mois', mois(c))
+              ...(k === 'encours' ? dansLeCycle(c, mois(c)) : [h('span.etat', mot), h('b', nomCycle(c)), h('span.mois', mois(c))])
             );
           }),
           caseConstruire(racine, nav)
@@ -96,6 +94,23 @@ function carteSaison(racine, nav, choisi) {
         ? h('div.cases-saison', caseConstruire(racine, nav))
         : h('p.petit', { style: 'margin:0' }, P.saisonVide)
   );
+}
+
+/**
+ * Le cycle en cours, sur toute la largeur (1.13, R63) : son nom, la semaine où j'en suis, ses phases.
+ * @param {Element} c @param {string} quand
+ */
+function dansLeCycle(c, quand) {
+  const e = PL.etatCycle(c, prevuesDu(c), mesSeances());
+  return [
+    h('span.rang-cours', h('b', nomCycle(c)), h('span.etat', P.enCoursMot)),
+    h('span.rang-cours', h('span.mois', P.semaineSur(e.semaine + 1, e.semaines)), h('span.mois', quand)),
+    h(
+      'span.phases-bloc.phases-cours',
+      { 'aria-hidden': 'true' },
+      ...e.phases.map((p, i) => h('span', { class: `${p}${i === e.semaine ? ' actuelle' : ''}` }))
+    )
+  ];
 }
 
 /** Le mot d'une séance faite, remplacé par ✓. */
@@ -170,11 +185,9 @@ export function pageCycles(racine, nav) {
       'section.carte.carte-cycle',
       { 'data-nom': 'cycle' },
       h('span.sur-nuit', [mot, src.coach ? src.long : '', P.du(jourMois(debut), jourMois(fin - JOUR))].filter(Boolean).join(' · ')),
-      h('b.titre-jour', nomCycle(c)),
-      h(
-        'span.sous-jour',
-        genre === 'encours' && !vide ? P.surSemaines(e.semaine + 1, e.semaines, nomPhase(e.phase)) : P.nSemaines(e.semaines)
-      ),
+      // 1.13 (R63) : en cours, le nom et la semaine sont déjà en grand juste au-dessus
+      (genre !== 'encours' || vide) && h('b.titre-jour', nomCycle(c)),
+      (genre !== 'encours' || vide) && h('span.sous-jour', P.nSemaines(e.semaines)),
       lire(c, 'objectif', '') && h('span.sert', h('b', P.sert), ` ${String(lire(c, 'objectif', ''))}`),
       !vide &&
         h(
@@ -430,6 +443,7 @@ function semaineParSemaine(racine, nav, c, e, ps, seances) {
           ouverte &&
             h(
               'div.seances-sps',
+              { class: ph },
               pl.length
                 ? pl.map(p =>
                     h(
@@ -458,7 +472,7 @@ function semaineParSemaine(racine, nav, c, e, ps, seances) {
   });
   return h(
     'section.carte.semaine-par-semaine',
-    h('div.ligne-titre-carte', h('b', P.semaineParSemaine)),
+    h('div.ligne-titre-carte', h('b', P.semaines), iCette >= 0 && h('span.petit', P.surN(iCette + 1, e.semaines))),
     h(
       'div.bande-phases',
       { role: 'img', 'aria-label': e.phases.map((x, i) => `S${i + 1} ${nomPhase(x)}`).join(', ') },

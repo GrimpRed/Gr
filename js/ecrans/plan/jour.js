@@ -52,7 +52,7 @@ function ligneSeance(racine, nav, s) {
   const comp = act === 'competition'; // 1.3
   const titre = comp ? nomCompetition(s) : prevue ? titrePrevue(prevue) : '';
   const infos = [
-    date(Number(lire(s, 'debut', 0)), { weekday: 'short' }),
+    date(Number(lire(s, 'debut', 0)), { weekday: 'short', day: 'numeric' }),
     salle ? String(lire(salle, 'nom', '')) : '',
     comp ? detailCompetition(s) : hm(duree(s)),
     (act === 'bloc' || act === 'voie') && r.passages ? T.journal.nbPassages(r.passages, r.ok) : '',

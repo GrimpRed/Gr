@@ -33,8 +33,16 @@ export function ficheSaison(racine, nom, retour) {
     /** @type {string} */ t,
     /** @type {string} */ sous,
     /** @type {() => void} */ f,
-    /** @type {Record<string, string>} */ a = {}
-  ) => h('button.ligne', { ...a, on: { click: f } }, h('span.lib', t, sous && h('span.petit', sous)), h('span.fleche', { 'aria-hidden': 'true' }, '›'));
+    /** @type {Record<string, string>} */ a = {},
+    quand = ''
+  ) =>
+    h(
+      'button.ligne',
+      { ...a, on: { click: f } },
+      h('span.lib', t, sous && h('span.petit', sous)),
+      quand && h('span.petit.quand-ligne', quand),
+      h('span.fleche', { 'aria-hidden': 'true' }, '›')
+    );
   afficher(
     racine,
     h(
@@ -79,9 +87,10 @@ export function ficheSaison(racine, nom, retour) {
                 ...objs.map(o =>
                   ligne(
                     titreDe(o),
-                    `${jourMois(Number(lire(o, 'echeance', 0)))} · ${K_.etats[K.etatObjectif(o, x)]}`,
+                    K_.etats[K.etatObjectif(o, x)],
                     () => ecrans.ficheObjectif(racine, o.id, ici),
-                    { 'data-nom': 'objectif-date' }
+                    { 'data-nom': 'objectif-date' },
+                    jourMois(Number(lire(o, 'echeance', 0)))
                   )
                 )
               )
@@ -107,13 +116,13 @@ export function ficheSaison(racine, nom, retour) {
                           : g === 'passe'
                             ? K_.fait
                             : K_.aVenir,
-                      jourMois(Number(lire(c, 'debut', 0))),
                       lire(c, 'bilan', '') ? K_.bilanEcritCourt : ''
                     ]
                       .filter(Boolean)
                       .join(' · '),
                     () => ecrans.ficheCycle(racine, c.id, ici),
-                    { 'data-nom': lire(c, 'aConstruire', false) ? 'cycle-a-construire' : 'cycle-saison' }
+                    { 'data-nom': lire(c, 'aConstruire', false) ? 'cycle-a-construire' : 'cycle-saison' },
+                    jourMois(Number(lire(c, 'debut', 0)))
                   );
                 })
               )
@@ -126,7 +135,7 @@ export function ficheSaison(racine, nom, retour) {
           h(
             'div.lignes.lignes-plates',
             ligne(
-              K_.bilanSaison(nom),
+              K_.ficheSaison(nomSaison(nom)),
               bilan ? K_.bilanEcrit(jourMois(Number(lire(bilan, 'date', 0)))) : s.fin <= auj ? K_.bilanAEcrire : K_.bilanAFaire(moisFin),
               () => ecrireBilanSaison(nom, ici),
               { 'data-nom': 'bilan-saison' }
