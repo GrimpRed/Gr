@@ -47,7 +47,12 @@ export function carteDoigtsDurs(ici) {
   return h(
     'button.carte.carte-sujet',
     { 'data-nom': 'doigts-durs', on: { click: () => detail(ici) } },
-    h('span.ligne-titre-carte', h('b', X.titre), x.beaucoup && pastilleMot('surveiller'), h('span.fleche', '›')),
+    h(
+      'span.ligne-titre-carte',
+      h('b', X.titre),
+      x.beaucoup && pastilleMot('surveiller'),
+      h('span.petit-lien', h('span.fleche', { 'aria-hidden': 'true' }, '›'))
+    ),
     h('span', `${X.cette(x.cette)}, ${X.habitude(x.habitude)}`)
   );
 }

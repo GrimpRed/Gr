@@ -131,8 +131,15 @@ export function pointsJour(pts) {
   );
 }
 
+/** Un titre qui ne dit que la semaine et la phase. */
+const REPETE = new RegExp(`^S\\d+\\s+(${Object.values(T.cycle.phases ?? {}).join('|')})$`);
+
 /** Titre d'une séance prévue : son titre, sinon l'activité. @param {Element} p */
-export const titrePrevue = p => String(lire(p, 'titre', '')) || nomAct(String(lire(p, 'activite', 'bloc')));
+export const titrePrevue = p => {
+  const titre = String(lire(p, 'titre', ''));
+  // 1.11 (RS13) : « S7 Réalisation » répète la semaine et sa phase, déjà écrites à côté ; l'activité en dit plus
+  return !titre || REPETE.test(titre) ? nomAct(String(lire(p, 'activite', 'bloc'))) : titre;
+};
 
 /**
  * Bande des phases d'un cycle (ardoise, 1.8) ; la semaine en cours encadrée.

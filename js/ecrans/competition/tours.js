@@ -52,7 +52,7 @@ export function ecranTours(racine, id, retour) {
             { 'data-nom': 'heures-tour', on: { click: () => panneauHeures(coffre.trouver(id) ?? s, vu, ici) } },
             h('span.lib', X.heures, h('span.petit', X.heuresAide)),
             h('span.val', t?.debut && t.fin ? X.tourDe(heureCourte(t.debut), heureCourte(t.fin)) : X.heuresVides),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           )
         ),
         ...corpsTour(s, vu, { direct: false, ici }),

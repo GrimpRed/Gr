@@ -147,7 +147,7 @@ export function cartesComparaison(l, ici) {
           },
           h('span.lib', C.comparees),
           h('span.val', C.nSur(ps.length, parties.length)),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
       table,
       test &&
@@ -157,7 +157,7 @@ export function cartesComparaison(l, ici) {
           { 'data-nom': 'choisir-test', on: { click: choisirTest } },
           h('span.lib', C.choisirTest),
           h('span.val', test.nom),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         )
     ),
     ...(fausses.length

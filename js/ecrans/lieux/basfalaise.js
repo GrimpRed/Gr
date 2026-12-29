@@ -40,7 +40,7 @@ export const menu = (/** @type {JourneeOuverte} */ O) =>
             }
           },
           h('span.lib', F.ficheSite),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
       O.autres.length > 0 &&
         !O.ps.length &&
@@ -67,7 +67,7 @@ export const menu = (/** @type {JourneeOuverte} */ O) =>
                           }
                         },
                         h('span.lib', nomDe(s)),
-                        h('span.val', '›')
+                        h('span.fleche', { 'aria-hidden': 'true' }, '›')
                       )
                     )
                   )
@@ -76,7 +76,7 @@ export const menu = (/** @type {JourneeOuverte} */ O) =>
             }
           },
           h('span.lib', F.changerSite),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
       h(
         'button.ligne',

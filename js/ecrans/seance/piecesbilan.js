@@ -305,7 +305,7 @@ export const ligneFin = (O, nom, ico, lib, sous, ouvrir) => {
     },
     h('span.signe-ligne', { 'aria-hidden': 'true' }, picto(ico, { taille: 17, trait: 2.2 })),
     h('span.lib', h('b', lib), petit),
-    h('span.fleche', '›')
+    h('span.fleche', { 'aria-hidden': 'true' }, '›')
   );
 };
 

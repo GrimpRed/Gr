@@ -97,7 +97,7 @@ export function ecranStats(racine, retour) {
           'button.ligne-signe',
           { on: { click: () => ecrans.ecranNiveau(racine, ici) } },
           h('span.lib', h('b', S.monNiveau), h('span.petit', T.data.versNiveauAide)),
-          h('span.fleche', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         )
       )
   );

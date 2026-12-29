@@ -137,7 +137,7 @@ export function fichePrevue(racine, id, retour, ouvrirSeance) {
                 { on: { click: () => ecrans.ficheObjectif(racine, o.id, ici) } },
                 h('span.losange', '◎'),
                 h('span.lib', String(lire(o, 'titre', '')), h('span.petit', T.competition.sert.toLowerCase())),
-                h('span.val', '›')
+                h('span.fleche', { 'aria-hidden': 'true' }, '›')
               )
             )
           ),
@@ -202,7 +202,7 @@ function optionsPrevue(racine, p, ici, retour) {
           }
         },
         h('span.lib', P.modifier),
-        h('span.val', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       ),
       h(
         'button.ligne',
@@ -215,7 +215,7 @@ function optionsPrevue(racine, p, ici, retour) {
           }
         },
         h('span.lib', V.deplacer, h('span.petit', V.deplacerAide)),
-        h('span.val', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       ),
       h(
         'button.ligne',
@@ -228,7 +228,7 @@ function optionsPrevue(racine, p, ici, retour) {
           }
         },
         h('span.lib', V.copier, h('span.petit', V.copierAide)),
-        h('span.val', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       ),
       st !== 'faite' &&
         st !== 'en-cours' &&
@@ -246,7 +246,7 @@ function optionsPrevue(racine, p, ici, retour) {
             }
           },
           h('span.lib', st === 'sautee' ? V.plusSautee : V.sauter),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
       h(
         'button.ligne',

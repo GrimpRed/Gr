@@ -166,7 +166,7 @@ export function carteSurveiller(racine, revenir, ouvrir) {
                 },
                 r.signal ? pastilleMot(r.signal.niveau) : h('span.mot.prop', X.proposition),
                 h('b', t.titre),
-                h('span.fleche', '›')
+                h('span.fleche', { 'aria-hidden': 'true' }, '›')
               );
             return h(
               'div.une-reco',
@@ -187,19 +187,18 @@ export function carteSurveiller(racine, revenir, ouvrir) {
           }),
           ...autres.map(s => ligneSignal(s, ouvrir))
         );
-  return [
-    corps,
-    (reste > 0 || journal.length > 0) &&
-      h(
-        'div.lignes',
-        { 'data-nom': 'recos-suite' },
-        reste > 0 && h('div.ligne', h('span.lib', X.autres(reste), h('span.petit', reste > 1 ? X.autresAide : X.autreAide))),
+  // 1.11 (RS25) : ce qui attend et le journal sont dans la même carte
+  corps.append(
+    ...[
+      reste > 0 && h('div.ligne-reste', h('b', X.autres(reste)), h('span.petit', reste > 1 ? X.autresAide : X.autreAide)),
+      (reste > 0 || journal.length > 0) &&
         h(
-          'button.ligne',
+          'button.ligne-signe',
           { 'data-nom': 'journal-recos', on: { click: () => ecrans.ecranJournal(racine, revenir) } },
-          h('span.lib', X.journal, h('span.petit', X.compte(n('appliquee'), n('repoussee')))),
-          h('span.val', '›')
+          h('span.lib', h('b', X.journal), h('span.petit', X.compte(n('appliquee'), n('repoussee')))),
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         )
-      )
-  ];
+    ].filter(x => x instanceof Node)
+  );
+  return [corps];
 }

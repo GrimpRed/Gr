@@ -45,13 +45,13 @@ export function septJours(couleurs) {
 }
 
 /**
- * ✎ posé sur une surface colorée (H3) : bouton nuit, crayon ocre.
+ * ✎ posé sur une surface colorée (H3, adouci en 1.11, RS34) : un voile clair, à l'encre de ce qui est autour.
  * @param {string} aria
  * @param {() => void} f
  */
 export function crayon(aria, f) {
   return h(
-    'button.crayon-nuit',
+    'button.crayon-voile',
     {
       'aria-label': aria,
       on: {

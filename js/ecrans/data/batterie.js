@@ -90,7 +90,7 @@ export function ecranBatterie(racine, retour) {
                               .join(' · ')
                           )
                         ),
-                        h('span.val', '›')
+                        h('span.fleche', { 'aria-hidden': 'true' }, '›')
                       )
                     )
                   )

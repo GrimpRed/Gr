@@ -75,7 +75,7 @@ export function partirDe(act, b, proposee, fini) {
               },
               lettreAct(s.act),
               h('span.lib', s.nom, s.sous && h('span.petit', s.sous)),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             )
           )
       )
@@ -98,7 +98,7 @@ export function partirDe(act, b, proposee, fini) {
               }
             },
             h('span.lib', X.sources[k][0], h('span.petit', [...new Set(listes[k].map(s => s.nom))].slice(0, 3).join(', '))),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           )
         ),
       proposee &&
@@ -114,7 +114,7 @@ export function partirDe(act, b, proposee, fini) {
             }
           },
           h('span.lib', X.sources.app[0]),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
       h(
         'button.ligne',
@@ -128,7 +128,7 @@ export function partirDe(act, b, proposee, fini) {
           }
         },
         h('span.lib', X.sources.vide[0]),
-        h('span.val', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       )
     ),
     h('div.rappel', { style: 'padding:10px 12px' }, h('span', X.partirCopie))

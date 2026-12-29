@@ -82,6 +82,18 @@ function carteObjectif(racine, nav, o, x) {
     : a.criteres.length === 1
       ? a.criteres[0].compte
       : `${a.criteres.filter(c => c.atteint).length} / ${a.criteres.length}`;
+  const quand = [
+    fin
+      ? date(fin, {
+          day: 'numeric',
+          month: 'long',
+          ...(new Date(fin).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {})
+        })
+      : '',
+    ['avenir', 'aconfirmer', 'nonevalue'].includes(e) && groupeDe(o) !== 'vision' ? K_.etats[e] : ''
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const b = h(
     'button.carte-obj',
     { class: `${groupeDe(o)} ${e}`, 'data-nom': 'objectif', 'aria-label': `${titreDe(o)} · ${K_.etats[e]}` },
@@ -92,22 +104,9 @@ function carteObjectif(racine, nav, o, x) {
       h('span.fleche-obj', { 'aria-hidden': 'true' }, '›')
     ),
     a.evalue && barre(a.part, e),
-    h(
-      'span.sous-obj',
-      [
-        fin
-          ? date(fin, {
-              day: 'numeric',
-              month: 'short',
-              ...(new Date(fin).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {})
-            })
-          : '',
-        ['avenir', 'aconfirmer', 'nonevalue'].includes(e) && groupeDe(o) !== 'vision' ? K_.etats[e] : '',
-        sert.length ? `${K_.sert} : ${sert.map(titreDe).join(' · ')}` : ''
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    )
+    // 1.11 (RS28) : la date sur une ligne, ce que l'objectif sert sur la suivante
+    (quand || sert.length > 0) &&
+      h('span.sous-obj', quand && h('span', quand), sert.length > 0 && h('span', K_.pour(sert.map(titreDe).join(' · '))))
   );
   return toucherOuAppuyer(
     b,
@@ -318,7 +317,7 @@ function groupesPasses(racine, nav, passes, x) {
                 )
               ),
               a.evalue && e !== 'atteint' && h('span.val', `${Math.round(a.part * 100)} %`),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             );
           })
         )

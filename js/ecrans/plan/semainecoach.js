@@ -210,7 +210,7 @@ export function ecranChangements(racine, r, retour) {
                 },
                 h('span.lib', X.qui),
                 h('span.val', c ? String(lire(c, 'nom', '')) : X.unCoach),
-                h('span.val', '›')
+                h('span.fleche', { 'aria-hidden': 'true' }, '›')
               )
             ),
           !n && h('section.vide', h('strong', X.rien), h('span', X.rienAide)),

@@ -155,7 +155,7 @@ export function ecranAide(racine, retour) {
           'button.carte-lien',
           { on: { click: () => ecranLexique(racine, ici) } },
           h('span.corps', h('b', A.lexique), h('span.petit', A.lexiqueAide)),
-          h('span.fleche', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         )
       )
     )

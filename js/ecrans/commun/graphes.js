@@ -218,11 +218,13 @@ export function courbeNiveau(series, o) {
     for (const p of rec === der ? [der] : [rec, der])
       s.append(el('circle', { cx: x(p.t).toFixed(1), cy: y(p.r).toFixed(1), r: 4.8, class: `cn-etape ${k.classe}${seule}` }));
     if (k.lib) {
+      // 1.11 (RS6) : à gauche du rond dès qu'il y a la place ; le pointillé de l'objectif part à droite
       const lx = x(rec.t),
+        gauche = lx - g > k.lib.length * 7.4 + 16,
         t = el('text', {
-          x: Math.max(g + 6, Math.min(W - 6, lx)).toFixed(1),
-          y: (y(rec.r) - 10).toFixed(1),
-          'text-anchor': lx > W - 60 ? 'end' : lx < g + 40 ? 'start' : 'middle',
+          x: (gauche ? lx - 11 : Math.max(g + 6, Math.min(W - 6, lx))).toFixed(1),
+          y: (y(rec.r) + (gauche ? -3 : -10)).toFixed(1),
+          'text-anchor': gauche || lx > W - 60 ? 'end' : lx < g + 40 ? 'start' : 'middle',
           class: 'cn-txt record'
         });
       t.textContent = k.lib;
@@ -238,7 +240,9 @@ export function courbeNiveau(series, o) {
       el('path', { d: `M${bx.toFixed(1)} ${(by + 3).toFixed(1)}v-20h14l-4 5 4 5h-14`, class: 'cn-drapeau' })
     );
   }
-  for (const m of reperes(o.de, fin, W - g)) {
+  // deux mois trop proches au début : le premier s'efface
+  const mois = reperes(o.de, fin, W - g).filter((m, i, l) => i > 0 || l.length < 2 || x(l[1].t) - x(m.t) > 36);
+  for (const m of mois) {
     const t = el('text', { x: Math.min(W - 14, Math.max(g + 8, x(m.t))).toFixed(1), y: H - 6, 'text-anchor': 'middle', class: 'cn-txt' });
     t.textContent = m.lib;
     s.append(t);

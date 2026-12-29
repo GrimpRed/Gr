@@ -124,7 +124,7 @@ export function panneauAjouterLigne(p, c, fini) {
             }
           },
           h('span.lib', h('b', t[0]), h('span.petit', t[1])),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         );
       })
     )
@@ -140,7 +140,13 @@ export function panneauLigne(ligne, c, fini, neuve = false) {
   if (l.n.length) l.n = PA.etendre(l.n, c.semaines);
   const etat = { semaine: 0 };
   const ligneChoix = (/** @type {string} */ lib, /** @type {string} */ v, /** @type {() => void} */ f, nom = '') =>
-    h('button.ligne', { 'data-nom': nom || undefined, on: { click: f } }, h('span.lib', lib), h('span.val', v), h('span.val', '›'));
+    h(
+      'button.ligne',
+      { 'data-nom': nom || undefined, on: { click: f } },
+      h('span.lib', lib),
+      h('span.val', v),
+      h('span.fleche', { 'aria-hidden': 'true' }, '›')
+    );
   const champ = (/** @type {string} */ lib, /** @type {string} */ v, /** @type {(t: string) => void} */ f, aide = '', max = 160) => {
     const el = /** @type {HTMLInputElement} */ (
       h('input.texte', { type: 'text', maxlength: max, placeholder: aide, 'aria-label': lib, on: { input: () => f(el.value) } })

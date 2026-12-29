@@ -109,7 +109,7 @@ export function ecranSeanceEnParties(racine, o) {
             }
           },
           h('span.lib', X.partirDe, h('span.petit', X.partirAide)),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         o.seulement &&
           o.semaine === undefined &&
@@ -128,7 +128,7 @@ export function ecranSeanceEnParties(racine, o) {
               }
             },
             h('span.lib', X.seuleSemaine(0).replace('S0 ', 'Une semaine '), h('span.petit', X.seulementAide)),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           ),
         o.enTexte &&
           h(
@@ -143,7 +143,7 @@ export function ecranSeanceEnParties(racine, o) {
               }
             },
             h('span.lib', X.enTexte, h('span.petit', X.enTexteAide)),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           )
       )
     ]);
@@ -183,7 +183,7 @@ export function ecranSeanceEnParties(racine, o) {
             },
             h('span.lib', X.duree),
             dureeVal,
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           )
         ),
         h('label.champ', X.aRetenir, consigneEl),

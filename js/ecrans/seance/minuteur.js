@@ -16,7 +16,7 @@ import { mesMinuteurs } from '../commun/mesdonnees.js';
 import { nombres, roue, roueEnLigne } from '../commun/roue.js';
 import { ecrans } from '../registre.js';
 import { essayer, garder, reglageActif, S } from './intervalles.js';
-import { fixerRepos, fixerReposAuto, reposAuto, reposParDefaut, roueRepos } from './repos.js';
+import { changerRepos, fixerRepos, fixerReposAuto, lancerRepos, reposAuto, reposParDefaut, roueRepos } from './repos.js';
 
 /** @typedef {'chrono'|'minuteur'|'intervalles'} Mode */
 
@@ -98,13 +98,13 @@ export function ecranMinuteur(racine, retour, o = {}) {
     /** @type {number} */ mini = 1
   ) => roue(titre, colonnes(s), v => ok(Math.max(mini, enSecondes(v))));
   const ligne = (/** @type {string} */ l, /** @type {string} */ v, /** @type {() => void} */ f) =>
-    h('button.ligne', { on: { click: f } }, h('span.lib', l), h('span.val', v), h('span.val', '›'));
+    h('button.ligne', { on: { click: f } }, h('span.lib', l), h('span.val', v), h('span.fleche', { 'aria-hidden': 'true' }, '›'));
 
   const ligneSon = h(
     'button.ligne',
     { 'data-nom': 'essayer-son', on: { click: essayer } },
     h('span.lib', T.reglages.essayerSon),
-    h('span.val', '›')
+    h('span.fleche', { 'aria-hidden': 'true' }, '›')
   );
   const reglages =
     mode === 'intervalles'
@@ -149,7 +149,7 @@ export function ecranMinuteur(racine, retour, o = {}) {
             'button.ligne',
             { on: { click: enregistrer } },
             h('span.lib', M.enregistrerComme(S.inter.nom || resumeReglage(S.inter))),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           )
         )
       : mode === 'minuteur'
@@ -161,7 +161,7 @@ export function ecranMinuteur(racine, retour, o = {}) {
               ici();
             }),
             ligneSon,
-            h('button.ligne', { on: { click: enregistrer } }, h('span.lib', M.enregistrerSous), h('span.val', '›'))
+            h('button.ligne', { on: { click: enregistrer } }, h('span.lib', M.enregistrerSous), h('span.fleche', { 'aria-hidden': 'true' }, '›'))
           )
         : null;
 
@@ -292,12 +292,11 @@ export function ecranMinuteur(racine, retour, o = {}) {
           : h(
               'div.apercu-minuteur',
               h('b', mode === 'chrono' ? '0:00' : mmss(dureeTotale(S.inter))),
-              h(
-                'span.petit',
-                mode === 'chrono'
-                  ? M.chronoAide
-                  : `${mmss(S.inter.travail)} ${M.travail.toLowerCase()} · ${mmss(S.inter.pause)} ${M.pauseLib.toLowerCase()} · × ${S.inter.series}`
-              )
+              mode !== 'chrono' &&
+                h(
+                  'span.petit',
+                  `${mmss(S.inter.travail)} ${M.travail.toLowerCase()} · ${mmss(S.inter.pause)} ${M.pauseLib.toLowerCase()} · × ${S.inter.series}`
+                )
             ),
         depart,
         reglages,
@@ -355,19 +354,15 @@ export function ecranMinuteur(racine, retour, o = {}) {
                     click: () =>
                       roueRepos(M.repos, reposParDefaut(act), n => {
                         fixerRepos(act, Number(n));
-                        // un repos en cours repart avec la nouvelle durée
-                        if (o.seance) {
-                          const c = 'repos-' + o.seance;
-                          if (Number(sessionStorage.getItem(c) || 0) > Date.now())
-                            sessionStorage.setItem(c, String(Date.now() + Number(n) * 60_000));
-                        }
+                        // un repos en cours prend la nouvelle durée, le temps passé compte (RS19)
+                        if (o.seance) changerRepos(o.seance, () => Number(n) * 60_000);
                         ici();
                       })
                   }
                 },
                 h('span.lib', T.seance.reposParDefaut),
                 h('span.val', T.seance.minutes(reposParDefaut(act))),
-                h('span.val', '›')
+                h('span.fleche', { 'aria-hidden': 'true' }, '›')
               ),
               // 1.5.1 : le repos n'a plus de bouton dans la séance ; on peut le lancer d'ici
               o.seance &&
@@ -377,11 +372,7 @@ export function ecranMinuteur(racine, retour, o = {}) {
                     'data-nom': 'lancer-repos',
                     on: {
                       click: () => {
-                        const c = 'repos-' + o.seance,
-                          ms = reposParDefaut(act) * 60_000;
-                        sessionStorage.setItem(c, String(Date.now() + ms));
-                        sessionStorage.setItem('repos-total-' + o.seance, String(ms));
-                        sessionStorage.removeItem('repos-sonne-' + o.seance);
+                        lancerRepos(String(o.seance), reposParDefaut(act) * 60_000);
                         quitter();
                       }
                     }

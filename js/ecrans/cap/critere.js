@@ -102,7 +102,7 @@ export function editeurCritere(type, fini, debut, echeance) {
               },
               h('span.lib', CR.cote),
               h('span.val', c.cote),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             ),
             h(
               'button.ligne',
@@ -117,7 +117,7 @@ export function editeurCritere(type, fini, debut, echeance) {
               },
               h('span.lib', CR.combien),
               h('span.val', String(c.n)),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             ),
             h(
               'button.ligne',
@@ -138,7 +138,7 @@ export function editeurCritere(type, fini, debut, echeance) {
               },
               h('span.lib', T.stats.tauxTitre),
               h('span.val', c.taux ? `${c.taux} %` : T.stats.tauxSans),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             ),
             h(
               'button.ligne',
@@ -155,7 +155,7 @@ export function editeurCritere(type, fini, debut, echeance) {
               },
               h('span.lib', CR.fenetre, h('span.petit', CR.fenetreAide)),
               h('span.val', CR.fenetreVal(c.semaines)),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             )
           ),
           c.discipline === 'voie' && c.lieu === 'salle'
@@ -415,7 +415,7 @@ export function editeurCritere(type, fini, debut, echeance) {
               },
               h('span.lib', CR.seancesSem),
               h('span.val', String(c.n)),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             )
           ),
           h('span.petit', CR.activite),

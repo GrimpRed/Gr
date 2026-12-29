@@ -1,6 +1,5 @@
 // Data › Évolution : la carte de l'athlète, ce qui a changé, la régularité, ce qu'il y a à travailler, les tests.
 
-import { choisirPhoto } from '../../adaptateurs/photo.js';
 import { avancement, etatObjectif, saisonDe } from '../../noyau/cap.js';
 import { ecrire, valeurs } from '../../noyau/capacites.js';
 import { date, JOUR, joursEntre } from '../../noyau/dates.js';
@@ -8,11 +7,10 @@ import { COMMUNE, INCLINAISONS } from '../../noyau/echelles.js';
 import * as EV from '../../noyau/evolution.js';
 import { lire } from '../../noyau/modele.js';
 import * as N from '../../noyau/stats.js';
-import { ajouter, changer } from '../../session.js';
 import { T } from '../../textes.js';
 import { butDeSaison, contexte } from '../cap/capcommun.js';
 import { classeAct } from '../commun/activite.js';
-import { h, ligneSigne, message, panneau, picto, PICTOS } from '../commun/dom.js';
+import { h, ligneSigne, picto, PICTOS } from '../commun/dom.js';
 import { petiteListe } from '../commun/filtres.js';
 import { courbe } from '../commun/graphes.js';
 import {
@@ -27,12 +25,13 @@ import {
   monProfil,
   nomAct
 } from '../commun/mesdonnees.js';
-import { ICO } from '../commun/tuiles.js';
+import { crayon, ICO } from '../commun/tuiles.js';
 import { nASurveiller } from '../plan/recos.js';
 import { ecrans } from '../registre.js';
 import { analyse, maRegle, un } from './analyse.js';
 import { phraseCoachs } from './coachcommun.js';
 import { prevoirTests } from './journeetests.js';
+import { maCouleur, maPhrase, mettrePhoto, panneauMaCarte } from './macarte.js';
 import { carteMonNiveau, connues, series } from './niveau.js';
 
 /** @typedef {import('../../noyau/modele.js').Element} Element */
@@ -128,21 +127,6 @@ function carteAthlete(racine, nav, x, connus) {
     debut = /^\d{4}-\d{2}$/.test(dg) ? dg.split('-').map(Number) : null,
     d = new Date();
   const mois = debut ? (d.getFullYear() - debut[0]) * 12 + d.getMonth() + 1 - debut[1] : -1;
-  const garderPhoto = async (/** @type {string} */ v) => {
-    const p = monProfil();
-    if (p) await changer(p, { photo: v });
-    else await ajouter('profil', { photo: v });
-    nav.revenir();
-  };
-  const mettrePhoto = async () => {
-    const v = await choisirPhoto();
-    if (v === null) return;
-    if (!v) {
-      message(M.photoRefusee);
-      return;
-    }
-    await garderPhoto(v);
-  };
   const infos = () => ecrans.afficherReglages(racine, { retour: nav.revenir, effacer: nav.effacer }, 'profil');
   const dehors = connus.some(k => k.lieu === 'falaise'),
     de = N.periodeDe('3m', x.faits[0]?.t ?? 0).de;
@@ -156,66 +140,29 @@ function carteAthlete(racine, nav, x, connus) {
         ? but.a.criteres[0].compte
         : `${but.a.criteres.filter(c => c.atteint).length} / ${but.a.criteres.length}`;
   const coach = affiche('coachs') ? phraseCoachs() : '';
+  const phrase = maPhrase(),
+    carte = () => panneauMaCarte(nav.revenir, infos);
   return h(
     'section.carte-athlete',
-    { 'data-nom': 'athlete' },
+    { 'data-nom': 'athlete', class: `moi-${maCouleur()}` },
+    // 1.11 (RS42) : un bandeau à sa couleur ; ✎ change la couleur, la photo et la phrase
     h(
-      'div.haut-athlete',
+      'div.bandeau-athlete.relief',
       h(
         'button.initiale-moi',
-        {
-          'aria-label': photo ? M.photoChanger : M.photoMettre,
-          'data-nom': 'photo',
-          on: {
-            click: () =>
-              photo
-                ? panneau(M.photo, fermer => [
-                    h('p.petit', { style: 'margin:0' }, M.photoAide),
-                    h(
-                      'button.btn',
-                      {
-                        'data-nom': 'photo-changer',
-                        on: {
-                          click: () => {
-                            fermer();
-                            void mettrePhoto();
-                          }
-                        }
-                      },
-                      M.photoChanger
-                    ),
-                    h(
-                      'button.btn.danger',
-                      {
-                        'data-nom': 'photo-retirer',
-                        on: {
-                          click: async () => {
-                            fermer();
-                            await garderPhoto('');
-                          }
-                        }
-                      },
-                      M.photoRetirer
-                    )
-                  ])
-                : void mettrePhoto()
-          }
-        },
+        { 'aria-label': photo ? M.photoChanger : M.photoMettre, 'data-nom': 'photo', on: { click: photo ? carte : () => void mettrePhoto(nav.revenir) } },
         photo ? h('img', { src: photo, alt: '' }) : (prenom || D.titre).slice(0, 1).toUpperCase()
       ),
       h(
-        'button.qui-athlete',
-        { 'data-nom': 'infos', on: { click: infos } },
-        h(
-          'span.lib',
-          h('b.nom-moi', prenom || M.sansPrenom),
-          mois >= 0 && h('span', M.grimpeDepuis(mois)),
-          coach && h('span', coach),
-          mois < 0 && !coach && h('span', D.completer)
-        ),
-        h('span.fleche', { 'aria-hidden': 'true' }, '›')
-      )
+        'span.qui-athlete',
+        h('b.nom-moi', prenom || M.sansPrenom),
+        mois >= 0 && h('span', M.grimpeDepuis(mois)),
+        coach && h('span', coach),
+        phrase && h('span.phrase-moi', M.guillemets(phrase))
+      ),
+      crayon(M.maCarte, carte)
     ),
+    mois < 0 && !coach && h('button.btn', { 'data-nom': 'infos', on: { click: infos } }, D.completer),
     connus.length > 0 &&
       h(
         'div.niveaux-athlete',
@@ -426,7 +373,7 @@ function maRegularite(x) {
       ? h('span', D.bonDebut)
       : h(
           'b.phrase-forte',
-          [r.total ? D.surPrevues(r.faites, r.total) : D.nSeances(total), suite >= 2 ? D.suite(suite) : ''].filter(Boolean).join(' ')
+          [r.total ? D.surPrevues(total, r.faites, r.total) : D.nSeances(total), suite >= 2 ? D.suite(suite) : ''].filter(Boolean).join(' ')
         )
   );
 }

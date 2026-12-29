@@ -86,7 +86,8 @@ export function ecranBilan(racine, id, retour, o = {}) {
   const styles = {};
   // 1.5.1 (N7) : compter par cote, ce qui n'a pas été noté bloc par bloc
   const grimpe = act === 'bloc' || act === 'voie',
-    gros = grimpe ? compteur(seance, garde?.gros) : null;
+    gros = grimpe ? compteur(seance, garde?.gros) : null,
+    toutEnGros = ps.every(p => lire(p, 'enGros', false));
   const mesProjets = coffre.liste('projet').filter(p => p.carnet === monCarnet());
 
   if (garde) {
@@ -238,7 +239,12 @@ export function ecranBilan(racine, id, retour, o = {}) {
       !lire(seance, 'groupe', '') &&
         peutReprendre(seance) &&
         !seanceEnCours() &&
-        h('button.ligne-rappels', { on: { click: () => reprendre(O) } }, h('b', { style: 'flex:1' }, B.reprendre), h('span.fleche', '›')),
+        h(
+          'button.ligne-rappels',
+          { on: { click: () => reprendre(O) } },
+          h('b', { style: 'flex:1' }, B.reprendre),
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
+        ),
       // 1.7 (C6) : l'en-tête aubergine, l'activité dans sa pastille
       h(
         'section.entete-act',
@@ -286,7 +292,7 @@ export function ecranBilan(racine, id, retour, o = {}) {
       ),
       cartePrevuFait(seance),
       carteForce(seance, garderEtRevenir),
-      gros && carteEnGros(gros, !ps.length || ps.every(p => lire(p, 'enGros', false))),
+      gros && toutEnGros && carteEnGros(gros, true),
       grimpe &&
         !ps.length &&
         o.unParUn &&
@@ -304,7 +310,7 @@ export function ecranBilan(racine, id, retour, o = {}) {
               }
             },
             h('span.lib', T.enGros.unParUn, h('span.petit', T.enGros.unParUnAide)),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           )
         ),
       carteProposition(
@@ -372,6 +378,26 @@ export function ecranBilan(racine, id, retour, o = {}) {
               panneau(B.projets, fermer => [
                 h('p.petit', { style: 'margin:0' }, B.projetsAide),
                 projetsZone(O),
+                okPanneau(() => {
+                  fermer();
+                  fini();
+                })
+              ])
+          ),
+        // 1.11 (RS25) : des passages notés un par un : une ligne ici ; sinon, la grille est ouverte plus haut
+        gros &&
+          !toutEnGros &&
+          ligneFin(
+            O,
+            'en-gros',
+            PICTOS.progres,
+            T.enGros.titre,
+            () => T.enGros.enPlus,
+            fini =>
+              panneau(T.enGros.titre, fermer => [
+                h('p.petit', { style: 'margin:0' }, T.enGros.aide),
+                gros.zone,
+                h('p.petit', { style: 'margin:0' }, T.enGros.compte),
                 okPanneau(() => {
                   fermer();
                   fini();

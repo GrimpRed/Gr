@@ -156,7 +156,7 @@ export function ecranReprise(racine, retour) {
               'button.ligne',
               { 'data-nom': 'decaler-d-abord', on: { click: () => panneauDecaler(cycle.id, ici) } },
               h('span.lib', X.decaler, h('span.petit', X.decalerAide)),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             )
           ),
         h(

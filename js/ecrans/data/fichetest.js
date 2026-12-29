@@ -209,7 +209,7 @@ export function ficheTest(racine, cle, retour) {
                       },
                       h('span.lib', jourMoisAn(x.date), (cotesDe(x) || t?.cotes) && h('span.petit', cotesDe(x) || C.sansCote)),
                       h('b', ec(x.v)),
-                      h('span.val', '›')
+                      h('span.fleche', { 'aria-hidden': 'true' }, '›')
                     );
               })
             )
@@ -233,7 +233,7 @@ export function ficheTest(racine, cle, retour) {
                       h('span.petit', T.seance.cotes[String(lire(m, 'cote', '')) === 'g' ? 'gauche' : 'droite'].toLowerCase())
                   ),
                   h('b', ecrire(Number(lire(m, 'valeur', 0)), t?.uniteSaisie ?? '')),
-                  h('span.val', '›')
+                  h('span.fleche', { 'aria-hidden': 'true' }, '›')
                 )
               )
             )

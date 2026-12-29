@@ -21,9 +21,10 @@ import { ecrans } from '../registre.js';
 import { pageAujourdhui } from './aujourdhui.js';
 import { calendrier, enDeplacement } from './calendrier.js';
 import { pageCycles } from './cycles.js';
-import { etat, N_SEMAINES } from './etatplan.js';
+import { etat, N_SEMAINES, revenirAuCalendrier } from './etatplan.js';
 import { pageJour } from './jour.js';
 import { envoyerSemaines, recevoirSemaines } from './semainecoach.js';
+import { pageSemaine } from './semaineplan.js';
 
 /**
  * @typedef {{revenir: () => void, carnet: () => void, corps: () => void, ouvrirSeance: (id: string) => void, bilan: (id: string) => void, effacer: () => Promise<void>}} Nav
@@ -39,7 +40,7 @@ export function ongletPlan(racine, nav) {
   // un nouveau jour : Plan repart d'aujourd'hui, même si l'app est restée ouverte
   const auj = minuit(Date.now());
   if (etat.vuLe !== auj) {
-    if (etat.vuLe) Object.assign(etat, { vue: 'calendrier', decalage: 0, ouvert: false, jour: 0, deplacer: '' });
+    if (etat.vuLe) Object.assign(etat, { vue: 'calendrier', decalage: 0, ouvert: false, jour: 0, deplacer: '', semaineChoisie: 0, retour: null });
     etat.vuLe = auj;
   }
   const pages = /** @type {Array<[string, string]>} */ ([
@@ -49,12 +50,31 @@ export function ongletPlan(racine, nav) {
   return [
     h(
       'header.entete.avec-barre',
+      // 1.11 (RS32) : venu du calendrier, on y retourne à la même date
+      etat.vue === 'cycles' &&
+        etat.retour &&
+        h(
+          'button.icone',
+          {
+            'aria-label': P.revenirCalendrier,
+            'data-nom': 'revenir-calendrier',
+            on: {
+              click: () => {
+                revenirAuCalendrier();
+                nav.revenir();
+              }
+            }
+          },
+          '‹'
+        ),
       h('div.titres', h('h1.grand', P.titre)),
       h('button.icone', { 'aria-label': P.ajouter, 'data-nom': 'ajouter', on: { click: () => panneauAjouter(racine, nav) } }, '+'),
       barrePages(P.vues, 'vues', pages, etat.vue, k => {
+        // le calendrier garde sa date ; le toucher quand on y est déjà ramène à aujourd'hui
+        if (k === 'calendrier' && etat.vue === k) Object.assign(etat, { decalage: 0, ouvert: false, jour: 0, semaineChoisie: 0 });
         etat.vue = /** @type {'cycles'} */ (k);
         etat.deplacer = '';
-        if (k === 'calendrier') Object.assign(etat, { decalage: 0, ouvert: false, jour: 0 });
+        etat.retour = null;
         nav.revenir();
       })
     ),
@@ -130,7 +150,7 @@ function panneauAjouter(racine, nav) {
       { class: f ? '' : 'inactive', on: f ? { click: f } : undefined },
       h('span.ico-ajout', { 'aria-hidden': 'true' }, ico),
       h('span.lib', lib, h('span.petit', sous)),
-      f && h('span.val', '›')
+      f && h('span.fleche', { 'aria-hidden': 'true' }, '›')
     );
   panneau(A.titre, fermer => [
     h(
@@ -175,7 +195,7 @@ function panneauAjouter(racine, nav) {
                 }
               },
               h('span.lib', T.semaineCoach.envoyer, h('span.petit', T.semaineCoach.envoyerSous)),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             ),
             h(
               'button.ligne',
@@ -189,7 +209,7 @@ function panneauAjouter(racine, nav) {
                 }
               },
               h('span.lib', T.semaineCoach.recevoir, h('span.petit', T.semaineCoach.recevoirSous)),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             )
           )
         ]);
@@ -236,11 +256,18 @@ function pageCalendrier(racine, nav) {
       .catch(() => {});
     return [attente];
   }
+  if (etat.semaineChoisie && (etat.semaineChoisie < l0 || etat.semaineChoisie >= fin)) etat.semaineChoisie = 0;
   if (!etat.jour || etat.jour < l0 || etat.jour >= fin) etat.jour = auj >= l0 && auj < fin ? auj : l0;
   const p = etat.deplacer ? coffre.trouver(etat.deplacer) : undefined;
   if (!p) etat.deplacer = '';
   return [
     calendrier(nav, l0, n, p),
-    ...(p ? enDeplacement(nav, p) : etat.jour === auj ? pageAujourdhui(racine, nav) : pageJour(racine, nav))
+    ...(p
+      ? enDeplacement(nav, p)
+      : etat.semaineChoisie
+        ? pageSemaine(racine, nav)
+        : etat.jour === auj
+          ? pageAujourdhui(racine, nav)
+          : pageJour(racine, nav))
   ];
 }

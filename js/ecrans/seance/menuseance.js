@@ -9,7 +9,6 @@ import { h, panneau } from '../commun/dom.js';
 import { classeSalle, disciplinesDe } from '../lieux/sallecommun.js';
 import { arreterTic } from './bande.js';
 
-/** @typedef {import('../../noyau/rangement.js').Rangement} Rangement */
 /** @typedef {import('./seance.js').SeanceOuverte} SeanceOuverte */
 
 const X = T.seance;
@@ -112,7 +111,7 @@ export const menuSeance = (/** @type {SeanceOuverte} */ O) =>
             }
           },
           h('span.lib', X.changerAssurage),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
       O.grimpe &&
         h(
@@ -148,7 +147,7 @@ export const menuSeance = (/** @type {SeanceOuverte} */ O) =>
             }
           },
           h('span.lib', X.changerDeSalle),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
       h(
         'button.ligne',
@@ -183,31 +182,4 @@ export const menuSeance = (/** @type {SeanceOuverte} */ O) =>
         h('span.lib', { style: 'color:var(--echec-texte)' }, X.abandonner)
       )
     )
-  ]);
-
-/** N2 : le rangement n'est plus sur l'écran ; il se choisit dans un panneau et il est retenu. @param {SeanceOuverte} O */
-export const ranger = O =>
-  panneau(X.ranger, fermer => [
-    h(
-      'div.boites.choix-rangement',
-      { role: 'group', 'aria-label': X.ranger },
-      .../** @type {Rangement[]} */ (['secteur', 'ligne', 'couleur', 'niveau']).map(r =>
-        h(
-          'button.boite.boite-fin',
-          {
-            'aria-pressed': String(O.rangement === r),
-            on: {
-              click: () => {
-                localStorage.setItem('gr-rangement', r);
-                fermer();
-                O.ici({});
-              }
-            }
-          },
-          h('b', X.rangements[r]),
-          h('span.petit', X.rangementsAide[r])
-        )
-      )
-    ),
-    h('p.petit', { style: 'margin:0' }, X.rangerAide)
   ]);

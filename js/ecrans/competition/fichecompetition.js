@@ -62,7 +62,7 @@ export function ficheCompetition(racine, id, retour) {
             }
           },
           h('span.lib', X.infos),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         h(
           'button.ligne',
@@ -75,7 +75,7 @@ export function ficheCompetition(racine, id, retour) {
             }
           },
           h('span.lib', X.modifierTours),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         h(
           'button.ligne',
@@ -123,7 +123,7 @@ export function ficheCompetition(racine, id, retour) {
         'span.ligne-titre-carte',
         h('b', X.tours[t.cle]),
         h('span.petit', t.debut && t.fin ? X.tourDe(heureCourte(t.debut), heureCourte(t.fin)) : ''),
-        h('span.fleche', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       ),
       phraseTour(t, f) &&
         h('span', { style: 'white-space:pre-line;font-size:calc(15px*var(--t));line-height:1.45' }, phraseTour(t, f, K.baremeDe(s))),
@@ -194,7 +194,7 @@ export function ficheCompetition(racine, id, retour) {
                 { on: { click: () => ecrans.ficheObjectif(racine, o.id, ici) } },
                 h('span.losange', '◎'),
                 h('span.lib', String(lire(o, 'titre', '')), h('span.petit', X.sert.toLowerCase())),
-                h('span.val', '›')
+                h('span.fleche', { 'aria-hidden': 'true' }, '›')
               )
             )
           ),
@@ -230,7 +230,7 @@ export function ficheCompetition(racine, id, retour) {
               ),
             !lire(s, 'bilanFait', false) && h('span.petit', { style: 'font-weight:700;color:var(--action-texte)' }, T.journal.aCompleter)
           ),
-          h('span.fleche', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         )
       )
     )

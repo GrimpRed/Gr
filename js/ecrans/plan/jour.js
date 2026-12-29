@@ -6,7 +6,7 @@ import { lire } from '../../noyau/modele.js';
 import * as PL from '../../noyau/plan.js';
 import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
-import { lettreAct, majuscule, P, rondSource, titrePrevue } from '../commun/activite.js';
+import { lettreAct, majuscule, P, rondSource, sourceDe, titrePrevue } from '../commun/activite.js';
 import { h } from '../commun/dom.js';
 import { mesPrevues, mesSeances, nomAct } from '../commun/mesdonnees.js';
 import { detailCompetition, nomCompetition } from '../competition/compcommun.js';
@@ -23,7 +23,7 @@ import { lignePrevue } from './ligneprevue.js';
  * @param {number} de
  * @param {number} a
  */
-function entreesEntre(de, a) {
+export function entreesEntre(de, a) {
   const seances = mesSeances();
   const faites = seances
     .filter(s => {
@@ -63,9 +63,9 @@ function ligneSeance(racine, nav, s) {
     { on: { click: () => (fin ? ecrans.seancePassee(racine, s.id, nav.revenir) : nav.ouvrirSeance(s.id)) } },
     lettreAct(act),
     h('span.corps-fil', h('b', titre || nomAct(act)), h('span.petit', infos.join(' · '))),
-    prevue && rondSource(prevue),
+    prevue && sourceDe(prevue).coach && rondSource(prevue),
     h('span.etat-fil', { class: fin ? 'fait' : 'en-cours' }, fin ? (lire(s, 'bilanFait', false) ? P.fait : P.aCompleter) : P.enCours),
-    h('span.fleche', '›')
+    h('span.fleche', { 'aria-hidden': 'true' }, '›')
   );
 }
 

@@ -105,7 +105,7 @@ const ligneApproche = (n, f) =>
     },
     h('span.lib', F.approche),
     h('span.val', n ? F.minutes(n) : F.nonDit),
-    h('span.val', '›')
+    h('span.fleche', { 'aria-hidden': 'true' }, '›')
   );
 
 /** @param {string} o @param {(o: string) => void} f */
@@ -124,7 +124,7 @@ const ligneOrientation = (o, f) =>
     },
     h('span.lib', F.orientation, h('span.petit', F.orientationAide)),
     h('span.val', o ? F.orientations[/** @type {'N'} */ (o)] : F.nonDit),
-    h('span.val', '›')
+    h('span.fleche', { 'aria-hidden': 'true' }, '›')
   );
 
 /**

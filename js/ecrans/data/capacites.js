@@ -83,7 +83,7 @@ export function ecranCapacites(racine, retour, ouvrirSeance) {
         'span.tete-capacite',
         h('span.lib', nom),
         v === undefined ? h('span.petit', C.aucuneValeur) : pastilleMot(tendance(vs, sens).mot),
-        h('span.fleche', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       ),
       v !== undefined &&
         h(
@@ -222,7 +222,7 @@ export function ecranCapacites(racine, retour, ouvrirSeance) {
             },
             h('span.lettre-act.tests', { 'aria-hidden': 'true' }, 'T'),
             h('span.lib', C.journee, h('span.petit', C.journeeAide)),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           ),
           prochaine
             ? h(
@@ -230,15 +230,15 @@ export function ecranCapacites(racine, retour, ouvrirSeance) {
                 { on: { click: () => ecrans.fichePrevue(racine, prochaine.id, ici, ouvrirSeance) } },
                 h('span.lib', C.prochaine),
                 h('span.val', date(Number(lire(prochaine, 'jour', 0)), { weekday: 'short', day: 'numeric', month: 'short' })),
-                h('span.val', '›')
+                h('span.fleche', { 'aria-hidden': 'true' }, '›')
               )
-            : h('button.ligne', { on: { click: () => prevoirTests(ici) } }, h('span.lib', C.prevoir), h('span.val', '›')),
+            : h('button.ligne', { on: { click: () => prevoirTests(ici) } }, h('span.lib', C.prevoir), h('span.fleche', { 'aria-hidden': 'true' }, '›')),
           h(
             'button.ligne',
             { 'data-nom': 'batterie', on: { click: () => ecrans.ecranBatterie(racine, ici) } },
             h('span.lib', C.batterie),
             h('span.val', C.nTests(tests.filter(t => t.actif).length)),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           )
         )
       )

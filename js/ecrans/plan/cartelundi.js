@@ -56,7 +56,7 @@ export function carteLundi(_racine, revenir) {
               `${majuscule(nomJour(jourDe(p)))} · ${titrePrevue(p)}`,
               h('span.petit', [nomAct(String(lire(p, 'activite', ''))), s.coach ? X.parlezEn(s.nom) : ''].filter(Boolean).join(' · '))
             ),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           );
         })
       )
@@ -135,6 +135,6 @@ export function carteLundi(_racine, revenir) {
       )
     ),
     x.sur > 0 && h('span.mot', { class: bien ? 'hausse' : 'gris' }, bien ? L.bienSuivi : L.enPartie),
-    h('span.fleche', '›')
+    h('span.fleche', { 'aria-hidden': 'true' }, '›')
   );
 }

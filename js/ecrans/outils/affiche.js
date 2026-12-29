@@ -42,7 +42,7 @@ export function ecranAffiche(racine, retour) {
       h('span.interrupteur', { 'aria-hidden': 'true' })
     );
   const lien = (/** @type {string} */ lib, /** @type {string} */ sous, /** @type {() => void} */ f) =>
-    h('button.ligne', { on: { click: f } }, h('span.lib', lib, h('span.petit', sous)), h('span.val', '›'));
+    h('button.ligne', { on: { click: f } }, h('span.lib', lib, h('span.petit', sous)), h('span.fleche', { 'aria-hidden': 'true' }, '›'));
   const groupe = (/** @type {string} */ t, /** @type {any[]} */ ...l) =>
     h('section.carte.carte-reglages', h('h2', t), h('div.lignes.lignes-plates', ...l));
   const J = T.jour.opts,

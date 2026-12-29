@@ -80,7 +80,7 @@ export function groupeEntrainement(ici) {
           }
         },
         h('span.lib', EN.estMode(m) ? X.modes[m][0] : X.pasDit, h('span.petit', X.aideCourte)),
-        h('span.val', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       ),
       inter('seances'),
       h(
@@ -116,7 +116,7 @@ export function groupeEntrainement(ici) {
         },
         h('span.lib', X.departs.exercices),
         h('span.val', X.ordres[d.exercices]),
-        h('span.val', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       ),
       inter('kilos')
     )

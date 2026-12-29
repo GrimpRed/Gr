@@ -104,7 +104,7 @@ export function ecranEtat(racine, retour) {
             'button.ligne',
             { 'data-nom': 'options-jour', on: { click: () => panneauOptions(ici) } },
             h('span.lib', E.options, h('span.petit', E.optionsAide)),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           )
         )
       )

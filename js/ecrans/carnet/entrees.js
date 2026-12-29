@@ -99,7 +99,7 @@ export function ligneEntree(racine, e, retour) {
       liens.length > 0 && h('span.petit', `${X.liens.toLowerCase()} : ${liens.join(', ')}`)
     ),
     et && h('span.etoile', { 'aria-label': T.carnet.momentFort }, '★'),
-    h('span.fleche', '›')
+    h('span.fleche', { 'aria-hidden': 'true' }, '›')
   );
 }
 

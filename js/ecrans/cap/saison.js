@@ -34,7 +34,7 @@ export function ficheSaison(racine, nom, retour) {
     /** @type {string} */ sous,
     /** @type {() => void} */ f,
     /** @type {Record<string, string>} */ a = {}
-  ) => h('button.ligne', { ...a, on: { click: f } }, h('span.lib', t, sous && h('span.petit', sous)), h('span.val', '›'));
+  ) => h('button.ligne', { ...a, on: { click: f } }, h('span.lib', t, sous && h('span.petit', sous)), h('span.fleche', { 'aria-hidden': 'true' }, '›'));
   afficher(
     racine,
     h(
@@ -147,7 +147,7 @@ export function ficheSaison(racine, nom, retour) {
             { on: { click: () => reglerDebutSaison(ici) } },
             h('span.lib', K_.debutSaison, h('span.petit', K_.debutSaisonAide)),
             h('span.val', date(new Date(2026, m - 1, 1).getTime(), { month: 'long' })),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           ),
           ligne(K_.saisonAvant, nomSaison(nom - 1), () => ficheSaison(racine, nom - 1, retour), { 'data-nom': 'saison-avant' }),
           ligne(K_.saisonApres, nomSaison(nom + 1), () => ficheSaison(racine, nom + 1, retour), { 'data-nom': 'saison-apres' })

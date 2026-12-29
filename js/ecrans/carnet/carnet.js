@@ -75,7 +75,7 @@ export function ongletCarnet(racine, nav) {
           },
           ico,
           h('span.lib', lib, h('span.petit', sous)),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         );
       return [
         h(
@@ -121,15 +121,32 @@ export function ongletCarnet(racine, nav) {
   const tete = () =>
     h(
       'header.entete.avec-barre',
-      h(
-        'button.icone',
-        { 'aria-label': X.chercher, 'data-nom': 'chercher', on: { click: () => ecrans.ecranChercher(racine, nav.revenir) } },
-        picto(PICTOS.loupe, { taille: 20, trait: 2.4 })
-      ),
+      // 1.11 (RS32) : venu d'un bilan, ‹ y ramène, au même mois ; la loupe revient ensuite
+      vue.page === 'journal' && vue.retour
+        ? h(
+            'button.icone',
+            {
+              'aria-label': C.revenirBilans,
+              'data-nom': 'revenir-bilans',
+              on: {
+                click: () => {
+                  Object.assign(vue, { page: 'bilans', retour: false, decalage: 0, jour: 0 });
+                  nav.revenir();
+                }
+              }
+            },
+            '‹'
+          )
+        : h(
+            'button.icone',
+            { 'aria-label': X.chercher, 'data-nom': 'chercher', on: { click: () => ecrans.ecranChercher(racine, nav.revenir) } },
+            picto(PICTOS.loupe, { taille: 20, trait: 2.4 })
+          ),
       h('div.titres', h('h1.grand', C.titre)),
       h('button.icone', { 'aria-label': C.ajouter, 'data-nom': 'ajouter-carnet', on: { click: ajouter } }, '+'),
       barrePages(C.pagesTitre, 'vues-carnet', pages, vue.page, k => {
         vue.page = /** @type {'journal'} */ (k);
+        vue.retour = false;
         Object.assign(vueMemoire, { saison: 0, mois: '', tous: false });
         nav.revenir();
       })
@@ -143,7 +160,8 @@ export function ongletCarnet(racine, nav) {
         ...pageBilans(racine, {
           revenir: nav.revenir,
           versSemaine: l => {
-            Object.assign(vue, { page: 'journal', ouvert: false, jour: 0, decalage: Math.round((l - lundi(maintenant)) / (7 * JOUR)) });
+            const decalage = Math.round((l - lundi(maintenant)) / (7 * JOUR));
+            Object.assign(vue, { page: 'journal', ouvert: false, jour: 0, retour: true, decalage });
             nav.revenir();
           }
         }).filter(x => x instanceof Node)
@@ -205,7 +223,7 @@ export function ongletCarnet(racine, nav) {
         lire(s, 'appris', '') && h('span.citation', `« ${String(lire(s, 'appris', ''))} »`)
       ),
       etoile && h('span.etoile', { 'aria-label': C.momentFort }, '★'),
-      h('span.fleche', '›')
+      h('span.fleche', { 'aria-hidden': 'true' }, '›')
     );
   };
   /** @param {Element} d */
@@ -242,7 +260,7 @@ export function ongletCarnet(racine, nav) {
       { on: { click: () => ecrans.ficheEpisode(racine, e.id, nav.revenir) } },
       h('span.lettre-act.douleur', '+'),
       h('span.corps-fil', h('b', C.episode(T.sante.episode, e.titre)), h('span.petit', e.quoi)),
-      h('span.fleche', '›')
+      h('span.fleche', { 'aria-hidden': 'true' }, '›')
     );
   /** @param {Element[]} ms */
   const entreeMesures = ms =>
@@ -258,7 +276,7 @@ export function ongletCarnet(racine, nav) {
           ms.map(m => `${lire(m, 'test', '')} ${ecrire(Number(lire(m, 'valeur', 0)), String(lire(m, 'unite', '')))}`).join(' · ')
         )
       ),
-      h('span.fleche', '›')
+      h('span.fleche', { 'aria-hidden': 'true' }, '›')
     );
 
   const vie = mesEntrees().filter(e => dans(Number(lire(e, 'date', 0))));
@@ -365,8 +383,7 @@ export function ongletCarnet(racine, nav) {
       calendrier(l0, l1, n, nav.revenir),
       barreFiltres({
         aria: C.filtrer,
-        visibles: [choix('tout'), choix('seances')],
-        plus: FILTRES_CARNET.filter(k => !['tout', 'seances'].includes(k) && (k !== 'vie' || affiche('journal'))).map(choix),
+        choix: FILTRES_CARNET.filter(k => k !== 'vie' || affiche('journal')).map(choix),
         choisi: vue.filtre,
         choisir: filtrer
       }),

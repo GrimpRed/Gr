@@ -71,7 +71,7 @@ export function pageCorps(racine, nav) {
     h(
       'button.carte.carte-sujet',
       { 'data-nom': 'carte-etat', on: { click: etatEcran } },
-      h('span.ligne-titre-carte', h('b', D.monEtat), h('span.petit', S.semaines(4)), h('span.fleche', '›')),
+      h('span.ligne-titre-carte', h('b', D.monEtat), h('span.petit-lien', S.semaines(4), h('span.fleche', { 'aria-hidden': 'true' }, '›'))),
       forme.length || nuit.length
         ? h(
             'span.deux-tuiles',
@@ -103,12 +103,14 @@ export function pageCorps(racine, nav) {
             dessinProfil(tests, 320),
             h('span.legende-stat', h('span', h('span.carre.prog'), D.aujourdhui), h('span', h('span.tirets'), D.ilYa3mois))
           )
-        : h(
-            'button.ligne-signe',
-            { 'data-nom': 'voir-capacites', on: { click: capacites } },
-            h('span.lib', h('b', dernier ? D.voirMesures : M.capacitesVide)),
-            h('span.fleche', '›')
-          ),
+        : dernier
+          ? h(
+              'button.ligne-signe',
+              { 'data-nom': 'voir-capacites', on: { click: capacites } },
+              h('span.lib', h('b', D.voirMesures)),
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
+            )
+          : h('span', M.capacitesVide), // 1.11 (RS29) : une phrase, et un seul bouton
       prochaine &&
         h('span.petit', M.testsPrevus(date(Number(lire(prochaine, 'jour', 0)), { weekday: 'long', day: 'numeric', month: 'long' }))),
       h(
@@ -136,7 +138,7 @@ export function pageCorps(racine, nav) {
           'button.ligne-signe',
           { on: { click: sante } },
           h('span.lib', h('b', zoneCote(d)), h('span.petit', D.depuisLe(jm(Number(lire(s.notes[0], 'heure', 0)))))),
-          h('span.fleche', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         );
       }),
       ...eps.slice(0, 3).map(e => {
@@ -153,7 +155,7 @@ export function pageCorps(racine, nav) {
               fin ? D.finie(date(deb, { month: 'long' }), date(fin, { month: 'long', year: 'numeric' })) : D.depuisLe(jm(deb))
             )
           ),
-          h('span.fleche', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         );
       }),
       h(
@@ -164,14 +166,14 @@ export function pageCorps(racine, nav) {
           h('b', cours.length || eps.length ? D.touteMaSante : M.santeVide.replace('.', '')),
           h('span.petit', D.touteMaSanteAide)
         ),
-        h('span.fleche', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       ),
       doigts &&
         h(
           'button.ligne-signe',
           { 'data-nom': 'carte-doigts', on: { click: () => ecrans.ecranDoigts(racine, nav.revenir) } },
           h('span.lib', h('b', T.doigts.titre), h('span.petit', doigts.phrase)),
-          h('span.fleche', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         )
     )
   ];

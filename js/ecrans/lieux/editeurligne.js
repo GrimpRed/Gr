@@ -7,6 +7,7 @@ import { ajouter, changer } from '../../session.js';
 import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { h, message, panneau } from '../commun/dom.js';
+import { listeUn } from '../commun/filtres.js';
 import { affiche } from '../commun/mesdonnees.js';
 import { nombres, roue } from '../commun/roue.js';
 import { nomDe, passagesLigne, secteursDuSite } from './falaisecommun.js';
@@ -52,7 +53,7 @@ export function panneauLigne(o, fini) {
       { on: { click: f } },
       h('span.lib', lib, aide ? h('span.petit', aide) : null),
       h('span.val', val),
-      h('span.val', '›')
+      h('span.fleche', { 'aria-hidden': 'true' }, '›')
     );
   const cotes = COTES_TOPO[d];
   const dessiner = () => {
@@ -112,25 +113,16 @@ export function panneauLigne(o, fini) {
             )
           ),
         secteurs.length > 0 &&
-          h(
-            'div.filtres',
-            { role: 'group', 'aria-label': F.secteur },
-            ...[...secteurs.map(s => ({ id: s.id, t: nomDe(s) })), { id: '', t: F.sansSecteur }].map(s =>
-              h(
-                'button.puce',
-                {
-                  'aria-pressed': String(v.secteur === s.id),
-                  on: {
-                    click: () => {
-                      v.secteur = s.id;
-                      dessiner();
-                    }
-                  }
-                },
-                s.t
-              )
-            )
-          ),
+          listeUn({
+            nom: 'secteur',
+            aria: F.secteur,
+            choix: [...secteurs.map(s => ({ k: s.id, lib: nomDe(s) })), { k: '', lib: F.sansSecteur }],
+            choisi: v.secteur,
+            choisir: k => {
+              v.secteur = k;
+              dessiner();
+            }
+          }),
         h(
           'section.repli.creux',
           ouvert ? { 'open-repli': '' } : {},

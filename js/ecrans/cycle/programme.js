@@ -428,7 +428,7 @@ function ecranSaison(racine, retour, suite) {
                     .join(' · ')
                 )
               ),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             )
           )
         )
@@ -494,7 +494,7 @@ function ecranSaison(racine, retour, suite) {
                 'button.ligne',
                 { on: { click: () => ecrans.ficheObjectif(racine, deja.id, ici) } },
                 h('span.lib', titreDe(deja), h('span.petit', date(fin, { day: 'numeric', month: 'long', year: 'numeric' }))),
-                h('span.val', '›')
+                h('span.fleche', { 'aria-hidden': 'true' }, '›')
               )
             ),
             h('span.petit', X.reste(n ?? '', semaines))

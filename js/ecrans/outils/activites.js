@@ -160,7 +160,7 @@ export function ecranActivites(racine, retour) {
                   lettreAct(a.cle),
                   h('span.lib', a.nom, h('span.petit', resume(a))),
                   h('span.mot-charge', { class: a.charge ? '' : 'hors' }, a.charge ? A.charge : A.horsCharge),
-                  h('span.val', '›')
+                  h('span.fleche', { 'aria-hidden': 'true' }, '›')
                 )
               )
             ),

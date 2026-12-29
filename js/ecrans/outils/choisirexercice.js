@@ -41,7 +41,7 @@ export const ligneFiche = (f, racine, retour, choisir) =>
       )
     ),
     f.etat !== 'decouvrir' && h('span.mot', { class: `suivi-${f.etat}` }, B.etats[f.etat]),
-    h('span.val', '›')
+    h('span.fleche', { 'aria-hidden': 'true' }, '›')
   );
 
 /** Les fiches qui passent les filtres. @param {FicheSuivie[]} l @param {ReturnType<typeof f0>} f */

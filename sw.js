@@ -1,6 +1,6 @@
 // Écrit par outils/construire.mjs : ne pas modifier à la main.
 // Garde l'app hors ligne. Aucune donnée personnelle ne passe ici : seulement les fichiers de l'app.
-const CACHE = 'gr-1.10';
+const CACHE = 'gr-1.11';
 const FICHIERS = [
   "./",
   "./css/app.css",
@@ -51,6 +51,7 @@ const FICHIERS = [
   "./js/ecrans/commun/mesdonnees.js",
   "./js/ecrans/commun/moments.js",
   "./js/ecrans/commun/pave.js",
+  "./js/ecrans/commun/rangement.js",
   "./js/ecrans/commun/reglerici.js",
   "./js/ecrans/commun/roue.js",
   "./js/ecrans/commun/tuile.js",
@@ -107,6 +108,7 @@ const FICHIERS = [
   "./js/ecrans/data/fichecoach.js",
   "./js/ecrans/data/fichetest.js",
   "./js/ecrans/data/journeetests.js",
+  "./js/ecrans/data/macarte.js",
   "./js/ecrans/data/niveau.js",
   "./js/ecrans/data/pagecorps.js",
   "./js/ecrans/data/periodecoach.js",
@@ -137,6 +139,7 @@ const FICHIERS = [
   "./js/ecrans/lieux/longueurs.js",
   "./js/ecrans/lieux/modifiersalle.js",
   "./js/ecrans/lieux/modifiersite.js",
+  "./js/ecrans/lieux/mur.js",
   "./js/ecrans/lieux/nouvellesalle.js",
   "./js/ecrans/lieux/projet.js",
   "./js/ecrans/lieux/salle.js",
@@ -178,6 +181,7 @@ const FICHIERS = [
   "./js/ecrans/plan/rendezvous.js",
   "./js/ecrans/plan/reprise.js",
   "./js/ecrans/plan/semainecoach.js",
+  "./js/ecrans/plan/semaineplan.js",
   "./js/ecrans/registre.js",
   "./js/ecrans/seance/assurage.js",
   "./js/ecrans/seance/auprogramme.js",
@@ -277,7 +281,8 @@ const FICHIERS = [
   "./polices/inter-400.woff2",
   "./polices/inter-600.woff2",
   "./polices/inter-700.woff2",
-  "./polices/inter-800.woff2"
+  "./polices/inter-800.woff2",
+  "./polices/signes.woff2"
 ];
 
 // 1.10 : la copie s'ouvre une fois, et chaque fichier s'y cherche d'abord par son adresse exacte ; chercher « sans la fin de l'adresse »

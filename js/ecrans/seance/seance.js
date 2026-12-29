@@ -21,6 +21,7 @@ import { T } from '../../textes.js';
 import { afficher, fermerRond, h, message, picto, PICTOS } from '../commun/dom.js';
 import { barreFiltres, rienQue } from '../commun/filtres.js';
 import { activiteDe, affiche, mesReussites, nomAct } from '../commun/mesdonnees.js';
+import { listeRanger, rangementVoulu } from '../commun/rangement.js';
 import { roue } from '../commun/roue.js';
 import { court, nomDuBloc, tuile } from '../commun/tuile.js';
 import { ICO } from '../commun/tuiles.js';
@@ -34,19 +35,16 @@ import { arreterTic, bande } from './bande.js';
 import { coteSansBloc, groupe, marque } from './blocsseance.js';
 import { panneauDouleur } from './douleur.js';
 import { panneauEnGros } from './engros.js';
-import { menuSeance, plus, ranger } from './menuseance.js';
+import { menuSeance, plus } from './menuseance.js';
 import { grouper, passagesDe, passagesDuBloc } from './passages.js';
 import { arreterComptes } from './programmeseance.js';
 import { reposAuto, reposParDefaut } from './repos.js';
 
 /** @typedef {import('../../noyau/modele.js').Element} Element */
 /** @typedef {string} Activite la clé d'une activité, de base ou à soi */
-/** @typedef {import('../../noyau/rangement.js').Rangement} Rangement */
 
 const X = T.seance;
 
-/** Rangement des blocs en séance (R22), retenu sur le téléphone. */
-const rangementVoulu = () => /** @type {Rangement} */ (localStorage.getItem('gr-rangement') || 'secteur');
 
 /** L'inclinaison d'un pan tant qu'on n'a rien choisi. */
 const PENTE = 40;
@@ -250,6 +248,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   const fil = h(
     'div.fil',
     { 'aria-label': X.fil },
+    !unParUn.length && h('span.petit', X.filVide),
     ...unParUn
       .slice(-8)
       .reverse()
@@ -470,23 +469,22 @@ export function ecranSeance(racine, id, nav, vue = {}) {
               },
               h('span.lib', T.pan.angle, h('span.petit', T.pan.aide)),
               h('span.val', T.pan.degres(Number(angle))),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             )
           ),
-        grimpe && unParUn.length > 0 && fil,
+        // 1.11 (RS23) : sa place est gardée dès le début ; la grille ne descend plus au premier passage noté
+        grimpe && fil,
         grimpe &&
           salle &&
           barreFiltres({
             aria: X.filtres,
             choisi: filtre ? String(vue.filtre) : '',
             choisir: k => ici({ filtre: k }),
-            visibles: [{ k: '', lib: T.salles.tout }, iNiveau >= 0 ? choixFiltre('macote') : choixFiltre('projets')],
-            plus: [...(iNiveau >= 0 ? ['projets'] : []), 'jamais', 'retenter'].map(choixFiltre),
-            fin: h(
-              'button.btn.petit-btn.ranger-blocs',
-              { 'aria-label': `${X.ranger} : ${X.rangements[rangement]}`, 'data-nom': 'ranger-blocs', on: { click: () => ranger(O) } },
-              picto('M4 6h16M4 12h11M4 18h6', { taille: 20, trait: 2.4 })
-            )
+            choix: [
+              { k: '', lib: T.salles.tout, n: tousBlocs.length },
+              ...[...(iNiveau >= 0 ? ['macote'] : []), 'projets', 'jamais', 'retenter'].map(choixFiltre)
+            ],
+            ranger: listeRanger(rangement, () => ici({}))
           }),
         grimpe && salle && filtre && rienQue(nomsFiltres[String(vue.filtre)], tousBlocs.length - blocs.length, () => ici({ filtre: '' })),
         grimpe && salle && filtre && blocs.length === 0 && h('p.aide', X.filtreVide),

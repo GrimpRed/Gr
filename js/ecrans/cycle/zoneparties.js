@@ -60,7 +60,7 @@ export function zoneParties(parties, c, change) {
             },
             h('span.lib', X.minutes),
             h('span.val', p.minutes ? P.environ(p.minutes) : X.sansDuree),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           ),
           i > 0 &&
             h(
@@ -124,7 +124,7 @@ export function zoneParties(parties, c, change) {
             },
             picto(SIGNES[s], { taille: 20 }),
             h('span.lib', X.sortes[s]),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           )
         )
       )
@@ -173,7 +173,7 @@ export function zoneParties(parties, c, change) {
                   l.type === 'grimper' && l.note && h('span.petit', l.note),
                   s && h('b.suite', s)
                 ),
-                h('span.val', '›')
+                h('span.fleche', { 'aria-hidden': 'true' }, '›')
               );
             }),
             h(

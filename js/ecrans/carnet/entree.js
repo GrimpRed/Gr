@@ -36,7 +36,7 @@ export function ficheEntree(racine, id, retour) {
             }
           },
           h('span.lib', X.modifier),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         h(
           'button.ligne',
@@ -124,7 +124,7 @@ export function ficheEntree(racine, id, retour) {
               'div.lignes',
               ...liens.map(l =>
                 l.ouvrir
-                  ? h('button.ligne', { on: { click: () => l.ouvrir?.(racine, ici) } }, h('span.lib', l.nom), h('span.val', '›'))
+                  ? h('button.ligne', { on: { click: () => l.ouvrir?.(racine, ici) } }, h('span.lib', l.nom), h('span.fleche', { 'aria-hidden': 'true' }, '›'))
                   : h('div.ligne', h('span.lib', l.nom))
               )
             )

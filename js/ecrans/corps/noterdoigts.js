@@ -211,7 +211,7 @@ export function carteDoigts(racine, s, retour, noter = true) {
           'button.ligne',
           { on: { click: () => ecranNoterDoigts(racine, retour, { seance: s, existante: e }) } },
           h('span.lib', phraseSuspension(e)),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         )
       ),
       noter &&

@@ -5,7 +5,7 @@ import { lire } from '../../noyau/modele.js';
 import { statut } from '../../noyau/plan.js';
 import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
-import { lettreAct, P, rondSource, titrePrevue } from '../commun/activite.js';
+import { lettreAct, P, rondSource, sourceDe, titrePrevue } from '../commun/activite.js';
 import { h } from '../commun/dom.js';
 
 /** @typedef {import('../../noyau/modele.js').Element} Element */
@@ -34,7 +34,7 @@ export function lignePrevue(p, seances, f) {
     duree ? P.environ(duree) : '',
     lire(p, 'planB', '') ? T.cycle.planBCourt : ''
   ].filter(Boolean);
-  const lib = { aujourdhui: P.aujourdhuiCourt, avenir: P.prevu, sautee: P.sautee, passee: P.passee, 'en-cours': P.enCours, faite: P.fait }[
+  const lib = { aujourdhui: P.aujourdhuiCourt, avenir: '', sautee: P.sautee, passee: P.passee, 'en-cours': P.enCours, faite: P.fait }[
     st
   ];
   return h(
@@ -42,8 +42,9 @@ export function lignePrevue(p, seances, f) {
     { class: st, on: { click: f } },
     lettreAct(act),
     h('span.corps-fil', h('b', titrePrevue(p)), h('span.petit', infos.join(' · '))),
-    rondSource(p),
-    h('span.etat-fil', { class: st }, lib),
-    h('span.fleche', '›')
+    // 1.11 (RS44) : seulement ce qui apprend quelque chose : le coach, ou un autre état que « prévu »
+    sourceDe(p).coach && rondSource(p),
+    lib && h('span.etat-fil', { class: st }, lib),
+    h('span.fleche', { 'aria-hidden': 'true' }, '›')
   );
 }

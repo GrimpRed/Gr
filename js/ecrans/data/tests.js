@@ -433,7 +433,7 @@ export function ecranTests(racine, id, nav) {
             }
           },
           h('span.lib', X.choisir, h('span.petit', X.choisirAide)),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         h(
           'button.ligne',
@@ -447,7 +447,7 @@ export function ecranTests(racine, id, nav) {
             }
           },
           h('span.lib', X.ouvrirBatterie),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         h(
           'button.ligne',

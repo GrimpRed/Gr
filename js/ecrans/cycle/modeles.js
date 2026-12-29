@@ -202,7 +202,7 @@ export function ecranModeles(racine, retour) {
             }
           },
           h('span.lib', C.partager, h('span.petit', C.partagerAide)),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         h(
           'button.ligne',

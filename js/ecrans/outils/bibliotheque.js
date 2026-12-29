@@ -61,7 +61,7 @@ function ecranRoutines(racine, retour) {
           const r = ROUTINES.filter(x => x.genre === g);
           return section(`biblio:routines:${g}`, lib, String(r.length), () =>
             r.map(x =>
-              h('button.ligne', { on: { click: () => ecrans.ecranRoutine(racine, x.id, ici) } }, h('span.lib', x.nom), h('span.val', '›'))
+              h('button.ligne', { on: { click: () => ecrans.ecranRoutine(racine, x.id, ici) } }, h('span.lib', x.nom), h('span.fleche', { 'aria-hidden': 'true' }, '›'))
             )
           );
         })
@@ -135,11 +135,7 @@ export function ecranBibliotheque(racine, retour, o = {}) {
       ...[
         barreFiltres({
           aria: B.filtrer,
-          visibles: [
-            { k: '', lib: T.carnet.tout },
-            { k: 'fav', lib: `★ ${B.favoris}` }
-          ],
-          plus,
+          choix: [{ k: '', lib: T.carnet.tout }, { k: 'fav', lib: `★ ${B.favoris}` }, ...plus],
           choisi,
           choisir
         }),

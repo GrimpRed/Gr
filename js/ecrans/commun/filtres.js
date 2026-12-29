@@ -1,41 +1,49 @@
-// Filtrer (Gᴿ 1.5.3, R32, toile page 31, V3 à V6) : un entonnoir, deux filtres visibles et les autres derrière « Plus ».
-// Règle : la barre claire sous le bandeau change de page ; l'entonnoir, dans la page, cache des éléments.
+// Filtrer et ranger (Gᴿ 1.5.3, R32 ; 1.11, RS41) : une liste pour ce qu'on montre, une autre pour l'ordre, côte à côte.
+// Règle : la barre du bandeau change de page ; ces listes, dans la page, cachent ou rangent des éléments.
 
 import { T } from '../../textes.js';
 import { h, picto, PICTOS, retenir } from './dom.js';
 
 /** @typedef {{k: string, lib: string, n?: number}} Choix  n : combien d'éléments ce filtre montre */
+/** @typedef {{aria: string, choix: Choix[], choisi: string, choisir: (k: string) => void, nom?: string}} Liste */
 
 /**
- * @param {{aria: string, visibles: Choix[], plus: Choix[], choisi: string, choisir: (k: string) => void, fin?: Node|null}} o fin : un
- * bouton à droite qui ne filtre pas (ranger)
+ * Une liste avec son signe. « mise » : autre chose que le premier choix, l'app cache donc des éléments.
+ * @param {Liste} l
+ * @param {string} ico
+ * @param {boolean} mise
  */
-export function barreFiltres(o) {
-  const cache = o.plus.find(x => x.k === o.choisi);
-  const puce = (/** @type {Choix} */ x) =>
-    h('button.puce', { 'aria-pressed': String(o.choisi === x.k), on: { click: () => o.choisir(x.k) } }, x.lib);
-  const bouton = h(
-    'button.puce.plus-filtres',
+function liste(l, ico, mise) {
+  const lib = l.choix.find(x => x.k === l.choisi)?.lib ?? l.choix[0]?.lib ?? '';
+  const b = h(
+    'button.liste-filtre',
     {
-      'aria-pressed': String(!!cache),
+      class: mise ? 'mise' : '',
+      'data-nom': l.nom,
+      'aria-label': `${l.aria} : ${lib}`,
       'aria-haspopup': 'menu',
       'aria-expanded': 'false',
-      'data-nom': 'plus-filtres',
-      on: { click: () => ouvrir() }
+      on: { click: () => menuSous(b, l.aria, l.choix, l.choisi, l.choisir, 'menu-voir', l.aria) }
     },
-    `${cache ? cache.lib : T.filtres.plus} ▾`
+    picto(ico, { taille: 18, trait: 2.3 }),
+    h('span.lib', lib),
+    chevron()
   );
-  const boite = h(
+  return b;
+}
+
+/**
+ * Ce qu'on montre, et, si `ranger` est donné, dans quel ordre.
+ * @param {Liste & {ranger?: Liste|null, fin?: Node|null|false}} o fin : un bouton à droite qui ne filtre pas
+ */
+export const barreFiltres = o =>
+  h(
     'div.barre-filtres',
     { role: 'group', 'aria-label': o.aria },
-    h('span.entonnoir', picto('M3 5h18l-7 8.5V20l-4-2v-4.5z', { taille: 20, trait: 2.2 })),
-    ...o.visibles.map(puce),
-    o.plus.length > 0 && bouton,
+    liste({ nom: 'plus-filtres', ...o }, 'M3 5h18l-7 8.5V20l-4-2v-4.5z', o.choisi !== (o.choix[0]?.k ?? '')),
+    o.ranger && liste({ nom: 'ranger-blocs', ...o.ranger }, 'M4 6h16M4 12h11M4 18h6', false),
     o.fin
   );
-  const ouvrir = () => menuSous(bouton, T.filtres.autres, o.plus, o.choisi, o.choisir);
-  return boite;
-}
 
 /**
  * Un menu posé sous un bouton : un choix parmi d'autres.
@@ -45,12 +53,14 @@ export function barreFiltres(o) {
  * @param {string} choisi
  * @param {(k: string) => void} choisir
  * @param {string} [classe]
+ * @param {string} [titre] écrit en tête du menu
  */
-export function menuSous(bouton, aria, choix, choisi, choisir, classe = '') {
+export function menuSous(bouton, aria, choix, choisi, choisir, classe = '', titre = '') {
   const voile = h('div.voile.voile-menu', { on: { click: () => fermer() } });
   const menu = h(
     'div.menu-filtres',
     { class: classe, role: 'menu', 'aria-label': aria },
+    titre && h('span.titre-menu', { 'aria-hidden': 'true' }, titre),
     ...choix.map(x =>
       h(
         'button',
@@ -94,6 +104,29 @@ export function menuSous(bouton, aria, choix, choisi, choisir, classe = '') {
 }
 
 const chevron = () => picto(PICTOS.chevron, { taille: 15, trait: 2.6, classe: 'chevron-bas' });
+
+/**
+ * 1.11 (RS40) : un choix parmi beaucoup, dans un formulaire ; plus de quatre mots, ou une liste qui peut grandir, ne se posent plus
+ * l'un après l'autre.
+ * @param {{nom: string, aria: string, choix: Choix[], choisi: string, choisir: (k: string) => void, vide?: string}} o vide : ce qui est
+ * écrit tant que rien n'est choisi
+ */
+export function listeUn(o) {
+  const lib = o.choix.find(x => x.k === o.choisi)?.lib;
+  const b = h(
+    'button.liste-choix',
+    {
+      'data-nom': o.nom,
+      'aria-label': `${o.aria} : ${lib ?? o.vide ?? ''}`,
+      'aria-haspopup': 'menu',
+      'aria-expanded': 'false',
+      on: { click: () => menuSous(b, o.aria, o.choix, o.choisi, o.choisir, 'menu-voir') }
+    },
+    h('span.lib', { class: lib ? '' : 'rien' }, lib ?? o.vide ?? ''),
+    chevron()
+  );
+  return b;
+}
 
 /**
  * 1.7 (R46) : la liste « Voir », sur toute la largeur.

@@ -72,7 +72,7 @@ function panneauFeu(type, f, fini, objectifs) {
         { 'data-nom': nom || undefined, on: { click: g } },
         h('span.lib', lib, aide && h('span.petit', aide)),
         h('span.val', v),
-        h('span.val', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       );
   const garde = f?.obligatoire ? { obligatoire: true } : {};
   if (type === 'objectif') {
@@ -94,7 +94,7 @@ function panneauFeu(type, f, fini, objectifs) {
                   }
                 },
                 h('span.lib', String(lire(x, 'titre', '')), h('span.petit', sousObjectif(x))),
-                h('span.val', '›')
+                h('span.fleche', { 'aria-hidden': 'true' }, '›')
               )
             )
           )
@@ -445,7 +445,7 @@ export function etapeDesFeux(b, marquer, ici, objectifs, proposes) {
               }
             },
             h('span.lib', X.feux[k][0], h('span.petit', X.feux[k][1])),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           )
         )
       )

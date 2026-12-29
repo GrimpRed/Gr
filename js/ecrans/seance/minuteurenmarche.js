@@ -69,7 +69,7 @@ export function ecranEnMarche(racine, o) {
       a.fait(sec % 60);
       l.fait((sec % 60) / 60);
       mot.textContent = pause ? T.seance.enPauseLib : '';
-      sous.textContent = pause ? `${mmss(sec)},${Math.floor(ms / 100) % 10}` : M.chronoAide;
+      sous.textContent = pause ? `${mmss(sec)},${Math.floor(ms / 100) % 10}` : '';
       return;
     }
     ticMinuteur();
@@ -121,8 +121,9 @@ export function ecranEnMarche(racine, o) {
           )
         )
       ),
-      h('div.phase-marche', mot, traits, sous),
-      h('div.cadran-marche', a.el, chiffres),
+      // 1.11 (RS17) : la durée réglée se lit dans l'anneau, sous le chiffre ; les intervalles gardent leur phrase en haut
+      h('div.phase-marche', mot, traits, inter && sous),
+      h('div.cadran-marche', a.el, chiffres, !inter && sous),
       l.el,
       h('div.boutons-marche', gauche, droite)
     )

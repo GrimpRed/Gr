@@ -23,6 +23,8 @@ export const vue = {
   decalage: 0,
   ouvert: false,
   jour: 0,
+  /** 1.11 (RS32) : arrivé ici depuis un bilan */
+  retour: false,
   filtre: /** @type {Filtre} */ ('tout')
 };
 
@@ -174,7 +176,7 @@ export function panneauJour(cle, apres) {
         },
         picto(PICTOS.lune, { taille: 20 }),
         h('span.lib', T.jour.nuit, h('span.petit', nuit ? T.jour.nuitNotee(nuit, j ? Number(lire(j, 'heures', 0)) : 0) : T.jour.pasNotee)),
-        h('span.val', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       ),
       h(
         'button.ligne',
@@ -188,7 +190,7 @@ export function panneauJour(cle, apres) {
         },
         forme ? h('span.pastille-forme', { style: `background:${FORME[forme - 1].fond}` }) : picto(PICTOS.moi, { taille: 20 }),
         h('span.lib', T.jour.forme, h('span.petit', forme ? T.jour.formes[/** @type {'1'} */ (String(forme))] : T.jour.pasNotee)),
-        h('span.val', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       )
     )
   ]);

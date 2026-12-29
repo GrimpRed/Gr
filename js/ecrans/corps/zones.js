@@ -5,6 +5,7 @@ import { lire } from '../../noyau/modele.js';
 import { ajouter, changer } from '../../session.js';
 import { T } from '../../textes.js';
 import { h, panneau } from '../commun/dom.js';
+import { listeUn } from '../commun/filtres.js';
 import { monProfil } from '../commun/mesdonnees.js';
 
 const X = T.seance;
@@ -25,6 +26,12 @@ export const zonesProposees = () => [
   ['autre', X.zones.autre]
 ];
 
+/** Les zones qui n'ont ni gauche ni droite, ou dont l'app ne le sait pas. */
+const SANS_COTE = ['', 'dos', 'autre'];
+
+/** 1.11 (RS22) : une zone de l'app qui existe des deux côtés ; le côté se demande, il ne se devine plus. @param {string} zone */
+export const aDeuxCotes = zone => !SANS_COTE.includes(zone) && zone in X.zones;
+
 /** @param {string} zone */
 export const nomZone = zone => X.zones[/** @type {'doigts'} */ (zone)] ?? (zone || X.zones.autre);
 
@@ -41,6 +48,7 @@ export function nomPrecis(zone, detail) {
  */
 export function choixDetail(v, change) {
   const l = Z.details[/** @type {'doigts'} */ (v.zone)];
+  const choix = Object.entries(l ?? {});
   return l
     ? h(
         'div',
@@ -50,27 +58,38 @@ export function choixDetail(v, change) {
           v.zone === 'doigts' ? Z.quelDoigt : Z.ouCoude,
           h('span.petit', { style: 'font-weight:400;margin-left:6px' }, Z.facultatif)
         ),
-        h(
-          'div.rangee',
-          { role: 'group', 'aria-label': v.zone === 'doigts' ? Z.quelDoigt : Z.ouCoude, style: 'gap:6px' },
-          ...Object.entries(l).map(([k, lib]) =>
-            h(
-              'button.boite',
-              {
-                'aria-pressed': String(v.detail === k),
-                'data-detail': k,
-                style: 'padding:0 12px;flex:none',
-                on: {
-                  click: () => {
-                    v.detail = v.detail === k ? '' : k;
-                    change();
-                  }
-                }
-              },
-              lib
+        choix.length > 4
+          ? listeUn({
+              nom: 'detail',
+              aria: v.zone === 'doigts' ? Z.quelDoigt : Z.ouCoude,
+              vide: Z.sansPrecision,
+              choix: [{ k: '', lib: Z.sansPrecision }, ...choix.map(([k, lib]) => ({ k, lib }))],
+              choisi: v.detail,
+              choisir: k => {
+                v.detail = k;
+                change();
+              }
+            })
+          : h(
+              'div.segments',
+              { role: 'group', 'aria-label': v.zone === 'doigts' ? Z.quelDoigt : Z.ouCoude },
+              ...choix.map(([k, lib]) =>
+                h(
+                  'button',
+                  {
+                    'aria-pressed': String(v.detail === k),
+                    'data-detail': k,
+                    on: {
+                      click: () => {
+                        v.detail = v.detail === k ? '' : k;
+                        change();
+                      }
+                    }
+                  },
+                  lib
+                )
+              )
             )
-          )
-        )
       )
     : null;
 }
@@ -149,29 +168,22 @@ export function choixZone(v, apres) {
   const dessiner = () =>
     zone.replaceChildren(
       ...[
-        h(
-          'div.rangee',
-          { role: 'group', 'aria-label': X.ou, style: 'gap:6px' },
-          ...zonesProposees().map(([k, lib]) =>
-            h(
-              'button.boite',
-              {
-                'aria-pressed': String(k === v.zone),
-                'data-zone': k,
-                style: 'padding:0 12px;flex:none',
-                on: {
-                  click: () => {
-                    v.zone = k;
-                    v.detail = '';
-                    maj();
-                  }
-                }
-              },
-              lib
-            )
-          ),
-          h('button.boite', { 'data-nom': 'plus-zone', style: 'padding:0 12px;flex:none', on: { click: nouvelle } }, Z.plus)
-        ),
+        listeUn({
+          nom: 'zone',
+          aria: X.ou,
+          vide: Z.choisir,
+          choix: [...zonesProposees().map(([k, lib]) => ({ k, lib })), { k: '+', lib: Z.plus }],
+          choisi: v.zone,
+          choisir: k => {
+            if (k === '+') {
+              nouvelle();
+              return;
+            }
+            v.zone = k;
+            v.detail = '';
+            maj();
+          }
+        }),
         choixDetail(v, maj)
       ].filter(x => x instanceof Node)
     );

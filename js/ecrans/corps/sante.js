@@ -69,7 +69,7 @@ export function ecranSante(racine, retour) {
                         }
                       },
                       h('span.lib', S.noterDouleur),
-                      h('span.val', '›')
+                      h('span.fleche', { 'aria-hidden': 'true' }, '›')
                     ),
                     h(
                       'button.ligne',
@@ -82,7 +82,7 @@ export function ecranSante(racine, retour) {
                         }
                       },
                       h('span.lib', S.nouvelEpisode, h('span.petit', S.aucunEpisode)),
-                      h('span.val', '›')
+                      h('span.fleche', { 'aria-hidden': 'true' }, '›')
                     )
                   )
                 ])
@@ -127,7 +127,7 @@ export function ecranSante(racine, retour) {
                       .join(' · ')
                   )
                 ),
-                h('span.fleche', '›')
+                h('span.fleche', { 'aria-hidden': 'true' }, '›')
               ),
               g?.niveau === 'important' &&
                 h('div.rappel', { style: 'padding:10px 12px' }, h('span', h('b', V.examiner), ` ${S.diagnostic}`)),
@@ -136,13 +136,13 @@ export function ecranSante(racine, retour) {
                     'button.ligne',
                     { on: { click: () => ecrans.ficheEpisode(racine, ep.id, ici) } },
                     h('span.lib', String(lire(ep, 'titre', '')), h('span.petit', `${S.episode} · ${S.enCoursMot}`)),
-                    h('span.val', '›')
+                    h('span.fleche', { 'aria-hidden': 'true' }, '›')
                   )
                 : h(
                     'button.ligne',
                     { 'data-nom': 'ouvrir-episode', on: { click: () => ecrans.editeurEpisode(racine, ici, { douleur: s.notes[0] }) } },
                     h('span.lib', S.ouvrirEpisode, h('span.petit', S.depuisDouleur)),
-                    h('span.val', '›')
+                    h('span.fleche', { 'aria-hidden': 'true' }, '›')
                   )
             );
           })
@@ -167,7 +167,7 @@ export function ecranSante(racine, retour) {
                       h('span.petit', `${jourMoisAn(deb)} · ${S.dureeJours(Math.max(1, Math.round(((fin || Date.now()) - deb) / JOUR)))}`)
                     ),
                     h('span.mot', { class: fin ? 'stable' : 'surveiller' }, fin ? S.termine : S.enCoursMot),
-                    h('span.val', '›')
+                    h('span.fleche', { 'aria-hidden': 'true' }, '›')
                   );
                 })
               )

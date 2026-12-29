@@ -44,7 +44,7 @@ export function ecranDoigts(racine, retour) {
               }
             },
             h('span.lib', phraseSuspension(x)),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           )
         )
       )
@@ -101,7 +101,7 @@ export function ecranDoigts(racine, retour) {
               'button.ligne',
               { on: { click: () => ouvrir(j) } },
               h('span.lib', dateCourte(j.jour), h('span.petit', j.notes.map(phraseSuspension).join(D.puis))),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             )
           ),
           !jours.length && h('div.ligne', h('span.lib', D.vide)),
@@ -109,7 +109,7 @@ export function ecranDoigts(racine, retour) {
             'button.ligne',
             { on: { click: () => ecrans.ecranSante(racine, ici) } },
             h('span.lib', D.douleurs, h('span.petit', maux ? D.nDouleurs(maux) : D.aucuneDouleur)),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           )
         ),
         h('section.carte.creuse', h('span.petit', D.aPart)),

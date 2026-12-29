@@ -11,7 +11,7 @@ import { mesExercices } from '../commun/mesdonnees.js';
 import { choisirExercice } from '../outils/choisirexercice.js';
 import { ecrans } from '../registre.js';
 import { lieu } from './signal.js';
-import { choixZone, nomPrecis } from './zones.js';
+import { aDeuxCotes, choixZone, nomPrecis } from './zones.js';
 
 /** @typedef {import('../../noyau/modele.js').Element} Element */
 /** @typedef {import('./sante.js').Sorte} Sorte */
@@ -31,7 +31,7 @@ export function editeurEpisode(racine, retour, o = {}) {
   const v = {
     zone: src ? String(lire(src, 'zone', '')) : '',
     detail: src ? String(lire(src, 'detail', '')) : '',
-    cote: src ? String(lire(src, 'cote', '')) : 'gauche'
+    cote: src ? String(lire(src, 'cote', '')) : ''
   };
   const titre = /** @type {HTMLInputElement} */ (
     h('input.texte', {
@@ -75,7 +75,13 @@ export function editeurEpisode(racine, retour, o = {}) {
       )
     );
   d();
+  const err = h('p.erreur', { role: 'alert' });
   const enregistrer = async () => {
+    // 1.11 (RS22)
+    if (!v.cote && !src && aDeuxCotes(v.zone)) {
+      err.textContent = T.seance.coteManque;
+      return;
+    }
     const val = {
       zone: v.zone || 'autre',
       ...(v.detail || (e && lire(e, 'detail', '')) ? { detail: v.detail } : {}),
@@ -105,6 +111,7 @@ export function editeurEpisode(racine, retour, o = {}) {
         'div.contenu',
         h('label.champ', S.titreEpisode, titre),
         zone,
+        err,
         h('label.champ', S.debut, deb),
         h('p.petit.prive', picto(PICTOS.cadenas, { taille: 13 }), S.prive)
       ),
@@ -234,7 +241,7 @@ export function ficheEpisode(racine, id, retour) {
             }
           },
           h('span.lib', S.modifierEpisode),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         fin > 0 &&
           h(
@@ -249,7 +256,7 @@ export function ficheEpisode(racine, id, retour) {
               }
             },
             h('span.lib', S.rouvrir),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           ),
         h(
           'button.ligne',
@@ -325,7 +332,7 @@ export function ficheEpisode(racine, id, retour) {
                     f.nom,
                     h('span.petit', S.fois(f.dates.filter(x => x >= isoJour(deb) && (!fin || x <= isoJour(fin))).length))
                   ),
-                  h('span.val', '›')
+                  h('span.fleche', { 'aria-hidden': 'true' }, '›')
                 ),
                 h(
                   'button.btn.petit-btn.discret',

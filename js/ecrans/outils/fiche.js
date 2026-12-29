@@ -60,7 +60,7 @@ export function ecranFiche(racine, id, retour) {
             }
           },
           h('span.lib', B.modifier),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         f.changee &&
           h(
@@ -77,7 +77,7 @@ export function ecranFiche(racine, id, retour) {
               }
             },
             h('span.lib', B.originale),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           ),
         f.amoi &&
           h(
@@ -212,7 +212,7 @@ export function ecranFiche(racine, id, retour) {
               'button.ligne',
               { on: { click: () => ecranFiche(racine, suite.id, ici) } },
               h('span.lib', h('span.petit', B.ensuite), suite.nom),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             )
           )
       )

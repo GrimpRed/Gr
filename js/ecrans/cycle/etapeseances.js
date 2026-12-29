@@ -233,7 +233,7 @@ const reglerTests = (/** @type {Atelier} */ A) => {
       },
       h('span.lib', lib),
       h('span.val', quand(w, t[k])),
-      h('span.val', '›')
+      h('span.fleche', { 'aria-hidden': 'true' }, '›')
     );
   const noms = gabaritTests().etapes;
   return h(
@@ -265,7 +265,7 @@ const reglerTests = (/** @type {Atelier} */ A) => {
           { on: { click: () => ecrans.ecranBatterie(A.racine, A.ici) } },
           h('span.lib', X.mesTests, h('span.petit', noms.slice(0, 4).join(', ') + (noms.length > 4 ? '…' : ''))),
           h('span.val', String(noms.length)),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         )
       ),
     h('span.petit', X.testsAide)
@@ -427,7 +427,7 @@ export const etapeSeances = (/** @type {Atelier} */ A) => {
                     .join(' · ')
                 )
               ),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             )
           )
         )
@@ -511,7 +511,7 @@ const editerGabarit = (A, w, j, a) => {
           }
         },
         h('span.lib', T.parties.enParties, h('span.petit', T.parties.enPartiesAide)),
-        h('span.val', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       ),
       h(
         'button.ligne',
@@ -533,7 +533,7 @@ const editerGabarit = (A, w, j, a) => {
           }
         },
         h('span.lib', T.parties.partirDe, h('span.petit', T.parties.partirAide)),
-        h('span.val', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       ),
       h(
         'button.btn.principal',

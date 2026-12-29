@@ -99,7 +99,7 @@ export function editeurEntree(racine, sorte, retour, o = {}) {
               }
             },
             h('span.lib', X.unObjectif),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           ),
           h(
             'button.ligne',
@@ -114,7 +114,7 @@ export function editeurEntree(racine, sorte, retour, o = {}) {
               }
             },
             h('span.lib', X.uneQualite),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           ),
           h(
             'button.ligne',
@@ -127,7 +127,7 @@ export function editeurEntree(racine, sorte, retour, o = {}) {
               }
             },
             h('span.lib', X.unExercice),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           )
         )
       ];

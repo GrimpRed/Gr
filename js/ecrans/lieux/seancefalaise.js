@@ -9,6 +9,7 @@ import { ajouter, monCarnet, supprimer } from '../../session.js';
 import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { afficher, h, message } from '../commun/dom.js';
+import { listeUn } from '../commun/filtres.js';
 import { ecrans } from '../registre.js';
 import { carteAuProgramme } from '../seance/auprogramme.js';
 import { bande } from '../seance/bande.js';
@@ -205,57 +206,61 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
         'div.contenu',
         { style: 'gap:10px' },
         carteAuProgramme(seance, false, () => ici(vue)),
-        unParUn.length > 0 &&
-          h(
-            'div.fil',
-            { 'aria-label': X.fil },
-            ...unParUn
-              .slice(-7)
-              .reverse()
-              .map(p => {
-                const l = coffre.trouver(String(lire(p, 'bloc', ''))),
-                  r = String(lire(p, 'resultat', ''));
-                return h(
-                  'span.mini.falaise',
-                  { title: l ? nomLigne(l) : '' },
-                  String(l ? (longueursDe(l)[numeroDe(p) - 1]?.cote ?? lire(l, 'niveau', '')) : '') || '?',
-                  h('span.point', { class: r }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗')
-                );
-              }),
-            h('span', { style: 'flex:1' }),
-            h(
-              'button.btn.petit-btn',
-              {
-                'aria-label': T.projet.phraseDernier,
-                'data-nom': 'phrase-dernier',
-                on: { click: () => ecrirePhrase(unParUn[unParUn.length - 1].id, () => ici({})) }
-              },
-              '✎'
-            ),
-            h('button.btn.petit-btn', { 'aria-label': X.annulerDernier, on: { click: annulerDernier } }, '↶')
-          ),
+        // 1.11 (RS23) : sa place est gardée dès le début
         h(
-          'div.filtres.une-ligne',
-          { role: 'group', 'aria-label': F.secteurs },
-          ...secteurs.map(s =>
-            h('button.puce', { 'aria-pressed': String(secteur === s.id), on: { click: () => choisirSecteur(s.id) } }, nomDe(s))
-          ),
-          secteurs.length > 0 &&
-            sansSecteur &&
-            h('button.puce', { 'aria-pressed': String(secteur === ''), on: { click: () => choisirSecteur('') } }, F.sansSecteur),
+          'div.fil',
+          { 'aria-label': X.fil },
+          !unParUn.length && h('span.petit', X.filVide),
+          ...unParUn
+            .slice(-7)
+            .reverse()
+            .map(p => {
+              const l = coffre.trouver(String(lire(p, 'bloc', ''))),
+                r = String(lire(p, 'resultat', ''));
+              return h(
+                'span.mini.falaise',
+                { title: l ? nomLigne(l) : '' },
+                String(l ? (longueursDe(l)[numeroDe(p) - 1]?.cote ?? lire(l, 'niveau', '')) : '') || '?',
+                h('span.point', { class: r }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗')
+              );
+            }),
+          unParUn.length > 0 && h('span', { style: 'flex:1' }),
+          unParUn.length > 0 &&
           h(
-            'button.puce.plus-secteur',
+            'button.btn.petit-btn',
             {
-              on: {
-                click: () =>
-                  editeurSecteur(idSite, undefined, s => {
-                    if (s) sessionStorage.setItem(cle, s.id);
-                    ici({});
-                  })
-              }
+              'aria-label': T.projet.phraseDernier,
+              'data-nom': 'phrase-dernier',
+              on: { click: () => ecrirePhrase(unParUn[unParUn.length - 1].id, () => ici({})) }
             },
-            F.plusSecteur
-          )
+            '✎'
+          ),
+          unParUn.length > 0 && h('button.btn.petit-btn', { 'aria-label': X.annulerDernier, on: { click: annulerDernier } }, '↶')
+        ),
+      // 1.11 (RS40) : les secteurs d'un site dans une liste, quel que soit leur nombre
+      h(
+        'div.barre-filtres',
+        secteurs.length > 0 &&
+          listeUn({
+            nom: 'secteur',
+            aria: F.secteurs,
+            choix: [...secteurs.map(s => ({ k: s.id, lib: nomDe(s) })), ...(sansSecteur ? [{ k: '', lib: F.sansSecteur }] : [])],
+            choisi: secteur,
+            choisir: choisirSecteur
+          }),
+        h(
+          'button.btn.insecable',
+          {
+            on: {
+              click: () =>
+                editeurSecteur(idSite, undefined, s => {
+                  if (s) sessionStorage.setItem(cle, s.id);
+                  ici({});
+                })
+            }
+          },
+          F.plusSecteur
+        )
         ),
         projets.length > 0 &&
           h(

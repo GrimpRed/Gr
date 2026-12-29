@@ -156,7 +156,7 @@ export function ficheBloc(racine, id, retour) {
             }
           },
           h('span.lib', S.modifier),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         h(
           'button.ligne',
@@ -171,7 +171,7 @@ export function ficheBloc(racine, id, retour) {
             }
           },
           h('span.lib', archive ? S.remettre : S.demonter, h('span.petit', S.historiqueGardeCourt)),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         )
       )
     ]);

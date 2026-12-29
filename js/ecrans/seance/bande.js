@@ -12,7 +12,7 @@ import { h, picto, PICTOS } from '../commun/dom.js';
 import { rangee } from '../commun/lumieres.js';
 import { ecrans } from '../registre.js';
 import { ticMinuteur } from './intervalles.js';
-import { reposParDefaut } from './repos.js';
+import { lancerRepos, panneauRepos, reposParDefaut } from './repos.js';
 
 /** @typedef {import('../../noyau/modele.js').Element} Element */
 
@@ -47,9 +47,7 @@ export function bande(racine, seance, act, haut, neuf) {
     cleSonne = 'repos-sonne-' + id;
   const finRepos = () => Number(sessionStorage.getItem(cleRepos) || 0);
   const lancer = (/** @type {number} */ ms) => {
-    sessionStorage.setItem(cleRepos, String(Date.now() + ms));
-    sessionStorage.setItem(cleTotal, String(ms));
-    sessionStorage.removeItem(cleSonne);
+    lancerRepos(id, ms);
     tic();
   };
   const oublier = () => {
@@ -66,6 +64,14 @@ export function bande(racine, seance, act, haut, neuf) {
     lum = prevu ? rangee(16, 'fines') : null;
   const lib = comp ? T.competition.bandeLib : enPause ? X.enPauseLib : X.seanceLib;
   const affRepos = h('b.temps-repos'),
+    btnRepos = /** @type {HTMLButtonElement} */ (
+      h(
+        'button.btn-repos',
+        { 'data-nom': 'changer-repos', 'aria-label': X.reposChanger, on: { click: () => panneauRepos(id, act, tic) } },
+        affRepos,
+        picto(PICTOS.chevron, { taille: 16, trait: 2.6 })
+      )
+    ),
     motRepos = h('span.mot-repos'),
     lumRepos = rangee(24);
   const fermerRepos = h(
@@ -84,7 +90,7 @@ export function bande(racine, seance, act, haut, neuf) {
     'div.ligne-repos',
     { 'data-nom': 'repos', role: 'group', 'aria-label': X.reposBtn, hidden: true },
     motRepos,
-    affRepos,
+    btnRepos,
     lumRepos.el,
     fermerRepos
   );
@@ -127,6 +133,7 @@ export function bande(racine, seance, act, haut, neuf) {
     if (!montre) return;
     repos.classList.toggle('fini', fini);
     motRepos.textContent = fini ? X.reposFini : X.reposMot;
+    btnRepos.disabled = fini;
     affRepos.textContent = fini ? X.aToi : chrono(Math.ceil(reste / 1000) * 1000);
     fermerRepos.setAttribute('aria-label', fini ? T.fermer : X.reposArreter);
     if (fini) {

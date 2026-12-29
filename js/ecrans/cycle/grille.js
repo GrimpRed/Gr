@@ -97,7 +97,7 @@ export function ecranGrille(racine, b, o) {
               },
               h('span.lib', T.cycle.dureeMin),
               h('span.val', v.duree ? P.environ(v.duree) : '—'),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             )
           )
         );
@@ -177,7 +177,7 @@ export function ecranGrille(racine, b, o) {
               }
             },
             h('span.lib', X.recopier, h('span.petit', X.recopierAide)),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           ),
         k < b.semaines - 1 &&
           h(
@@ -193,7 +193,7 @@ export function ecranGrille(racine, b, o) {
               }
             },
             h('span.lib', X.recopierUne(k + 2)),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           ),
         h(
           'button.ligne',
@@ -277,7 +277,7 @@ export function ecranGrille(racine, b, o) {
                       h('b', g.titre || nomAct(a)),
                       h('span.petit', [g.duree ? P.environ(g.duree) : '', T.cycle.nEtapes(etapesDe(g).length)].filter(Boolean).join(' · '))
                     ),
-                    h('span.val', '›')
+                    h('span.fleche', { 'aria-hidden': 'true' }, '›')
                   );
                 })
               )

@@ -162,7 +162,7 @@ export function editeurPrevue(racine, retour, o = {}) {
             },
             h('span.lib', V.source),
             h('span.val', etat.source === 'coach' ? (coach ? String(lire(coach, 'nom', '')) : '?') : V.moi),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           ),
           salles.length > 0 &&
             h(
@@ -192,7 +192,7 @@ export function editeurPrevue(racine, retour, o = {}) {
                   ? String(lire(/** @type {Element} */ (salles.find(s => s.id === etat.salle)), 'nom', ''))
                   : V.aucuneSalle
               ),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             ),
           h(
             'button.ligne',
@@ -211,7 +211,7 @@ export function editeurPrevue(racine, retour, o = {}) {
             },
             h('span.lib', C2.dureeMin),
             h('span.val', etat.duree ? P.environ(etat.duree) : '—'),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           ),
           etat.activite !== 'tests' &&
             h(
@@ -227,7 +227,7 @@ export function editeurPrevue(racine, retour, o = {}) {
               },
               h('span.lib', T.recos.effortVise),
               h('span.val', etat.effort ? String(etat.effort) : '—'),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             ),
           !p &&
             h(
@@ -243,7 +243,7 @@ export function editeurPrevue(racine, retour, o = {}) {
               },
               h('span.lib', V.repeter),
               h('span.val', V.repeterN(etat.repeter)),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             )
         ),
         entree('titre', V.titreChamp),
@@ -272,7 +272,7 @@ export function editeurPrevue(racine, retour, o = {}) {
                 }
               },
               h('span.lib', T.parties.partirDe, h('span.petit', T.parties.partirAide)),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             ),
             h(
               'button.ligne',
@@ -287,7 +287,7 @@ export function editeurPrevue(racine, retour, o = {}) {
                 }
               },
               h('span.lib', T.parties.enTexte, h('span.petit', T.parties.enTexteAide)),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             )
           ),
         enTexte() &&

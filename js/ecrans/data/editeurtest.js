@@ -82,7 +82,7 @@ export function editeurTest(racine, retour, t) {
       },
       h('span.lib', B[k === 'prise' ? 'laPrise' : 'laTenue']),
       h('span.val', v[k] ? dire(v[k]) : '—'),
-      h('span.val', '›')
+      h('span.fleche', { 'aria-hidden': 'true' }, '›')
     );
   const protocole = /** @type {HTMLTextAreaElement} */ (
     h('textarea.texte', { rows: 4, maxlength: 1000, placeholder: B.protocoleAide, 'aria-label': B.protocole })
@@ -107,7 +107,7 @@ export function editeurTest(racine, retour, t) {
           },
           h('span.lib', B.qualite),
           h('span.val', C.qualites[v.qualite]),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         h(
           'button.ligne',
@@ -122,7 +122,7 @@ export function editeurTest(racine, retour, t) {
           },
           h('span.lib', B.essais),
           h('span.val', String(v.essais)),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         h(
           'button.ligne',
@@ -141,7 +141,7 @@ export function editeurTest(racine, retour, t) {
           },
           h('span.lib', B.repos),
           h('span.val', v.repos ? ecrire(v.repos, 's') : '—'),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         (v.qualite === 'doigts' || t?.doigts) &&
           condition(
@@ -318,13 +318,13 @@ async function demanderRenommer(de, a, apres) {
           }
         },
         h('span.lib', B.memeTest, h('span.petit', B.memeTestAide)),
-        h('span.val', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       ),
       h(
         'button.ligne',
         { 'data-nom': 'autre-test', on: { click: fermer } },
         h('span.lib', B.autreTest, h('span.petit', B.autreTestAide(de))),
-        h('span.val', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       )
     )
   ]);
@@ -350,7 +350,7 @@ async function demanderConditions(avant, apres) {
         'button.ligne',
         { 'data-nom': 'meme-test', on: { click: fermer } },
         h('span.lib', B.memeTest, h('span.petit', B.memeConditions)),
-        h('span.val', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       ),
       h(
         'button.ligne',
@@ -365,7 +365,7 @@ async function demanderConditions(avant, apres) {
           }
         },
         h('span.lib', B.autreConditions, h('span.petit', B.autreTestAide(ancien))),
-        h('span.val', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       )
     )
   ]);

@@ -10,6 +10,7 @@ import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { lettreAct } from '../commun/activite.js';
 import { afficher, h } from '../commun/dom.js';
+import { barreFiltres } from '../commun/filtres.js';
 import { mesEntrees, mesEpisodes, mesSeances, nomAct, touteLaCarriere } from '../commun/mesdonnees.js';
 import { ecrans } from '../registre.js';
 import { lienNomme, ligneEntree } from './entrees.js';
@@ -77,7 +78,7 @@ export function ecranChercher(racine, retour) {
                 h('span.petit', date(Number(lire(s, 'debut', 0)), { weekday: 'short', day: 'numeric', month: 'short' })),
                 note && h('span.citation', `« ${note.slice(0, 140)}${note.length > 140 ? '…' : ''} »`)
               ),
-              h('span.fleche', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             )
         };
       }),
@@ -99,11 +100,11 @@ export function ecranChercher(racine, retour) {
             h('b', T.carnet.episode(T.sante.episode, String(lire(e, 'titre', '')))),
             h('span.petit', date(Number(lire(e, 'debut', 0)), { day: 'numeric', month: 'long' }))
           ),
-          h('span.fleche', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         )
     }))
   ].sort((a, b) => b.t - a.t);
-  const puces = h('div.filtres.serres', { role: 'group', 'aria-label': T.carnet.filtrer });
+  const puces = h('div');
   const dessiner = () => {
     const mots = normal(recherche.texte).split(/\s+/).filter(Boolean);
     const vie = (/** @type {string} */ s) => M.SORTES_ENTREE.includes(/** @type {SorteEntree} */ (s));
@@ -111,21 +112,15 @@ export function ecranChercher(racine, retour) {
       x => (recherche.sorte ? x.sorte === recherche.sorte : mots.length > 0 || vie(x.sorte)) && mots.every(w => normal(x.mots).includes(w))
     );
     puces.replaceChildren(
-      .../** @type {Array<[SorteEntree|'', string]>} */ ([['', X.toutes], ...M.SORTES_ENTREE.map(s => [s, X.sortes[s]])]).map(([k, lib]) =>
-        h(
-          'button.puce',
-          {
-            'aria-pressed': String(recherche.sorte === k),
-            on: {
-              click: () => {
-                recherche.sorte = k;
-                dessiner();
-              }
-            }
-          },
-          lib
-        )
-      )
+      barreFiltres({
+        aria: T.carnet.filtrer,
+        choix: [{ k: '', lib: X.toutes }, ...M.SORTES_ENTREE.map(s => ({ k: s, lib: X.sortes[s] }))],
+        choisi: recherche.sorte,
+        choisir: k => {
+          recherche.sorte = /** @type {SorteEntree|''} */ (k);
+          dessiner();
+        }
+      })
     );
     /** @type {HTMLElement[]} */
     const out = [h('p.petit', { role: 'status', style: 'margin:0' }, mots.length || recherche.sorte ? X.trouves(l.length) : X.sansTexte)];

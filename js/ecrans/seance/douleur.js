@@ -3,7 +3,7 @@
 import { ajouter } from '../../session.js';
 import { T } from '../../textes.js';
 import { h, panneau, picto, PICTOS } from '../commun/dom.js';
-import { choixZone } from '../corps/zones.js';
+import { aDeuxCotes, choixZone } from '../corps/zones.js';
 
 const X = T.seance;
 
@@ -16,7 +16,7 @@ const X = T.seance;
  * @param {string} [zoneDepart] une zone déjà choisie (1.5 : les doigts)
  */
 export function panneauDouleur(idSeance, apres, heure, zoneDepart = '') {
-  const etat = { zone: zoneDepart, detail: '', cote: 'gauche', intensite: -1 };
+  const etat = { zone: zoneDepart, detail: '', cote: '', intensite: -1 };
   const conseil = h('div');
   const err = h('p.erreur', { role: 'alert' });
   /** @param {HTMLElement} groupe @param {string} cle @param {string} v */
@@ -32,7 +32,7 @@ export function panneauDouleur(idSeance, apres, heure, zoneDepart = '') {
   const cotes = h('div.segments', { role: 'group', 'aria-label': X.cote });
   cotes.append(
     ...Object.entries(X.cotes).map(([k, lib]) =>
-      h('button', { 'aria-pressed': String(k === 'gauche'), on: { click: choisir(cotes, 'cote', k) } }, lib)
+      h('button', { 'aria-pressed': 'false', on: { click: choisir(cotes, 'cote', k) } }, lib)
     )
   );
   const intens = h('div.boites.intensite', {
@@ -47,7 +47,7 @@ export function panneauDouleur(idSeance, apres, heure, zoneDepart = '') {
   );
   panneau(X.douleur, fermer => [
     h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('span.etiquette', X.ou), zones),
-    cotes,
+    h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('span.etiquette', X.cote), cotes),
     h(
       'div',
       { style: 'display:flex;flex-direction:column;gap:8px' },
@@ -64,6 +64,11 @@ export function panneauDouleur(idSeance, apres, heure, zoneDepart = '') {
           click: async () => {
             if (!etat.zone || etat.intensite < 0) {
               err.textContent = X.douleurManque;
+              return;
+            }
+            // 1.11 (RS22) : aucun côté n'est choisi d'avance ; il se demande, sauf pour une zone qui n'en a pas
+            if (!etat.cote && aDeuxCotes(etat.zone)) {
+              err.textContent = X.coteManque;
               return;
             }
             await ajouter('douleur', {

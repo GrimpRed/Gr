@@ -152,7 +152,7 @@ export function ficheCoach(racine, id, retour, vue = {}) {
             }
           },
           h('span.lib', C.renommer),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         h(
           'button.ligne',
@@ -219,7 +219,7 @@ export function ficheCoach(racine, id, retour, vue = {}) {
                       [C.cadres[/** @type {'club'} */ (p.cadre)], q ? C.memeTemps(nomPeriode(q)) : ''].filter(Boolean).join(' · ')
                     )
                   ),
-                  h('span.val', '›')
+                  h('span.fleche', { 'aria-hidden': 'true' }, '›')
                 );
               })
             ),
@@ -240,7 +240,7 @@ export function ficheCoach(racine, id, retour, vue = {}) {
                     { on: { click: () => ecrans.ficheObjectif(racine, e.id, ici) } },
                     h('span.losange', { 'aria-hidden': 'true' }, '◎'),
                     h('span.lib', String(lire(e, 'titre', '')), h('span.petit', `${sousObjectif(e)} · ${T.cap.etats[etatObjectif(e, x)]}`)),
-                    h('span.val', '›')
+                    h('span.fleche', { 'aria-hidden': 'true' }, '›')
                   );
                 })
               )
@@ -266,7 +266,7 @@ export function ficheCoach(racine, id, retour, vue = {}) {
                         `${T.stats.dates(jma(Number(lire(y, 'debut', 0))), jma(finCycle(y) - JOUR / 2))} · ${C.seancesSur(e.faites, e.total)}`
                       )
                     ),
-                    h('span.val', '›')
+                    h('span.fleche', { 'aria-hidden': 'true' }, '›')
                   );
                 }),
                 cycles.length > montres.length &&

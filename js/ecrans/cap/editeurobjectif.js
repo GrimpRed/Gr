@@ -111,7 +111,7 @@ export function editeurObjectif(racine, retour, existant, o = {}) {
           },
           h('span.lib', K_.horizon),
           h('span.val', v.horizon ? K_.horizonChoisi(nomGroupe(hz)) : K_.horizonDeduit(nomGroupe(hz))),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         )
       ),
       h('p.petit', { style: 'margin:0' }, K_.horizonAide),

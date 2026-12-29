@@ -2,7 +2,7 @@
 // ouvre la liste, avec des coches et « Autre… » pour écrire le sien.
 
 import { T } from '../../textes.js';
-import { h, panneau } from './dom.js';
+import { h, panneau, picto, PICTOS } from './dom.js';
 
 /**
  * @param {{titre: string, aria: string, vide: string, nom: string, choix: Array<{k: string, t: string, sous?: string}>, choisis:
@@ -21,7 +21,7 @@ export function listeChoix(o) {
       on: { click: () => ouvrir() }
     },
     h('span.lib', { class: o.choisis.length ? '' : 'rien' }, o.choisis.map(nomDe).join(', ') || o.vide),
-    h('span', { 'aria-hidden': 'true' }, '▾')
+    picto(PICTOS.chevron, { taille: 15, trait: 2.6, classe: 'chevron-bas' })
   );
   function ouvrir() {
     let l = [...o.choisis];

@@ -124,14 +124,22 @@ function libRecord(k, pts) {
   return `${COMMUNE[k.d][p.r]} · ${date(p.t, { month: 'short', ...(new Date(p.t).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })}`;
 }
 
+/**
+ * 1.11 (RS11) : la courbe commence à la première séance notée quand il y a moins à montrer que la période ; au moins huit semaines.
+ * @param {{de: number, a: number}} p
+ * @param {ReturnType<typeof analyse>} x
+ */
+const depuisDebut = (p, x) => ({ de: Math.min(p.a - 56 * JOUR, Math.max(p.de, (x.faits[0]?.t ?? p.de) - 3 * JOUR)), a: p.a });
+
 /** @param {HTMLElement} racine @param {ReturnType<typeof analyse>} x @param {() => void} retour */
 export function carteMonNiveau(racine, x, retour) {
   const l = connues(x),
     k = l.find(y => y.classe + y.d === etat.quoi) ?? l[0],
     c = x.chrono(k.d, k.lieu),
-    { de, a } = N.periodeDe(etat.sorte, c.pas[0]?.t ?? 0),
+    { de, a } = depuisDebut(N.periodeDe(etat.sorte, c.pas[0]?.t ?? 0), x),
     e = N.etatNiveau(c, de, a, N.plateauDe(monProfil())),
     dur = /** @type {NonNullable<ReturnType<typeof N.plusDur>>} */ (N.plusDur(x.notes, k.d, k.lieu));
+  const pareil = e.cote === dur.cote;
   const but = butDe(k, e.rang, a + (a - de) * 0.75);
   return h(
     'section.carte.carte-auber.relief',
@@ -172,8 +180,15 @@ export function carteMonNiveau(racine, x, retour) {
         )
       ),
     // 1.9 (PR1) : le plus dur réussi en très grand, le niveau tenu à côté
-    h('div.niveau-roi', { 'data-nom': 'plus-dur' }, h('b', dur.cote), h('span', h('b.lib-roi', D.plusDur), h('span', ouPlusDur(dur)))),
-    h('div.niveau-tenu', { 'data-nom': 'niveau-tenu' }, h('span.lib', D.niveauTenu), e.cote && h('b', e.cote), h('span', phraseTenu(k, e))),
+    // 1.11 (RS9) : les deux égaux, une seule cote ; sinon le niveau tenu a sa ligne
+    h(
+      'div.niveau-roi',
+      { 'data-nom': 'plus-dur' },
+      h('b', dur.cote),
+      h('span', h('b.lib-roi', pareil ? D.plusDurEtTenu : D.plusDur), h('span', ouPlusDur(dur)), pareil && h('span', phraseTenu(k, e)))
+    ),
+    !pareil &&
+      h('div.niveau-tenu', { 'data-nom': 'niveau-tenu' }, h('span.lib', D.niveauTenu), e.cote && h('b', e.cote), h('span', phraseTenu(k, e))),
     e.courbe.length > 0 &&
       courbeNiveau([{ classe: k.classe, pts: e.courbe, lib: libRecord(k, e.courbe) }], {
         de,
@@ -199,7 +214,7 @@ export function ecranNiveau(racine, retour) {
   const x = analyse(),
     l = connues(x);
   const premier = Math.min(...l.map(k => x.chrono(k.d, k.lieu).pas[0]?.t ?? Date.now()), Date.now()),
-    { de, a } = N.periodeDe(etat.voir, premier);
+    { de, a } = depuisDebut(N.periodeDe(etat.voir, premier), x);
   const es = l.map(k => ({ k, e: N.etatNiveau(x.chrono(k.d, k.lieu), de, a, N.plateauDe(monProfil())) }));
   // l'échelle des voies et celle des blocs ne sont pas les mêmes : une courbe par échelle
   const dessins = /** @type {const} */ (['bloc', 'voie']).map(d => es.filter(y => y.k.d === d && y.e.courbe.length)).filter(y => y.length);

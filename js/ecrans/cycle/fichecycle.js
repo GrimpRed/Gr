@@ -141,7 +141,7 @@ export function ficheCycle(racine, id, retour) {
                 }
               },
               h('b', { style: 'flex:1' }, C.sonTexte),
-              h('span.fleche', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             ),
           texte
         ),
@@ -206,14 +206,14 @@ export function ficheCycle(racine, id, retour) {
             { on: { click: () => enregistrerModele(b, ici) } },
             picto(ICO.livres, { taille: 20 }),
             h('span.lib', C.commeModele),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           ),
           h(
             'button.ligne',
             { on: { click: () => partagerProgramme(b) } },
             picto(ICO.sauve, { taille: 20 }),
             h('span.lib', C.partager, h('span.petit', C.partagerAide)),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           ),
           PL.rouvrirCycle(c, []) &&
             h(
@@ -230,7 +230,7 @@ export function ficheCycle(racine, id, retour) {
               },
               picto('M5 12a7 7 0 1 0 2.2-5.1M7 3v4h4', { taille: 20 }),
               h('span.lib', C.rouvrir, h('span.petit', C.rouvrirAide(jourMois(Number(lire(c, 'termine', 0)))))),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             ),
           genre !== 'passe' &&
             h(
@@ -238,7 +238,7 @@ export function ficheCycle(racine, id, retour) {
               { 'data-nom': 'decaler-cycle', on: { click: () => panneauDecaler(id, ici) } },
               picto('M4 12h13M12 6l6 6-6 6', { taille: 20 }),
               h('span.lib', T.decaler.titre, h('span.petit', T.decaler.sous)),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             ),
           genre !== 'passe' &&
             h(
@@ -246,7 +246,7 @@ export function ficheCycle(racine, id, retour) {
               { 'data-nom': 'fin-cycle', on: { click: () => ecrans.ecranFinCycle(racine, id, ici) } },
               picto('M6 6h12v12H6z', { taille: 20 }),
               h('span.lib', C.terminer, h('span.petit', C.terminerAide)),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             ),
           h('button.ligne', { on: { click: supprimerCycle } }, h('span.lib', { style: 'color:var(--echec-texte)' }, C.supprimer))
         )

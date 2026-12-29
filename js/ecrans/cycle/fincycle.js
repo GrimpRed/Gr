@@ -340,13 +340,13 @@ export function ecranFinCycle(racine, id, retour, etat = { semaines: 1, raison: 
               'button.ligne',
               { 'data-nom': 'fin-ressenti', on: { click: () => ecrireBilanCycle(c, ici, 'ressenti') } },
               h('span.lib', F.avec(src.nom), h('span.petit', F.avecAide)),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             ),
           h(
             'button.ligne',
             { 'data-nom': 'fin-bilan', on: { click: () => ecrireBilanCycle(c, ici, 'bilan') } },
             h('span.lib', F.bilan, h('span.petit', F.bilanAide)),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           )
         )
       ),

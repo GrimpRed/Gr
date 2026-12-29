@@ -82,7 +82,7 @@ export function pageAujourdhui(racine, nav) {
                         }
                       },
                       h('span.lib', x.titre, x.sous ? h('span.petit', x.sous) : null),
-                      h('span.val', '›')
+                      h('span.fleche', { 'aria-hidden': 'true' }, '›')
                     )
                   )
                 )
@@ -98,7 +98,7 @@ export function pageAujourdhui(racine, nav) {
             .slice(0, 2)
             .join(' · ')
         ),
-        h('span.fleche', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       ),
     ...lignesConseils(nav.revenir),
     salles.length === 0 &&
@@ -115,14 +115,14 @@ export function pageAujourdhui(racine, nav) {
             { on: { click: () => ecrans.nouvelleSalle(racine, nav.revenir) } },
             picto(PICTOS.salles, { taille: 20 }),
             h('span.lib', P.ajouterSalle, h('span.petit', P.ajouterSalleAide)),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           ),
           h(
             'button.ligne',
             { on: { click: () => ecrans.assistant(racine, nav.revenir) } },
             picto(PICTOS.plan, { taille: 20 }),
             h('span.lib', P.construireCycle, h('span.petit', P.construireCycleAide)),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           ),
           h('div.ligne', picto(PICTOS.lancer, { taille: 20 }), h('span.lib', P.premiereSeance, h('span.petit', P.premiereSeanceAide)))
         )

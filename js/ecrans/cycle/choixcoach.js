@@ -57,7 +57,7 @@ export function choisirCoach(choisi, fini, avecMoi = false) {
               choisi === c.id && h('span.val', '✓')
             )
           ),
-          h('button.ligne', { on: { click: nouveau } }, h('span.lib', C.nouveauCoach), h('span.val', '›'))
+          h('button.ligne', { on: { click: nouveau } }, h('span.lib', C.nouveauCoach), h('span.fleche', { 'aria-hidden': 'true' }, '›'))
         )
       );
     const nouveau = () => {

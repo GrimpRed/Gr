@@ -108,7 +108,7 @@ export function ligneClassement(id) {
         h('span.num-comp.prog', { 'aria-hidden': 'true' }, '#'),
         h('span.lib', X.classement),
         h('span.val', r && s ? X.rang(r, Number(lire(s, 'sur', 0))) : X.classementAide),
-        h('span.val', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       )
     );
   };

@@ -148,7 +148,7 @@ export function construireSaison(racine, retour, idObjectif) {
               titreDe(cible),
               h('span.petit', date(choisi.jour, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }))
             ),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           ),
           ...grands
             .filter(g => g.id !== cible.id)
@@ -162,7 +162,7 @@ export function construireSaison(racine, retour, idObjectif) {
                   nomRdv(g.id),
                   h('span.petit', date(g.jour, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }))
                 ),
-                h('span.val', '›')
+                h('span.fleche', { 'aria-hidden': 'true' }, '›')
               )
             )
         ),

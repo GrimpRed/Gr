@@ -64,7 +64,7 @@ export function ficheLigne(racine, id, retour) {
             }
           },
           h('span.lib', F.modifier[d]),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         h(
           'button.ligne',
@@ -90,7 +90,7 @@ export function ficheLigne(racine, id, retour) {
             }
           },
           h('span.lib', retiree ? F.remettre : F.retirerLigne, h('span.petit', F.retirerLigneAide)),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         )
       )
     ]);

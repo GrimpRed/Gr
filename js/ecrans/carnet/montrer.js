@@ -13,6 +13,7 @@ import { T } from '../../textes.js';
 import { contexte, phraseCritere } from '../cap/capcommun.js';
 import { nomCycle } from '../commun/activite.js';
 import { afficher, h, message } from '../commun/dom.js';
+import { listeUn } from '../commun/filtres.js';
 import {
   mesBilans,
   mesCoachs,
@@ -183,7 +184,7 @@ export function ecranMontrer(racine, retour, o) {
                     'button.ligne',
                     { 'data-nom': 'choix-periode', on: { click: ouvrirChoix } },
                     h('span.lib', p.nom.replace(/ · $/, ''), h('span.petit', texte(p))),
-                    h('span.val', '›')
+                    h('span.fleche', { 'aria-hidden': 'true' }, '›')
                   )
                 )
               : h('span.petit', B.aucunCycle),
@@ -223,25 +224,16 @@ export function ecranMontrer(racine, retour, o) {
           { style: 'gap:6px' },
           h('h2', B.pourTitre),
           h('span.petit', B.pourAide),
-          h(
-            'div.filtres',
-            { role: 'group', 'aria-label': B.pourTitre },
-            ...choixPour.map(([k, lib]) =>
-              h(
-                'button.puce',
-                {
-                  'aria-pressed': String(etat.pour === k),
-                  on: {
-                    click: () => {
-                      etat.pour = k;
-                      dessiner();
-                    }
-                  }
-                },
-                lib
-              )
-            )
-          ),
+          listeUn({
+            nom: 'pour-qui',
+            aria: B.pourTitre,
+            choix: choixPour.map(([k, lib]) => ({ k, lib })),
+            choisi: etat.pour,
+            choisir: k => {
+              etat.pour = k;
+              dessiner();
+            }
+          }),
           etat.pour === '*' && h('label.champ', B.nom, nom)
         ),
         h(

@@ -116,10 +116,10 @@ export function sauter(p, apres) {
   panneau(V.sauter, fermer => [
     h('span.petit', V.raisonAide),
     h(
-      'div.filtres',
+      'div.lignes',
       ...V.raisons.map(r =>
         h(
-          'button.puce',
+          'button.ligne',
           {
             on: {
               click: async () => {
@@ -130,7 +130,7 @@ export function sauter(p, apres) {
               }
             }
           },
-          r
+          h('span.lib', r)
         )
       )
     ),

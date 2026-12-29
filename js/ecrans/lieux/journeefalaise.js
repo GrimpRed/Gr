@@ -6,6 +6,7 @@ import { monCarnet } from '../../session.js';
 import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { h, picto, PICTOS } from '../commun/dom.js';
+import { listeChoix } from '../commun/listechoix.js';
 import { nombres, roue } from '../commun/roue.js';
 import { nomLigne, passagesLigne, pastilleCote, sorteDe } from './falaisecommun.js';
 
@@ -118,13 +119,22 @@ export function carteJournee(j, act) {
     carte.replaceChildren(
       ...[
         h('h2', F.journee, h('span.petit', T.bilan.facultatif)),
-        puces(
-          F.meteo,
-          parmi(METEOS, F.meteos),
-          k => j.meteo.includes(k),
-          k => {
-            j.meteo = j.meteo.includes(k) ? j.meteo.filter(x => x !== k) : [...j.meteo, k];
-          }
+        h(
+          'div',
+          { style: 'display:flex;flex-direction:column;gap:6px' },
+          h('span.etiquette', F.meteo),
+          listeChoix({
+            titre: F.meteo,
+            aria: F.meteo,
+            vide: T.zones.choisir,
+            nom: 'meteo',
+            choix: METEOS.map(k => ({ k, t: F.meteos[k] })),
+            choisis: j.meteo,
+            fini: l => {
+              j.meteo = l;
+              dessiner();
+            }
+          })
         ),
         h(
           'div.lignes',
@@ -156,7 +166,7 @@ export function carteJournee(j, act) {
               },
               h('span.lib', F[k]),
               h('span.val', j[k] === null ? F.nonDit : dire(Number(j[k]))),
-              h('span.val', '›')
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
             )
           )
         ),
@@ -168,16 +178,21 @@ export function carteJournee(j, act) {
             j.rocher = j.rocher === k ? '' : k;
           }
         ),
-        noms.length
-          ? puces(
-              F.avec,
-              Object.fromEntries(noms.map(n => [n, n])),
-              k => j.avec.includes(k),
-              k => {
-                j.avec = j.avec.includes(k) ? j.avec.filter(x => x !== k) : [...j.avec, k];
-              }
-            )
-          : h('span.etiquette', F.avec),
+        h('span.etiquette', F.avec),
+        noms.length > 0 &&
+          listeChoix({
+            titre: F.avec,
+            aria: F.avec,
+            vide: F.personne,
+            nom: 'avec',
+            choix: noms.map(n => ({ k: n, t: n })),
+            choisis: j.avec,
+            fini: l => {
+              j.avec = l;
+              dessiner();
+            }
+          }),
+
         h(
           'div',
           { style: 'display:flex;gap:8px' },

@@ -90,7 +90,7 @@ function listeCoachs(racine, coachs, l, ici) {
                 .join(' · ')
             )
           ),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         );
       })
     ),

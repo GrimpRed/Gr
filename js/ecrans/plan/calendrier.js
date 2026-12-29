@@ -28,7 +28,8 @@ export function titreCal(de, a) {
 }
 
 /**
- * Le calendrier : une semaine, ou cinq. La ligne d'une semaine commence par S1, S2… sur la couleur de sa phase ; la toucher mène au cycle.
+ * Le calendrier : une semaine, ou cinq. La ligne d'une semaine commence par S1, S2… sur la couleur de sa phase ; la toucher choisit la
+ * semaine entière (1.11, RS31), même hors cycle.
  * @param {Nav} nav @param {number} l0 premier lundi @param {number} n semaines @param {Element|undefined} aDeplacer
  */
 export function calendrier(nav, l0, n, aDeplacer) {
@@ -77,7 +78,7 @@ export function calendrier(nav, l0, n, aDeplacer) {
             },
             lettreAct(String(lire(x, 'activite', 'bloc'))),
             h('span.lib', titrePrevue(x), h('span.petit', sourceDe(x).long)),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           )
         )
       )
@@ -111,13 +112,13 @@ export function calendrier(nav, l0, n, aDeplacer) {
       {
         class: [
           jt === auj ? 'aujourdhui' : '',
-          jt === (aDeplacer ? depart : etat.jour) ? 'choisi' : '',
+          jt === (aDeplacer ? depart : etat.semaineChoisie ? 0 : etat.jour) ? 'choisi' : '',
           conseilles.includes(jt) ? 'conseille' : ''
         ]
           .filter(Boolean)
           .join(' '),
         'data-jour': iso(jt),
-        'aria-pressed': String(jt === etat.jour),
+        'aria-pressed': String(!etat.semaineChoisie && jt === etat.jour),
         'aria-label': [date(jt, { weekday: 'long', day: 'numeric', month: 'long' }), mots, conseilles.includes(jt) ? P.conseille : '']
           .filter(Boolean)
           .join(', '),
@@ -143,6 +144,7 @@ export function calendrier(nav, l0, n, aDeplacer) {
               return;
             }
             etat.jour = jt;
+            etat.semaineChoisie = 0;
             nav.revenir();
           }
         }
@@ -154,32 +156,38 @@ export function calendrier(nav, l0, n, aDeplacer) {
   const lignes = Array.from({ length: n }, (_, k) => {
     const l = plusJours(l0, 7 * k),
       ph = phaseDeLaSemaine(l);
+    const choisie = !aDeplacer && etat.semaineChoisie === l;
     return h(
       'div.ligne-cal',
-      ph
-        ? h(
-            'button.num-semaine',
-            {
-              'aria-label': `${nomCycle(ph.cycle)}, S${ph.k + 1}${ph.phase ? `, ${nomPhase(ph.phase)}` : ''}`,
-              on: {
-                click: () => {
-                  etat.vue = 'cycles';
-                  etat.cycle = ph.cycle.id;
-                  etat.deplacer = '';
-                  nav.revenir();
-                }
-              }
-            },
-            h('span.num-phase', { class: ph.phase }, `S${ph.k + 1}`)
-          )
-        : h('span.num-semaine'),
+      { class: choisie ? 'semaine-choisie' : '' },
+      h(
+        'button.num-semaine',
+        {
+          'data-semaine-cal': iso(l),
+          'aria-pressed': String(choisie),
+          'aria-label': [
+            P.semaineEntiere(date(l, { day: 'numeric', month: 'long' })),
+            ph ? `${nomCycle(ph.cycle)}, S${ph.k + 1}${ph.phase ? `, ${nomPhase(ph.phase)}` : ''}` : ''
+          ]
+            .filter(Boolean)
+            .join(', '),
+          disabled: !!aDeplacer,
+          on: {
+            click: () => {
+              etat.semaineChoisie = choisie ? 0 : l;
+              nav.revenir();
+            }
+          }
+        },
+        h('span.num-phase', { class: ph ? ph.phase : 'hors' }, ph ? `S${ph.k + 1}` : P.semCourt)
+      ),
       ...Array.from({ length: 7 }, (_x, i) => jour(plusJours(l, i)))
     );
   });
   const sauter_ = (/** @type {number} */ sens) => () => {
     const d = sens * (etat.ouvert ? N_SEMAINES : 1);
     etat.decalage += d;
-    if (!aDeplacer) etat.jour = 0;
+    if (!aDeplacer) Object.assign(etat, { jour: 0, semaineChoisie: 0 });
     nav.revenir();
   };
   const ici = auj >= l0 && auj < fin;
@@ -204,8 +212,7 @@ export function calendrier(nav, l0, n, aDeplacer) {
             'data-nom': 'retour-aujourdhui',
             on: {
               click: () => {
-                etat.decalage = 0;
-                etat.jour = auj;
+                Object.assign(etat, { decalage: 0, jour: auj, semaineChoisie: 0 });
                 nav.revenir();
               }
             }
@@ -222,7 +229,7 @@ export function calendrier(nav, l0, n, aDeplacer) {
             click: () => {
               etat.ouvert = !etat.ouvert;
               if (!etat.ouvert && !aDeplacer) {
-                etat.decalage = Math.round((lundi(etat.jour) - lundi(auj)) / (7 * JOUR));
+                etat.decalage = Math.round((lundi(etat.semaineChoisie || etat.jour) - lundi(auj)) / (7 * JOUR));
               }
               nav.revenir();
             }

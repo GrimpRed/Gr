@@ -201,7 +201,7 @@ export function seancePassee(racine, id, retour, o = {}) {
             }
           },
           h('span.lib', J.modifierSeance, h('span.petit', J.modifierSeanceAide)),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         h(
           'button.ligne',
@@ -277,17 +277,17 @@ export function seancePassee(racine, id, retour, o = {}) {
           h(
             'span.ligne-titre',
             lettreAct(act),
-            h('b.lib', `${nomAct(act)}${falaise ? ` · ${T.falaise.falaise.toLowerCase()}` : ''}`),
-            h(
-              'span.petit',
-              [
-                date(Number(lire(s, 'debut', 0)), { weekday: 'short', day: 'numeric', month: 'short' }),
-                `${heureCourte(Number(lire(s, 'debut', 0)))} – ${heureCourte(Number(lire(s, 'fin', 0)))}`,
-                salle ? String(lire(salle, 'nom', '')) : ''
-              ]
-                .filter(Boolean)
-                .join(' · ')
-            )
+            h('b.lib', `${nomAct(act)}${falaise ? ` · ${T.falaise.falaise.toLowerCase()}` : ''}`)
+          ),
+          h(
+            'span.petit',
+            [
+              date(Number(lire(s, 'debut', 0)), { weekday: 'short', day: 'numeric', month: 'short' }),
+              `${heureCourte(Number(lire(s, 'debut', 0)))} – ${heureCourte(Number(lire(s, 'fin', 0)))}`,
+              salle ? String(lire(salle, 'nom', '')) : ''
+            ]
+              .filter(Boolean)
+              .join(' · ')
           ),
           h(
             'span.petit',
@@ -370,7 +370,7 @@ export function seancePassee(racine, id, retour, o = {}) {
                 'button.ligne',
                 { 'data-nom': 'resume-gros', on: { click: () => panneauEnGros(s, ici) } },
                 h('span.lib', T.enGros.titre, h('span.petit', gros.map(l => `${l.cote} : ${l.ok}/${l.essais}`).join(' · '))),
-                h('span.val', '›')
+                h('span.fleche', { 'aria-hidden': 'true' }, '›')
               )
           ),
         h(
@@ -403,7 +403,7 @@ export function seancePassee(racine, id, retour, o = {}) {
               h('span', { style: 'font-size:calc(15px*var(--t))' }, h('span.petit', J.appris), String(lire(s, 'appris', ''))),
             !lire(s, 'bilanFait', false) && h('span.petit', { style: 'font-weight:700;color:var(--action-texte)' }, J.aCompleter)
           ),
-          h('span.fleche', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         )
       )
     )

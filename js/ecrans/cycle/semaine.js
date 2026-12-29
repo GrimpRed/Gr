@@ -137,7 +137,7 @@ export function carteSemaine(b, d, marquer, ici) {
         },
         h('span.lib', X.longueur),
         h('span.val', P.environ(d.minutes)),
-        h('span.val', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       ),
       permises.includes('course') &&
         h(

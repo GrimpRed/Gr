@@ -8,6 +8,7 @@ import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { champDate } from '../commun/champdate.js';
 import { h, message, panneau } from '../commun/dom.js';
+import { listeUn } from '../commun/filtres.js';
 import { mesCoachs, mesObjectifs } from '../commun/mesdonnees.js';
 import { etat, lesPeriodes, nomDe, nomPeriode } from './coachcommun.js';
 
@@ -48,7 +49,7 @@ export function panneauPeriode(o, apres) {
       })
     );
     const champNom = h('label.champ', C.sonNom, nom),
-      puces = h('div.filtres', { role: 'group', 'aria-label': C.coach }),
+      puces = h('div'),
       cadres = h('div.segments', { role: 'group', 'aria-label': C.cadre }),
       temps = h('div.rappel.meme-temps', { role: 'status' }),
       cases = h('div.lignes.lignes-plates');
@@ -70,22 +71,20 @@ export function panneauPeriode(o, apres) {
       temps.textContent = q.length ? C.chevauche([...new Set(q.map(nomPeriode))].join(', ')) : '';
     };
     const dessiner = () => {
-      const puce = (/** @type {string} */ k, /** @type {string} */ lib) =>
-        h(
-          'button.puce',
-          {
-            'aria-pressed': String(v.coach === k),
-            on: {
-              click: () => {
-                v.coach = k;
-                dessiner();
-                if (k === '+') nom.focus();
-              }
-            }
-          },
-          lib
-        );
-      puces.replaceChildren(...coachs.map(c => puce(c.id, nomDe(c.id))), puce('+', C.nouveau));
+      puces.replaceChildren(
+        listeUn({
+          nom: 'coach',
+          aria: C.coach,
+          vide: T.zones.choisir,
+          choix: [...coachs.map(c => ({ k: c.id, lib: nomDe(c.id) })), { k: '+', lib: C.nouveau }],
+          choisi: v.coach,
+          choisir: k => {
+            v.coach = k;
+            dessiner();
+            if (k === '+') nom.focus();
+          }
+        })
+      );
       champNom.hidden = v.coach !== '+';
       cadres.replaceChildren(
         ...K.CADRES.map(k =>

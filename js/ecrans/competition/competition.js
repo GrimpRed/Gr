@@ -101,7 +101,7 @@ export function ecranCompetition(racine, id, nav) {
             }
           },
           h('span.lib', X.infos),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         h(
           'button.ligne',
@@ -114,7 +114,7 @@ export function ecranCompetition(racine, id, nav) {
             }
           },
           h('span.lib', S.noterDouleur),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         tourVuFini &&
           !enCours &&
@@ -143,7 +143,7 @@ export function ecranCompetition(racine, id, nav) {
               }
             },
             h('span.lib', X.fin),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           ),
         h(
           'button.ligne',

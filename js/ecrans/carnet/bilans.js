@@ -163,7 +163,7 @@ const carteGardes = (racine, l, retour) =>
             h('span.garde', `« ${g.texte} »`),
             h('span.petit', `${g.titre} · ${date(g.t, { day: 'numeric', month: 'short', year: 'numeric' })}`)
           ),
-          h('span.fleche', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         )
       )
   );
@@ -219,7 +219,7 @@ function carteMoments(racine, titre, l, ici, o) {
         f ? 'button.ligne-signe' : 'div.ligne-signe',
         { on: f ? { click: f } : undefined },
         h('span.lib', h('b', m.titre), h('span.petit', date(m.t, o))),
-        f && h('span.fleche', '›')
+        f && h('span.fleche', { 'aria-hidden': 'true' }, '›')
       );
     }),
     tries.length > vus.length &&
@@ -264,7 +264,7 @@ function lignesSemaines(de, a, versSemaine) {
         { 'data-semaine': iso(l), on: { click: () => versSemaine(l) } },
         h('b', x === y ? x : `${x} – ${y}`),
         h('span.quoi', [X.ligne(r.seances, X.heures(r.temps)), r.moments[0] ? `★ ${r.moments[0].titre}` : ''].filter(Boolean).join(' · ')),
-        h('span.fleche', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       )
     ];
   });
@@ -461,7 +461,7 @@ export function pageBilans(racine, nav) {
             }
           },
           h('b.quoi', X.voirSaison),
-          h('span.fleche', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         )
       )
     ),

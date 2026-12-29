@@ -117,7 +117,7 @@ export function editeurFiche(racine, retour, f) {
           },
           h('span.lib', B.minutes),
           h('span.val', B.min(v.minutes)),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         )
       ),
       h(

@@ -206,7 +206,7 @@ export function ficheObjectif(racine, id, retour) {
             }
           },
           h('span.lib', K_.modifierTitre),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         h(
           'button.ligne',
@@ -219,7 +219,7 @@ export function ficheObjectif(racine, id, retour) {
             }
           },
           h('span.lib', K_.relier),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
         !lire(o, 'abandonne', false) &&
           h(
@@ -376,7 +376,7 @@ export function ficheObjectif(racine, id, retour) {
                           .join(' · ')
                       )
                     ),
-                    h('span.val', '›')
+                    h('span.fleche', { 'aria-hidden': 'true' }, '›')
                   )
                 ),
                 ...cycles.map(c => {
@@ -400,7 +400,7 @@ export function ficheObjectif(racine, id, retour) {
                               : K_.aVenir
                       )
                     ),
-                    h('span.val', '›')
+                    h('span.fleche', { 'aria-hidden': 'true' }, '›')
                   );
                 }),
                 ...sv.map(s => {
@@ -412,7 +412,7 @@ export function ficheObjectif(racine, id, retour) {
                     h('span.losange', '◎'),
                     h('span.lib', `${K_.serviPar} · ${titreDe(s)}`, h('span.petit', K_.etats[es])),
                     as.evalue && h('span.val', `${Math.round(as.part * 100)} %`),
-                    h('span.val', '›')
+                    h('span.fleche', { 'aria-hidden': 'true' }, '›')
                   );
                 })
               )
@@ -433,7 +433,7 @@ export function ficheObjectif(racine, id, retour) {
                       { on: { click: () => ecrans.seancePassee(racine, s.id, ici) } },
                       h('span.lib', nomAct(String(lire(s, 'activite', 'bloc'))), h('span.petit', K_.carnetAide)),
                       h('span.val', date(Number(lire(s, 'debut', 0)), { day: 'numeric', month: 'short' })),
-                      h('span.val', '›')
+                      h('span.fleche', { 'aria-hidden': 'true' }, '›')
                     )
                   )
                 )

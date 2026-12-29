@@ -208,7 +208,7 @@ export const etapeDepart = (/** @type {Atelier} */ A) => {
               ),
             h('span.lib', C.coach),
             h('span.val', coach ? String(lire(coach, 'nom', '')) : C.coachAucun),
-            h('span.val', '›')
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
           )
         ),
         h('button.btn', { 'data-nom': 'ouvrir-grille', on: { click: A.grille } }, T.grille.ouvrir),
@@ -246,7 +246,7 @@ export const etapeDepart = (/** @type {Atelier} */ A) => {
           },
           h('span.lib', C.duree),
           h('span.val', C.semaines(A.b.semaines)),
-          h('span.val', '›')
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
         )
       )
     ),
@@ -315,7 +315,7 @@ export const etapeObjectif = (/** @type {Atelier} */ A) => [
         },
         h('span.lib', T.programme.changerTheme),
         h('span.val', A.b.theme ? T.programme.themes[/** @type {'devers'} */ (A.b.theme)] : T.programme.sansTheme),
-        h('span.val', '›')
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
       )
     ),
   pourquoi(C.pourquoiObjectif)
