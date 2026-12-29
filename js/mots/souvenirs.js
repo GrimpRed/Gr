@@ -154,6 +154,18 @@ export function titreEntree(e) {
   return [s, String(lire(e, 'titre', ''))].filter(Boolean).join(' · ');
 }
 
+/** Ce que des séances ont appris, écrit dans leur bilan. @param {Element[]} l */
+const appris = l =>
+  l
+    .filter(s => String(lire(s, 'appris', '')).trim())
+    .map(s => ({
+      id: s.id,
+      seance: true,
+      texte: String(lire(s, 'appris', '')).trim(),
+      titre: T.memoire.seanceDe(T.seance.activites[/** @type {'bloc'} */ (String(lire(s, 'activite', '')))] ?? T.memoire.autreActivite),
+      t: Number(lire(s, 'debut', 0))
+    }));
+
 /**
  * Le résumé d'une période (Q382) : séances finies, temps, meilleure cote par discipline et par lieu, moments forts,
  * « ce que j'en garde ».
@@ -188,8 +200,18 @@ export function resumer(x, de, a) {
       return r ? [{ d: r.d, falaise: r.falaise, eq: r.eq }] : [];
     }),
     moments: x.moments.filter(k => dans(k.t)),
-    gardes: entrees
-      .filter(e => String(lire(e, 'garde', '')).trim())
-      .map(e => ({ id: e.id, texte: String(lire(e, 'garde', '')).trim(), titre: titreEntree(e), t: Number(lire(e, 'date', 0)) }))
+    gardes: [
+      ...appris(seances),
+      ...entrees
+        .filter(e => String(lire(e, 'garde', '')).trim())
+
+        .map(e => ({
+          id: e.id,
+          seance: false,
+          texte: String(lire(e, 'garde', '')).trim(),
+          titre: titreEntree(e),
+          t: Number(lire(e, 'date', 0))
+        }))
+    ].sort((p, q) => p.t - q.t)
   };
 }

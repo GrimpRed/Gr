@@ -1,6 +1,7 @@
 // Ce que l'app propose pour une séance : d'après les cotes tenues, le thème et les fiches. Les règles sont dans
 // noyau/programme.js.
 
+import { seul } from '../../noyau/memejour.js';
 import { niveauConsolide } from '../../noyau/calculs.js';
 import { minuit } from '../../noyau/dates.js';
 import { ficheAdaptee, rangGrimpeur } from '../../noyau/entrainement.js';
@@ -47,7 +48,7 @@ export const gabaritTests = () => ({
  * @returns {(act: string, phase: string, jour: number) => Gabarit}
  */
 export function defautDe(b, o = {}) {
-  if (!b.enParties) return (act, phase) => (act === 'tests' ? gabaritTests() : gabaritParDefaut(act, phase));
+  if (!b.enParties) return (act, phase) => (act === 'tests' ? gabaritTests() : gabaritParDefaut(seul(act), phase));
   // 1.9 (PR12) : « l'app propose les séances » éteint, ou le programme d'un coach : rien n'est inventé
   if (b.vides) return act => (act === 'tests' ? gabaritTests() : { titre: '', etapes: [] });
   const roles = rolesDe(b.jours, b.roles),
@@ -56,7 +57,7 @@ export function defautDe(b, o = {}) {
   return (act, _phase, jour) =>
     act === 'tests'
       ? gabaritTests()
-      : seanceProposee(act, roles[`${jour}|${act}`] ?? 'volume', {
+      : seanceProposee(seul(act), roles[`${jour}|${act}`] ?? 'volume', {
           phases: b.phases,
           niveaux: mesNiveaux(),
           theme: /** @type {any} */ (b.theme),

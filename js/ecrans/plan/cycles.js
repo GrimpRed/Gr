@@ -9,12 +9,14 @@ import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { butDeSaison, contexte as contexteCap, nomSaison } from '../cap/capcommun.js';
 import { C, lettreAct, nomCycle, nomPhase, P, rondSource, sourceDe, titrePrevue } from '../commun/activite.js';
-import { h, ligneSigne, message, panneau, picto, PICTOS } from '../commun/dom.js';
+import { h, message, panneau, picto, PICTOS } from '../commun/dom.js';
 import { mesBilans, mesCycles, mesSeances, moisSaison, prevuesDu } from '../commun/mesdonnees.js';
 import { etatsFeux, texteFeu } from '../cycle/feux.js';
 import { rouvrir } from '../cycle/fincycle.js';
 import { ecrans } from '../registre.js';
 import { etat } from './etatplan.js';
+import { panneauConstruire } from './ajouterplan.js';
+import { classeAct } from '../commun/activite.js';
 
 /** @typedef {import('../../noyau/modele.js').Element} Element */
 /** @typedef {import('./plan.js').Nav} Nav */
@@ -87,9 +89,12 @@ function carteSaison(racine, nav, choisi) {
               h('b', nomCycle(c)),
               h('span.mois', mois(c))
             );
-          })
+          }),
+          caseConstruire(racine, nav)
         )
-      : h('p.petit', { style: 'margin:0' }, P.saisonVide)
+      : mesCycles().length
+        ? h('div.cases-saison', caseConstruire(racine, nav))
+        : h('p.petit', { style: 'margin:0' }, P.saisonVide)
   );
 }
 
@@ -100,13 +105,6 @@ const FAITE = 'faite';
 export function pageCycles(racine, nav) {
   const cycles = mesCycles(),
     ici = nav.revenir;
-  const construire = h(
-    'section.carte',
-    { 'data-nom': 'construire' },
-    h('h2', P.construire),
-    ligneSigne(PICTOS.plan, P.unCycle, P.unCycleAide, () => ecrans.assistant(racine, ici), { nom: 'construire-cycle' }),
-    ligneSigne(PICTOS.cap, P.monProgramme, P.monProgrammeAide, () => ecrans.ecranProgramme(racine, ici), { nom: 'mon-programme' })
-  );
   if (!cycles.length)
     return [
       carteSaison(racine, nav, undefined),
@@ -116,7 +114,8 @@ export function pageCycles(racine, nav) {
         picto(PICTOS.plan, { taille: 28 }),
         h('b', P.aucunCycle),
         h('span', P.aucunCycleAide),
-        h('button.btn.principal', { on: { click: () => ecrans.assistant(racine, nav.revenir) } }, P.construireCycle)
+        h('button.btn.principal', { on: { click: () => ecrans.assistant(racine, nav.revenir) } }, P.construireCycle),
+        h('button.btn', { 'data-nom': 'autres-facons', on: { click: () => panneauConstruire(racine, nav.revenir) } }, P.autresFacons)
       )
     ];
   const vivants = cycles.filter(c => PL.genreCycle(c) !== 'passe');
@@ -230,7 +229,7 @@ export function pageCycles(racine, nav) {
         }),
         x.regle && h('span.petit', { 'data-nom': 'regle-tenue' }, x.tenue ? `✓ ${T.programme.regleTenue}` : T.programme.reglePas)
       ),
-    construire,
+
     autres.length > 0 &&
       h(
         'section.carte',
@@ -309,7 +308,10 @@ function panneauFinis(l, ici) {
                 nomCycle(c),
                 h(
                   'span.petit',
-                  P.du(jourMois(Number(lire(c, 'debut', 0))), date(PL.finCycle(c) - JOUR, { day: 'numeric', month: 'short', year: 'numeric' }))
+                  P.du(
+                    jourMois(Number(lire(c, 'debut', 0))),
+                    date(PL.finCycle(c) - JOUR, { day: 'numeric', month: 'short', year: 'numeric' })
+                  )
                 )
               ),
               h('span.fleche', { 'aria-hidden': 'true' }, '›')
@@ -356,7 +358,8 @@ function semaineParSemaine(racine, nav, c, e, ps, seances) {
     return st === 'faite' ? FAITE : st === 'sautee' ? P.sautee : st === 'passee' ? P.passee : '';
   };
   const depliees = () => etat.passees || (etat.semaine >= 0 && etat.semaine < pliables);
-  const chevron = (/** @type {boolean} */ o) => picto(PICTOS.chevron, { taille: 18, trait: 2.6, classe: `chevron-sps${o ? ' retourne' : ''}` });
+  const chevron = (/** @type {boolean} */ o) =>
+    picto(PICTOS.chevron, { taille: 18, trait: 2.6, classe: `chevron-sps${o ? ' retourne' : ''}` });
   const lignePassees = () => {
     const l = Array.from({ length: pliables }, (_, k) => deLaSemaine(k)).flat(),
       o = depliees();
@@ -411,6 +414,16 @@ function semaineParSemaine(racine, nav, c, e, ps, seances) {
             },
             h('span.num-phase', { class: ph }, `S${k + 1}`),
             h('span.lib', [nomPhase(ph), l === l0 ? P.enCours : ''].filter(Boolean).join(' · ')),
+            pl.length > 0 &&
+              h(
+                'span.points-jour.points-sps',
+                { 'aria-hidden': 'true' },
+                ...pl.slice(0, 8).map(p => {
+                  const st = PL.statut(p, seances),
+                    point = st === 'faite' ? 'fait' : ['sautee', 'passee'].includes(st) ? 'saute' : 'prevu';
+                  return h('span', { class: `${classeAct(String(lire(p, 'activite', 'bloc')))} ${point}` });
+                })
+              ),
             h('b.compte', pl.length ? `${f} / ${pl.length}` : ''),
             chevron(ouverte)
           ),
@@ -435,5 +448,41 @@ function semaineParSemaine(racine, nav, c, e, ps, seances) {
       }).filter(x => x !== null)
     );
   dessiner();
-  return h('section.carte.semaine-par-semaine', h('div.ligne-titre-carte', h('b', P.semaineParSemaine)), zone);
+  // les semaines qui se suivent dans la même phase se touchent
+  /** @type {Array<{phase: string, de: number, n: number}>} */
+  const groupes = [];
+  e.phases.forEach((phase, de) => {
+    const g = groupes.at(-1);
+    if (g?.phase === phase) g.n++;
+    else groupes.push({ phase, de, n: 1 });
+  });
+  return h(
+    'section.carte.semaine-par-semaine',
+    h('div.ligne-titre-carte', h('b', P.semaineParSemaine)),
+    h(
+      'div.bande-phases',
+      { role: 'img', 'aria-label': e.phases.map((x, i) => `S${i + 1} ${nomPhase(x)}`).join(', ') },
+      ...groupes.map(g =>
+        h(
+          'span.groupe-phase',
+          { style: `flex:${g.n}` },
+          h(
+            'span.phases-bloc',
+            ...Array.from({ length: g.n }, (_, k) => h('span', { class: `${g.phase}${g.de + k === iCette ? ' actuelle' : ''}` }))
+          )
+        )
+      )
+    ),
+    zone,
+    h('div.legende-points', ...Object.entries(P.legendePoints).map(([k, t]) => h('span', h('i', { class: k }), t)))
+  );
 }
+
+/** Construire, là où viendra le cycle suivant (1.12). @param {HTMLElement} racine @param {Nav} nav */
+const caseConstruire = (racine, nav) =>
+  h(
+    'button.case-cycle.case-plus',
+    { 'data-nom': 'construire', on: { click: () => panneauConstruire(racine, nav.revenir) } },
+    h('b.signe-plus', { 'aria-hidden': 'true' }, '+'),
+    h('b', P.construire)
+  );

@@ -105,100 +105,139 @@ const pourquoi = r =>
     h('p.petit', { style: 'margin:0' }, X.conventions)
   ]);
 
-/** Combien de choses sont à surveiller : une par douleur, proposition ou constat. */
-export function nASurveiller() {
-  const l = signaux(),
-    { l: props } = propositions(),
+/**
+ * Ce qui parle du corps se lit dans Profil › Corps ; ce qui parle de l'entraînement, dans Progrès, « À travailler » (1.12).
+ * @typedef {'corps'|'entrainement'} Cote
+ */
+
+/** @type {{signal: (s: Signal) => boolean, reco: (r: Reco) => boolean}} */
+const DU_CORPS = {
+  signal: s => ['douleur', 'etat', 'charge'].includes(s.sujet) || s.code === 'reprise',
+  reco: r => ['alleger', 'reprise'].includes(r.code)
+};
+
+/** D'un côté : les douleurs, les propositions, puis les constats qui n'ont pas de proposition. @param {Cote} cote */
+function choses(cote) {
+  const l = signaux().filter(s => DU_CORPS.signal(s) === (cote === 'corps')),
+    { l: toutes, reste } = propositions(),
+    props = toutes.filter(r => DU_CORPS.reco(r) === (cote === 'corps')),
     dits = props.some(r => r.code === 'alleger'),
     reprise = props.some(r => r.code === 'reprise');
-  return (
-    l.filter(s => s.sujet === 'douleur').length +
-    props.length +
-    l.filter(s => s.sujet !== 'douleur' && !(dits && (s.sujet === 'etat' || s.code === 'hausse')) && !(reprise && s.code === 'reprise'))
-      .length
+  return {
+    douleurs: l.filter(s => s.sujet === 'douleur'),
+    props,
+    constats: l.filter(
+      s => s.sujet !== 'douleur' && !(dits && (s.sujet === 'etat' || s.code === 'hausse')) && !(reprise && s.code === 'reprise')
+    ),
+    reste
+  };
+}
+
+/** Combien de choses, d'un côté : une par douleur, proposition ou constat. @param {Cote} cote */
+export function combienDe(cote) {
+  const c = choses(cote);
+  return c.douleurs.length + c.props.length + c.constats.length;
+}
+
+/** De quoi elles parlent, en mots simples, deux au plus ; jamais la partie du corps. @param {Cote} cote */
+export function sujetsDe(cote) {
+  const c = choses(cote),
+    mots = /** @type {Record<string, string>} */ (X.sujets),
+    uns = [
+      ...new Set([
+        ...c.douleurs.map(() => mots.douleur),
+        ...c.props.map(r => mots[r.code] ?? mots.autre),
+        ...c.constats.map(s => mots[s.sujet] ?? mots.autre)
+      ])
+    ];
+  return uns.slice(0, 2).join(', ') + (uns.length > 2 ? '…' : '');
+}
+
+/**
+ * Une proposition ; la première est ouverte, la seconde tient en une ligne à toucher (1.5.1, N5).
+ * @param {HTMLElement} racine
+ * @param {() => void} revenir
+ * @param {Reco} r
+ * @param {number} i
+ */
+function uneProposition(racine, revenir, r, i) {
+  const t = phrases(r),
+    mot = r.signal ? pastilleMot(r.signal.niveau) : h('span.mot.prop', X.proposition);
+  if (i > 0 && depliee !== r.cle)
+    return h(
+      'button.reco-fermee',
+      {
+        'data-reco': r.code,
+        on: {
+          click: () => {
+            depliee = r.cle;
+            revenir();
+          }
+        }
+      },
+      mot,
+      h('b', t.titre),
+      h('span.fleche', { 'aria-hidden': 'true' }, '›')
+    );
+  const repousser = async () => {
+    await noter(r, t, 'repoussee');
+    message(X.repousseeOk);
+    revenir();
+  };
+  return h(
+    'div.une-reco',
+    { 'data-reco': r.code },
+    h('span.tete-reco', mot, h('button.btn.petit-btn.pourquoi-reco', { on: { click: () => pourquoi(r) } }, `${X.pourquoi} ⓘ`)),
+    h('span', t.fait),
+    h('div.bloc-reco', h('b', t.titre), h('span.petit', t.sous)),
+    h(
+      'div.rangee.deux',
+      h('button.btn', { on: { click: repousser } }, X.pasMaintenant),
+      h('button.btn.principal', { on: { click: () => appliquer(racine, revenir, r) } }, X.appliquer)
+    )
   );
 }
 
 /**
- * « À surveiller », en tête de Data › Corps (Rec1) : les douleurs d'abord, avec un message seulement ; puis deux propositions au
- * plus, chacune avec son constat ; puis les constats qui n'ont pas de proposition.
+ * « À surveiller », en tête de Profil › Corps (Rec1) : les douleurs d'abord, avec un message seulement ; puis les propositions, chacune
+ * avec son constat ; puis les constats qui n'ont pas de proposition.
  * @param {HTMLElement} racine @param {() => void} revenir @param {(s: Signal) => void} ouvrir
- * @returns {Array<HTMLElement|false>}
  */
 export function carteSurveiller(racine, revenir, ouvrir) {
-  const l = signaux(),
-    { l: props, reste } = propositions(),
+  const c = choses('corps'),
     S = T.surveiller;
-  const dits = props.some(r => r.code === 'alleger'),
-    reprise = props.some(r => r.code === 'reprise');
-  const autres = l.filter(
-    s => s.sujet !== 'douleur' && !(dits && (s.sujet === 'etat' || s.code === 'hausse')) && !(reprise && s.code === 'reprise')
+  if (!combienDe('corps')) return h('section.carte.rien-a-surveiller', { 'data-nom': 'surveiller' }, h('span', '✓ ', S.rien));
+  return h(
+    'section.carte',
+    { 'data-nom': 'surveiller', style: 'gap:2px' },
+    h('h2', S.titre),
+    ...c.douleurs.map(s => ligneSignal(s, ouvrir)),
+    ...c.props.map((r, i) => uneProposition(racine, revenir, r, i)),
+    ...c.constats.map(s => ligneSignal(s, ouvrir))
   );
-  const journal = mesRecos().filter(e => ['appliquee', 'repoussee'].includes(String(lire(e, 'choix', ''))));
-  const n = (/** @type {string} */ c) => journal.filter(e => String(lire(e, 'choix', '')) === c).length;
-  const repousser = async (/** @type {Reco} */ r) => {
-    await noter(r, phrases(r), 'repoussee');
-    message(X.repousseeOk);
-    revenir();
-  };
-  const corps =
-    !l.length && !props.length
-      ? h('section.carte.rien-a-surveiller', { 'data-nom': 'surveiller' }, h('span', '✓ ', S.rien))
-      : h(
-          'section.carte',
-          { 'data-nom': 'surveiller', style: 'gap:2px' },
-          h('h2', S.titre),
-          ...l.filter(s => s.sujet === 'douleur').map(s => ligneSignal(s, ouvrir)),
-          // 1.5.1 (N5) : la première proposition ouverte, la seconde en une ligne à toucher
-          ...props.map((r, i) => {
-            const t = phrases(r);
-            if (i > 0 && depliee !== r.cle)
-              return h(
-                'button.reco-fermee',
-                {
-                  'data-reco': r.code,
-                  on: {
-                    click: () => {
-                      depliee = r.cle;
-                      revenir();
-                    }
-                  }
-                },
-                r.signal ? pastilleMot(r.signal.niveau) : h('span.mot.prop', X.proposition),
-                h('b', t.titre),
-                h('span.fleche', { 'aria-hidden': 'true' }, '›')
-              );
-            return h(
-              'div.une-reco',
-              { 'data-reco': r.code },
-              h(
-                'span.tete-reco',
-                r.signal ? pastilleMot(r.signal.niveau) : h('span.mot.prop', X.proposition),
-                h('button.btn.petit-btn.pourquoi-reco', { on: { click: () => pourquoi(r) } }, `${X.pourquoi} ⓘ`)
-              ),
-              h('span', t.fait),
-              h('div.bloc-reco', h('b', t.titre), h('span.petit', t.sous)),
-              h(
-                'div.rangee.deux',
-                h('button.btn', { on: { click: () => repousser(r) } }, X.pasMaintenant),
-                h('button.btn.principal', { on: { click: () => appliquer(racine, revenir, r) } }, X.appliquer)
-              )
-            );
-          }),
-          ...autres.map(s => ligneSignal(s, ouvrir))
-        );
-  // 1.11 (RS25) : ce qui attend et le journal sont dans la même carte
-  corps.append(
-    ...[
-      reste > 0 && h('div.ligne-reste', h('b', X.autres(reste)), h('span.petit', reste > 1 ? X.autresAide : X.autreAide)),
-      (reste > 0 || journal.length > 0) &&
-        h(
-          'button.ligne-signe',
-          { 'data-nom': 'journal-recos', on: { click: () => ecrans.ecranJournal(racine, revenir) } },
-          h('span.lib', h('b', X.journal), h('span.petit', X.compte(n('appliquee'), n('repoussee')))),
-          h('span.fleche', { 'aria-hidden': 'true' }, '›')
-        )
-    ].filter(x => x instanceof Node)
+}
+
+/**
+ * Les conseils d'entraînement et le journal des recommandations, à la suite de « À travailler » (1.12) ; null : rien à dire.
+ * @param {HTMLElement} racine @param {() => void} revenir
+ */
+export function conseilsEntrainement(racine, revenir) {
+  const c = choses('entrainement'),
+    journal = mesRecos().filter(e => ['appliquee', 'repoussee'].includes(String(lire(e, 'choix', '')))),
+    n = (/** @type {string} */ k) => journal.filter(e => String(lire(e, 'choix', '')) === k).length;
+  if (!c.props.length && !c.constats.length && !c.reste && !journal.length) return null;
+  return h(
+    'div.conseils-travailler',
+    { 'data-nom': 'conseils' },
+    ...c.props.map((r, i) => uneProposition(racine, revenir, r, i)),
+    ...c.constats.map(s => ligneSignal(s, () => {})),
+    c.reste > 0 && h('div.ligne-reste', h('b', X.autres(c.reste)), h('span.petit', c.reste > 1 ? X.autresAide : X.autreAide)),
+    (c.reste > 0 || journal.length > 0) &&
+      h(
+        'button.ligne-signe',
+        { 'data-nom': 'journal-recos', on: { click: () => ecrans.ecranJournal(racine, revenir) } },
+        h('span.lib', h('b', X.journal), h('span.petit', X.compte(n('appliquee'), n('repoussee')))),
+        h('span.fleche', { 'aria-hidden': 'true' }, '›')
+      )
   );
-  return [corps];
 }

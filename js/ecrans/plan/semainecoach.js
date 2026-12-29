@@ -129,7 +129,7 @@ export function ecranChangements(racine, r, retour) {
         const p = c.p ? (coffre.trouver(c.p.id) ?? c.p) : null;
         if (c.type === 'retirer' && p) await supprimer([p]);
         else if (c.type === 'neuve') await ajouter('prevue', { salle: '', etapes: [], ...SC.aEcrireSeance(c, coach) });
-        else if (p) await changer(p, SC.aEcrireSeance(c, coach));
+        else if (p) await changer(p, { ...SC.aEcrireSeance(c, coach), ...(lire(p, 'cycle', '') ? { aPart: true } : {}) });
       }
     });
     retour();

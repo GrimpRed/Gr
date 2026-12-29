@@ -1,4 +1,4 @@
-// Mon niveau (Gᴿ 1.7, R46, toile page 33, Y1 et Y3) : la carte de Data › Évolution, et sa fiche : la courbe de toute la carrière,
+// Mon niveau (Gᴿ 1.7, R46, toile page 33, Y1 et Y3) : la carte de Progrès › Évolution, et sa fiche : la courbe de toute la carrière,
 // les étapes, et ce qu'il manque pour la suite. La règle du niveau reste celle de l'athlète (Q402).
 
 import { etatObjectif } from '../../noyau/cap.js';
@@ -29,6 +29,18 @@ const etat = {
   quoi: '',
   sorte: /** @type {import('../../noyau/stats.js').Raccourci} */ ('1a'),
   voir: /** @type {import('../../noyau/stats.js').Raccourci} */ ('tout')
+};
+
+/**
+ * Ce que l'athlète a le plus essayé en salle.
+ * @param {ReturnType<typeof analyse>} x
+ * @param {number} de
+ * @param {number} a
+ * @returns {'bloc'|'voie'}
+ */
+export const principale = (x, de, a) => {
+  const n = (/** @type {'bloc'|'voie'} */ d) => N.entre(N.essaisDe(x.notes, d, 'salle'), de, a).length;
+  return n('voie') > n('bloc') ? 'voie' : 'bloc';
 };
 
 /**
@@ -188,7 +200,13 @@ export function carteMonNiveau(racine, x, retour) {
       h('span', h('b.lib-roi', pareil ? D.plusDurEtTenu : D.plusDur), h('span', ouPlusDur(dur)), pareil && h('span', phraseTenu(k, e)))
     ),
     !pareil &&
-      h('div.niveau-tenu', { 'data-nom': 'niveau-tenu' }, h('span.lib', D.niveauTenu), e.cote && h('b', e.cote), h('span', phraseTenu(k, e))),
+      h(
+        'div.niveau-tenu',
+        { 'data-nom': 'niveau-tenu' },
+        h('span.lib', D.niveauTenu),
+        e.cote && h('b', e.cote),
+        h('span', phraseTenu(k, e))
+      ),
     e.courbe.length > 0 &&
       courbeNiveau([{ classe: k.classe, pts: e.courbe, lib: libRecord(k, e.courbe) }], {
         de,

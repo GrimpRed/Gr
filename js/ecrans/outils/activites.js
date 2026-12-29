@@ -1,4 +1,4 @@
-// Outils › Mes activités (Gᴿ 1.4.1, Q410, Q411, Q413, toile page 28, Ac1 et Ac2) : les quatre de base et celles à soi,
+// Profil › Mes activités (Gᴿ 1.4.1, Q410, Q411, Q413, toile page 28, Ac1 et Ac2) : les quatre de base et celles à soi,
 // ce qu'on y note, et celles qu'on masque. Rien d'une séance n'est jamais effacé ici.
 
 import { activites } from '../../mots/activites.js';

@@ -1,4 +1,4 @@
-// Data › Toutes mes stats (Gᴿ 1.4, Q401 à Q405, toile page 26, St1 à St4) : ce qui explique la grimpe, du général au détail.
+// Progrès › Toutes mes stats (Gᴿ 1.4, Q401 à Q405, toile page 26, St1 à St4) : ce qui explique la grimpe, du général au détail.
 // Chaque chiffre dit sa tendance, ou qu'il n'y a pas assez de données (D13). L'objectif reste dans Cap, le corps
 // dans Santé et Capacités, l'historique dans le Carnet (D16).
 

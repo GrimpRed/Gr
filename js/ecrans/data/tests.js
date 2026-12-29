@@ -2,6 +2,7 @@
 // C'est une séance d'activité « tests » : bande, repos, douleur et bilan sont ceux d'une séance. Chaque essai
 // est gardé tout de suite ; le meilleur devient une mesure (santé). Un test sauté reste vide, sans pénalité.
 
+import { heureCentree } from '../commun/heure.js';
 import { preparerSon } from '../../adaptateurs/son.js';
 import { finDe } from '../../noyau/calculs.js';
 import { AUTO, CLE_AUTO, ecrire, meilleur, memeNom, valeurs } from '../../noyau/capacites.js';
@@ -179,7 +180,7 @@ export function ecranTests(racine, id, nav) {
       }
       ici();
     };
-    const grand = h('b.chrono-test', l.length ? ecrire(l[l.length - 1], u) : chrono ? '0:00,0' : '—');
+    const grand = h('b.chrono-test', l.length ? ecrire(l[l.length - 1], u) : chrono ? heureCentree('0:00,0') : '—');
     if (depart) {
       const maj = () => {
         if (!grand.isConnected) {
@@ -188,7 +189,7 @@ export function ecranTests(racine, id, nav) {
         }
         const ms = Date.now() - depart;
         const s = Math.floor(ms / 1000);
-        grand.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')},${Math.floor(ms / 100) % 10}`;
+        grand.replaceChildren(heureCentree(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')},${Math.floor(ms / 100) % 10}`));
       };
       const m = window.setInterval(maj, 100);
       setTimeout(maj, 0);

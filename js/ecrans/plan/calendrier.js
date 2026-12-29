@@ -10,7 +10,7 @@ import { deplacerVers } from './bougerprevue.js';
 import { etat, N_SEMAINES } from './etatplan.js';
 
 /** @typedef {import('../../noyau/modele.js').Element} Element */
-/** @typedef {import('./plan.js').Nav} Nav */
+/** @typedef {import('./etatplan.js').Nav} Nav */
 
 /**
  * « février 2027 », ou « févr. – mars 2027 » à cheval.
@@ -26,6 +26,26 @@ export function titreCal(de, a) {
     return grand(`${date(de, { month: 'short', year: 'numeric' })} – ${date(a, { month: 'short', year: 'numeric' })}`);
   return grand(`${date(de, { month: 'long' })} – ${date(a, { month: 'long', year: 'numeric' })}`);
 }
+
+/**
+ * Le titre d'un calendrier, à toucher pour montrer une ou cinq semaines (1.12).
+ * @param {string} nom
+ * @param {string} titre
+ * @param {boolean} ouvert
+ * @param {() => void} f
+ */
+export const titreDeplie = (nom, titre, ouvert, f) =>
+  h(
+    'button.petite-liste.titre-cal',
+    {
+      'data-nom': nom,
+      'aria-expanded': String(ouvert),
+      'aria-label': `${titre}. ${ouvert ? P.uneSemaine : P.voirN(N_SEMAINES)}`,
+      on: { click: f }
+    },
+    titre,
+    picto(PICTOS.chevron, { taille: 16, trait: 2.6, classe: ouvert ? 'retourne' : '' })
+  );
 
 /**
  * Le calendrier : une semaine, ou cinq. La ligne d'une semaine commence par S1, S2… sur la couleur de sa phase ; la toucher choisit la
@@ -190,55 +210,23 @@ export function calendrier(nav, l0, n, aDeplacer) {
     if (!aDeplacer) Object.assign(etat, { jour: 0, semaineChoisie: 0 });
     nav.revenir();
   };
-  const ici = auj >= l0 && auj < fin;
+  // en repliant, on garde la semaine du jour choisi
+  const deplier = () => {
+    etat.ouvert = !etat.ouvert;
+    if (!etat.ouvert && !aDeplacer) etat.decalage = Math.round((lundi(etat.semaineChoisie || etat.jour) - lundi(auj)) / (7 * JOUR));
+    nav.revenir();
+  };
   return h(
     'section.carte.cal-mois',
     { 'data-nom': 'calendrier', class: etat.ouvert ? 'ouvert' : '' },
     h(
       'div.tete-mois',
       h('button.fleche-nav', { 'aria-label': etat.ouvert ? P.semainesAvant : P.semaineAvant, on: { click: sauter_(-1) } }, '‹'),
-      h('b', titreCal(l0, plusJours(fin, -1))),
+      titreDeplie('deplier', titreCal(l0, plusJours(fin, -1)), etat.ouvert, deplier),
       h('button.fleche-nav', { 'aria-label': etat.ouvert ? P.semainesApres : P.semaineApres, on: { click: sauter_(1) } }, '›')
     ),
     h('div.ligne-cal.entete-cal', { 'aria-hidden': 'true' }, h('span'), ...['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => h('span', x))),
-    ...lignes,
-    h(
-      'div.pied-cal',
-      !ici &&
-        !aDeplacer &&
-        h(
-          'button.btn-texte',
-          {
-            'data-nom': 'retour-aujourdhui',
-            on: {
-              click: () => {
-                Object.assign(etat, { decalage: 0, jour: auj, semaineChoisie: 0 });
-                nav.revenir();
-              }
-            }
-          },
-          P.aujourdhuiBtn
-        ),
-      // en repliant, on garde la semaine du jour choisi
-      h(
-        'button.btn-texte',
-        {
-          'data-nom': 'deplier',
-          'aria-expanded': String(etat.ouvert),
-          on: {
-            click: () => {
-              etat.ouvert = !etat.ouvert;
-              if (!etat.ouvert && !aDeplacer) {
-                etat.decalage = Math.round((lundi(etat.semaineChoisie || etat.jour) - lundi(auj)) / (7 * JOUR));
-              }
-              nav.revenir();
-            }
-          }
-        },
-        etat.ouvert ? P.uneSemaine : P.voirN(N_SEMAINES),
-        picto(PICTOS.chevron, { taille: 16, trait: 2.6, classe: etat.ouvert ? 'retourne' : '' })
-      )
-    )
+    ...lignes
   );
 }
 

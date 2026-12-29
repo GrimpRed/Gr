@@ -7,7 +7,8 @@
 import { iso, minuit, plusJours } from './dates.js';
 import { colonnes, lireJour, lireLignes, lireMinutes, lireNombre } from './lirecsv.js';
 import { estSupprime, lire } from './modele.js';
-import { etapesDe, MOMENTS, statut } from './plan.js';
+import { MOMENTS } from './memejour.js';
+import { etapesDe, statut } from './plan.js';
 import { tableau } from './tableau.js';
 
 /** @typedef {import('./modele.js').Element} Element */

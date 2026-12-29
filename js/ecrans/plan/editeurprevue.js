@@ -3,7 +3,8 @@
 import { depuisIso, iso, minuit, plusJours } from '../../noyau/dates.js';
 import { lire } from '../../noyau/modele.js';
 import { enEtapes, lireParties, minutesDe, partiesDe, pourSemaine } from '../../noyau/parties.js';
-import { etapesDe, MOMENTS, prevuesEntre } from '../../noyau/plan.js';
+import { MOMENTS } from '../../noyau/memejour.js';
+import { etapesDe, prevuesEntre } from '../../noyau/plan.js';
 import { ajouter, changer, ensemble } from '../../session.js';
 import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
@@ -357,8 +358,15 @@ export function editeurPrevue(racine, retour, o = {}) {
     });
     if (p) {
       const el = coffre.trouver(p.id) ?? p;
-      const jourChange = minuit(Number(lire(el, 'jour', 0))) !== minuit(etat.jour);
-      await changer(el, { ...valeurs, jour: minuit(etat.jour), ...(jourChange ? { deplacee: true } : {}) });
+      const jourChange = minuit(Number(lire(el, 'jour', 0))) !== minuit(etat.jour),
+        change = Object.entries(valeurs).some(([k, x]) => JSON.stringify(x) !== JSON.stringify(lire(el, k, x === 0 ? 0 : '')));
+      await changer(el, {
+        ...valeurs,
+        jour: minuit(etat.jour),
+        ...(jourChange ? { deplacee: true } : {}),
+        // 1.12 (Q528) : une séance du cycle changée ici garde ce changement quand le cycle est modifié
+        ...(lire(el, 'cycle', '') && change ? { aPart: true } : {})
+      });
       message(T.enregistrer + ' ✓');
     } else {
       await ensemble(async () => {

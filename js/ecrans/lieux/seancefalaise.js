@@ -1,5 +1,6 @@
 // La séance en falaise : secteur, projets en tête, ✓ · sec · ✗, voie ajoutée sur place.
 
+import { tuilesDuFil } from '../seance/fil.js';
 import { garderEveille } from '../../adaptateurs/eveil.js';
 import { preparerSon } from '../../adaptateurs/son.js';
 import { auPremierEssai, bilanLigne, estGrandeVoie, longueursDe, numeroDe } from '../../noyau/falaise.js';
@@ -210,11 +211,11 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
         h(
           'div.fil',
           { 'aria-label': X.fil },
-          !unParUn.length && h('span.petit', X.filVide),
-          ...unParUn
-            .slice(-7)
-            .reverse()
-            .map(p => {
+          !ps.length && h('span.petit', X.filVide),
+          ...tuilesDuFil(
+            ps,
+            id,
+            p => {
               const l = coffre.trouver(String(lire(p, 'bloc', ''))),
                 r = String(lire(p, 'resultat', ''));
               return h(
@@ -223,44 +224,46 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
                 String(l ? (longueursDe(l)[numeroDe(p) - 1]?.cote ?? lire(l, 'niveau', '')) : '') || '?',
                 h('span.point', { class: r }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗')
               );
-            }),
+            },
+            () => ici({})
+          ),
           unParUn.length > 0 && h('span', { style: 'flex:1' }),
           unParUn.length > 0 &&
-          h(
-            'button.btn.petit-btn',
-            {
-              'aria-label': T.projet.phraseDernier,
-              'data-nom': 'phrase-dernier',
-              on: { click: () => ecrirePhrase(unParUn[unParUn.length - 1].id, () => ici({})) }
-            },
-            '✎'
-          ),
+            h(
+              'button.btn.petit-btn',
+              {
+                'aria-label': T.projet.phraseDernier,
+                'data-nom': 'phrase-dernier',
+                on: { click: () => ecrirePhrase(unParUn[unParUn.length - 1].id, () => ici({})) }
+              },
+              '✎'
+            ),
           unParUn.length > 0 && h('button.btn.petit-btn', { 'aria-label': X.annulerDernier, on: { click: annulerDernier } }, '↶')
         ),
-      // 1.11 (RS40) : les secteurs d'un site dans une liste, quel que soit leur nombre
-      h(
-        'div.barre-filtres',
-        secteurs.length > 0 &&
-          listeUn({
-            nom: 'secteur',
-            aria: F.secteurs,
-            choix: [...secteurs.map(s => ({ k: s.id, lib: nomDe(s) })), ...(sansSecteur ? [{ k: '', lib: F.sansSecteur }] : [])],
-            choisi: secteur,
-            choisir: choisirSecteur
-          }),
+        // 1.11 (RS40) : les secteurs d'un site dans une liste, quel que soit leur nombre
         h(
-          'button.btn.insecable',
-          {
-            on: {
-              click: () =>
-                editeurSecteur(idSite, undefined, s => {
-                  if (s) sessionStorage.setItem(cle, s.id);
-                  ici({});
-                })
-            }
-          },
-          F.plusSecteur
-        )
+          'div.barre-filtres',
+          secteurs.length > 0 &&
+            listeUn({
+              nom: 'secteur',
+              aria: F.secteurs,
+              choix: [...secteurs.map(s => ({ k: s.id, lib: nomDe(s) })), ...(sansSecteur ? [{ k: '', lib: F.sansSecteur }] : [])],
+              choisi: secteur,
+              choisir: choisirSecteur
+            }),
+          h(
+            'button.btn.insecable',
+            {
+              on: {
+                click: () =>
+                  editeurSecteur(idSite, undefined, s => {
+                    if (s) sessionStorage.setItem(cle, s.id);
+                    ici({});
+                  })
+              }
+            },
+            F.plusSecteur
+          )
         ),
         projets.length > 0 &&
           h(

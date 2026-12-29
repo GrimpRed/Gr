@@ -15,7 +15,7 @@ import { ICO, septJours } from '../commun/tuiles.js';
 import { panneauDecaler } from '../plan/decaler.js';
 import { ecrans } from '../registre.js';
 import { ecrireBilanCycle } from './bilancycle.js';
-import { JOURS3 } from './etapesassistant.js';
+import { JOURS3 } from './jours.js';
 import { etatsFeux } from './feux.js';
 import { rouvrir } from './fincycle.js';
 import { enregistrerModele, partagerProgramme } from './modeles.js';

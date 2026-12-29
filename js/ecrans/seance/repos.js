@@ -31,6 +31,28 @@ export function lancerRepos(id, ms) {
   sessionStorage.removeItem(c.sonne);
 }
 
+/** Dix minutes après la fin, « À toi » n'a plus rien à dire. */
+const PERIME = -600_000;
+
+/** Ce qui reste du repos (ms, négatif quand il est fini) ; null : aucun. @param {string} id */
+export function resteRepos(id) {
+  const fin = Number(sessionStorage.getItem(cles(id).fin) || 0),
+    reste = fin - Date.now();
+  return fin && reste >= PERIME ? reste : null;
+}
+
+/** @param {string} id */
+export function oublierRepos(id) {
+  sessionStorage.removeItem(cles(id).fin);
+  sessionStorage.removeItem(cles(id).sonne);
+}
+
+/** Le bip de fin est-il déjà parti ? @param {string} id */
+export const reposSonne = id => Boolean(sessionStorage.getItem(cles(id).sonne));
+
+/** @param {string} id */
+export const sonnerRepos = id => sessionStorage.setItem(cles(id).sonne, 'oui');
+
 /**
  * 1.11 (RS19) : changer la durée du repos en cours, sans perdre le temps déjà passé. Rien si aucun repos ne court.
  * @param {string} id

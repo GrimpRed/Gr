@@ -16,7 +16,7 @@ import { etat } from './etatplan.js';
 import { lignePrevue } from './ligneprevue.js';
 
 /** @typedef {import('../../noyau/modele.js').Element} Element */
-/** @typedef {import('./plan.js').Nav} Nav */
+/** @typedef {import('./etatplan.js').Nav} Nav */
 
 /**
  * Les séances faites (ou en cours) et les prévues pas encore faites d'une période, dans l'ordre.

@@ -6,7 +6,7 @@ import { depuisIso, iso, minuit } from '../../noyau/dates.js';
 import { etapesDe } from '../../noyau/plan.js';
 import { ajouter, seanceEnCours } from '../../session.js';
 import { T } from '../../textes.js';
-import { h, message, panneau } from '../commun/dom.js';
+import { h, message, panneau, picto, PICTOS } from '../commun/dom.js';
 import { elementsTests, mesTests } from '../commun/mesdonnees.js';
 
 /** @typedef {import('../../noyau/modele.js').Element} Element */
@@ -88,4 +88,47 @@ export function prevoirTests(apres) {
       )
     ];
   });
+}
+
+/**
+ * Avant de commencer (1.12) : ce qui va se passer, puis maintenant ou un autre jour.
+ * @param {() => void} apres
+ * @param {(id: string) => void} ouvrirSeance
+ */
+export function avantTests(apres, ouvrirSeance) {
+  const cles = testsDuJour(),
+    l = cles.map(nomLigne),
+    n = cles.filter(k => k !== CLE_AUTO).length;
+  panneau(X.titre, fermer => [
+    h('p', { style: 'margin:0;line-height:1.5' }, h('b', X.nTests(n)), X.guides(l.slice(0, n).join(', '), l.length > n)),
+    h('p.petit', { style: 'margin:0' }, X.avantAide),
+    h(
+      'button.btn',
+      {
+        'data-nom': 'tests-plus-tard',
+        on: {
+          click: () => {
+            fermer();
+            prevoirTests(apres);
+          }
+        }
+      },
+      X.autreJour
+    ),
+    h(
+      'button.btn.principal',
+      {
+        'data-nom': 'tests-maintenant',
+        on: {
+          click: async () => {
+            fermer();
+            const s = await nouvelleJourneeTests();
+            ouvrirSeance(s.id);
+          }
+        }
+      },
+      picto(PICTOS.lancer, { taille: 17, plein: true, trait: 1.5 }),
+      X.maintenant
+    )
+  ]);
 }

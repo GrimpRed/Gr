@@ -1,6 +1,7 @@
 // Montrer une activité, une phase, une source ou un cycle de la même façon partout : couleur, initiale, pastille, bande des
 // phases.
 
+import { seul } from '../../noyau/memejour.js';
 import * as AC from '../../noyau/activites.js';
 import { date, jourMois } from '../../noyau/dates.js';
 import { lire } from '../../noyau/modele.js';
@@ -20,6 +21,7 @@ export const majuscule = t => t.slice(0, 1).toUpperCase() + t.slice(1);
 
 /** La classe de couleur : celle de base, ou « perso » et sa couleur. @param {string} cle */
 export function classeAct(cle) {
+  cle = seul(cle);
   if (cle in T.seance.activites) return cle;
   const e = coffre.trouver(cle);
   return `perso c-${AC.couleurValide(e ? lire(e, 'couleur', '') : '')}`;

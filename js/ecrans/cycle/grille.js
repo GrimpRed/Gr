@@ -1,6 +1,9 @@
 // La grille « semaine × jour » (Gᴿ 1.9, PR19) : encoder le programme d'un coach d'un coup d'œil. Une ligne par semaine, une colonne par
 // jour ; un toucher sur une case montre ses séances dessous ; un toucher sur « S2 » recopie cette semaine sur les suivantes.
 
+import { JOURS } from './jours.js';
+import { momentEcrit } from './memejour.js';
+import { cleLibre, momentDuCycle, MOMENTS, ordreMoment, seul } from '../../noyau/memejour.js';
 import { jourMois, plusJours } from '../../noyau/dates.js';
 import * as G from '../../noyau/grille.js';
 import { etapesDe, gabaritDe } from '../../noyau/plan.js';
@@ -16,10 +19,33 @@ const X = T.grille;
 
 const LETTRES = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
-const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-
 /** La case regardée, gardée tant que l'app tourne. */
 const vu = { w: 0, j: 0, b: /** @type {Brouillon|null} */ (null) };
+
+/** Matin, après-midi ou soir ; toucher de nouveau l'enlève. @param {{moment: string}} v @param {() => void} dessiner */
+const quand = (v, dessiner) => [
+  h('span.etiquette', X.quand),
+  h(
+    'div.segments',
+    { role: 'group', 'aria-label': X.quand, 'data-nom': 'moment' },
+    ...MOMENTS.map(k =>
+      h(
+        'button',
+        {
+          'aria-pressed': String(v.moment === k),
+          'data-moment': k,
+          on: {
+            click: () => {
+              v.moment = v.moment === k ? '' : k;
+              dessiner();
+            }
+          }
+        },
+        T.prevue.moments[k]
+      )
+    )
+  )
+];
 
 /**
  * @param {HTMLElement} racine
@@ -38,19 +64,15 @@ export function ecranGrille(racine, b, o) {
       ici();
     },
     { w, j } = vu;
-  const du = G.duJour(b, w, j);
+  const momentDe = (/** @type {string} */ cle) => gabaritDe(b, w, j, cle).moment ?? momentDuCycle(b, j, cle),
+    du = G.duJour(b, w, j).sort((p, q) => ordreMoment(momentDe(p)) - ordreMoment(momentDe(q)));
 
   /** @param {string} [act] la séance à changer ; sans elle, une nouvelle */
   const editer = (act = '') => {
     const g = act ? gabaritDe(b, w, j, act) : { titre: '', etapes: [] },
-      libres = activitesProposees([act])
-        .map(a => a.cle)
-        .filter(a => a === act || !du.includes(a));
-    if (!libres.length) {
-      message(X.pleine);
-      return;
-    }
-    const v = { act: act || libres[0], duree: Number(g.duree ?? 0) };
+      libres = activitesProposees([seul(act)]).map(a => a.cle);
+    const plusieurs = du.length > 1 || (!act && du.length > 0);
+    const v = { act: act || libres.find(a => !du.includes(a)) || libres[0], duree: Number(g.duree ?? 0), moment: act ? momentDe(act) : '' };
     panneau(`${X.semaine(w + 1)} · ${JOURS[j]}`, fermer => {
       const titre = /** @type {HTMLInputElement} */ (
           h('input.texte', { type: 'text', maxlength: 80, value: g.titre ?? '', 'aria-label': X.titre })
@@ -66,17 +88,14 @@ export function ecranGrille(racine, b, o) {
       const d = () =>
         zone.replaceChildren(
           choixActivite(
-            v.act,
+            seul(v.act),
             a => {
-              if (a !== act && du.includes(a)) {
-                message(X.deja(nomAct(a)));
-                return;
-              }
               v.act = a;
               d();
             },
             T.prevue.activite
           ),
+          ...(plusieurs ? quand(v, d) : []),
           h(
             'div.lignes',
             h(
@@ -134,17 +153,20 @@ export function ecranGrille(racine, b, o) {
                   .filter(Boolean)
                   .slice(0, 30);
                 fermer();
+                // la même activité garde sa clé ; une autre, ou une séance de plus, prend la première libre
+                const cle = act && seul(v.act) === seul(act) ? act : cleLibre(du, seul(v.act));
                 G.ecrire(
                   b,
                   w,
                   j,
-                  v.act,
+                  cle,
                   {
                     ...g,
                     titre: titre.value.trim(),
                     consigne: consigne.value.trim(),
                     etapes: lignes,
                     duree: v.duree,
+                    ...(v.moment || (act && momentDe(act)) ? { moment: v.moment } : {}),
                     ...(lignes.join('\n') === etapesDe(g).join('\n') ? {} : { parties: [] })
                   },
                   act
@@ -242,7 +264,7 @@ export function ecranGrille(racine, b, o) {
                   {
                     'aria-pressed': String(k === w && q === j),
                     'data-case': `${k}|${q}`,
-                    'aria-label': `${X.semaine(k + 1)}, ${JOURS[q]} : ${l.map(nomAct).join(', ') || X.repos}`,
+                    'aria-label': `${X.semaine(k + 1)}, ${JOURS[q]} : ${l.map(a => nomAct(seul(a))).join(', ') || X.repos}`,
                     on: {
                       click: () => {
                         vu.w = k;
@@ -251,7 +273,7 @@ export function ecranGrille(racine, b, o) {
                       }
                     }
                   },
-                  ...l.slice(0, 2).map(a => lettreAct(a)),
+                  ...l.slice(0, 2).map(a => lettreAct(seul(a))),
                   l.length > 2 && h('span.petit', `+${l.length - 2}`)
                 );
               })
@@ -271,11 +293,20 @@ export function ecranGrille(racine, b, o) {
                   return h(
                     'button.ligne',
                     { 'data-seance-grille': a, on: { click: () => editer(a) } },
-                    lettreAct(a),
+                    lettreAct(seul(a)),
                     h(
                       'span.lib',
-                      h('b', g.titre || nomAct(a)),
-                      h('span.petit', [g.duree ? P.environ(g.duree) : '', T.cycle.nEtapes(etapesDe(g).length)].filter(Boolean).join(' · '))
+                      h('b', g.titre || nomAct(seul(a))),
+                      h(
+                        'span.petit',
+                        [
+                          momentEcrit({ moments: { [`${j}|${a}`]: momentDe(a) } }, j, a),
+                          g.duree ? P.environ(g.duree) : '',
+                          T.cycle.nEtapes(etapesDe(g).length)
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')
+                      )
                     ),
                     h('span.fleche', { 'aria-hidden': 'true' }, '›')
                   );

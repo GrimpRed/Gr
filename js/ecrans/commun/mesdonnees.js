@@ -1,6 +1,7 @@
 // Petites pièces partagées par les écrans du plan (0.2) : listes du carnet, source d'un plan
 // (initiale ronde, violet pour un coach, ocre pour moi : Q254.2), dates, pilule d'activité.
 
+import { seul } from '../../noyau/memejour.js';
 import { activites, nomActivite } from '../../mots/activites.js';
 import { lireAffiche } from '../../noyau/affichage.js';
 import { bornes, horizonDe, lireDurees } from '../../noyau/cap.js';
@@ -44,7 +45,7 @@ export const monEntrainement = () => String(lire(monProfil() ?? /** @type {any} 
 export const mesDeparts = () => departsDe(monProfil());
 
 /** Nom d'une activité, de base ou à soi. @param {string} a */
-export const nomAct = a => nomActivite(a, coffre.trouver);
+export const nomAct = a => nomActivite(seul(a), coffre.trouver);
 
 /** Calculées une fois tant que le coffre ne change pas. */
 let garde = { rev: -1, carnet: '', l: /** @type {Activite[]} */ ([]) };
@@ -57,7 +58,7 @@ export function mesActivites() {
 }
 
 /** @param {string} cle */
-export const activiteDe = cle => mesActivites().find(a => a.cle === cle);
+export const activiteDe = cle => mesActivites().find(a => a.cle === seul(cle));
 
 /** Celles qu'on propose : pas les masquées, sauf celles déjà choisies. @param {string[]} [avec] */
 export const activitesProposees = (avec = []) => mesActivites().filter(a => !a.masquee || avec.includes(a.cle));

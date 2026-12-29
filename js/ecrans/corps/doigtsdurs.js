@@ -1,4 +1,4 @@
-// Les jours durs pour les doigts (Gᴿ 1.9, PR11) : une carte dans Data › Corps, son détail semaine par semaine, et une phrase dans
+// Les jours durs pour les doigts (Gᴿ 1.9, PR11) : une carte dans Profil › Corps, son détail semaine par semaine, et une phrase dans
 // Plan quand c'est nettement plus que d'habitude. Rien à saisir. Le suivi des suspensions reste à part (ecrans/doigts.js).
 
 import { date, jourMois, lundi } from '../../noyau/dates.js';

@@ -1,4 +1,4 @@
-// Data › Mes coachs (Gᴿ 1.4, Q242, Q270, Q406 à Q409, toile page 27, Co1 à Co3) : les périodes, trois côte à côte, ce qui
+// Profil › Mes coachs (Gᴿ 1.4, Q242, Q270, Q406 à Q409, toile page 27, Co1 à Co3) : les périodes, trois côte à côte, ce qui
 // fausse la comparaison, et la fiche de chaque coach. Des faits, jamais un verdict. Le ressenti et « Ma note » restent
 // dans l'app : ils n'entrent ni dans un fichier partagé, ni dans le bilan PDF.
 

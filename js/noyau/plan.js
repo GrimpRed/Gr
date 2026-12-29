@@ -25,6 +25,7 @@ import { compte, coteCommune, duree, enPourcent, essaisParRang, lireTaux, SEMAIN
 import { JOUR, jourSemaine, lundi, minuit, plusJours, prochainLundi, semainesEntre } from './dates.js';
 import { INCLINAISONS, rang } from './echelles.js';
 import { cleVoie } from './falaise.js';
+import { lireMoments, momentDuCycle, MOMENTS, ordreMoment, seul } from './memejour.js';
 import { valeurPour } from './mesures.js';
 import { estSupprime, lire } from './modele.js';
 import { enEtapes, lireParties, pourSemaine } from './parties.js';
@@ -34,7 +35,7 @@ import { enEtapes, lireParties, pourSemaine } from './parties.js';
 /** @typedef {(id: string) => Element|undefined} Trouver */
 /** @typedef {'decharge'|'respiration'|'base'|'construction'|'realisation'} Phase */
 /**
- * @typedef {{titre: string, consigne?: string, etapes: string[], planB?: string, duree?: number, parties?: import('./parties.js').Partie[]}} Gabarit
+ * @typedef {{titre: string, consigne?: string, etapes: string[], planB?: string, duree?: number, moment?: string, parties?: import('./parties.js').Partie[]}} Gabarit
  */
 
 /** La raison d'une séance retirée d'une semaine allégée (1.5) : elle ne compte pas comme une séance ratée. */
@@ -72,6 +73,7 @@ export const ALLEGE = 'Semaine allégée';
  * @property {number} semaines
  * @property {Phase[]} phases
  * @property {Record<string, Activite[]>} jours
+ * @property {Record<string, string>} [moments] 1.12 : matin, apresmidi ou soir, par « jour|clé »
  * @property {string} objectif     ce que le cycle sert, en mots
  * @property {string[]} objectifs  0.3 : les objectifs de Cap qu'il sert
  * @property {string} filRouge
@@ -175,12 +177,7 @@ export function prevuesEntre(prevues, de, a) {
 }
 
 /** 1.9 (PR10) : matin, après-midi, soir ; pas dit : après ceux qui le disent. */
-export const MOMENTS = /** @type {const} */ (['matin', 'apresmidi', 'soir']);
-
-const rangMoment = (/** @type {Element} */ p) => {
-  const i = MOMENTS.indexOf(/** @type {any} */ (lire(p, 'moment', '')));
-  return i < 0 ? MOMENTS.length : i;
-};
+const rangMoment = (/** @type {Element} */ p) => ordreMoment(lire(p, 'moment', ''));
 
 /** Fin d'un cycle (lundi qui suit sa dernière semaine). @param {Element} c */
 export function finCycle(c) {
@@ -281,6 +278,23 @@ export const jourTestsFin = jours => {
 };
 
 /**
+ * Ce qu'une séance prend de la prévue qu'elle a remplie (1.12, CV1, CV3) : le lien, et ses étapes si elle n'en a pas.
+ * @param {Element} prevue
+ * @param {boolean} [aDesEtapes]
+ * @returns {Record<string, unknown>}
+ */
+export function reprendrePrevue(prevue, aDesEtapes = false) {
+  const parties = /** @type {unknown[]} */ (lire(prevue, 'parties', []));
+  return {
+    prevue: prevue.id,
+    ...(aDesEtapes ? {} : { etapes: etapesDe(prevue), etapesFaites: [], ...(parties.length ? { parties } : {}) })
+  };
+}
+
+/** Le moment du cycle, sauf si la séance de cette semaine a le sien. @param {Gabarit} g @param {string} m @returns {Gabarit} */
+const avecMoment = (g, m) => (g.moment !== undefined || !m ? g : { ...g, moment: m });
+
+/**
  * Les séances prévues d'un brouillon de cycle : une par semaine, jour et activité choisis.
  * @param {Brouillon} b
  * @param {(act: string, phase: string, jour: number) => Gabarit} [defaut]
@@ -295,9 +309,9 @@ export function seancesDuBrouillon(b, defaut) {
         out.push({
           semaine: w,
           jour: plusJours(b.debut, 7 * w + j),
-          activite: act,
+          activite: seul(act),
           cle: cleException(w, j, act),
-          gabarit: pourLaSemaine(gabaritDe(b, w, j, act, defaut), w)
+          gabarit: avecMoment(pourLaSemaine(gabaritDe(b, w, j, act, defaut), w), momentDuCycle(b, j, act))
         });
       }
       if (b.tests?.actif && ((w === 0 && j === b.tests.debut) || (b.semaines > 1 && w === b.semaines - 1 && j === b.tests.fin)))
@@ -313,6 +327,9 @@ export function seancesDuBrouillon(b, defaut) {
   return out;
 }
 
+/** Ce qu'une séance changée à part garde pour elle. */
+const CONTENU = ['titre', 'consigne', 'etapes', 'planB', 'duree', 'parties', 'moment', 'activite', 'source', 'coach'];
+
 /**
  * Ce qu'il faut écrire pour (re)poser les séances prévues d'un cycle (Q51) : on ne touche
  * jamais au passé ni à ce qui est fait ou commencé ; une séance déplacée à la main garde son jour.
@@ -324,7 +341,8 @@ export function seancesDuBrouillon(b, defaut) {
  * @param {(Pick<Brouillon, 'debut'|'semaines'|'phases'|'jours'> & {absentes?: string[]})|null} [avant] 1.5.1 (AU4) : le cycle tel qu'il
  * était ; une séance qu'il demandait
  *   et qui n'existe plus a été supprimée par l'athlète, elle ne revient pas
- * @returns {{creer: Array<Record<string, unknown>>, changer: Array<{el: Element, valeurs: Record<string, unknown>}>, retirer: Element[]}}
+ * @returns {{creer: Array<Record<string, unknown>>, changer: Array<{el: Element, valeurs: Record<string, unknown>}>,
+ *   retirer: Element[], gardees: Element[]}} gardees : changées à part, leur contenu reste (Q528)
  */
 export function planifier(b, existantes, seances, maintenant = Date.now(), defaut, avant = null) {
   const auj = minuit(maintenant);
@@ -333,6 +351,7 @@ export function planifier(b, existantes, seances, maintenant = Date.now(), defau
   /** @type {Array<Record<string, unknown>>} */ const creer = [];
   /** @type {Array<{el: Element, valeurs: Record<string, unknown>}>} */ const changer = [];
   /** @type {Element[]} */ const retirer = [];
+  /** @type {Element[]} */ const gardees = [];
   const intouchable = (/** @type {Element} */ p) => {
     const s = statut(p, seances, maintenant);
     return s === 'faite' || s === 'en-cours' || Number(lire(p, 'jour', 0)) < auj || Boolean(lire(p, 'allegee', false));
@@ -361,6 +380,7 @@ export function planifier(b, existantes, seances, maintenant = Date.now(), defau
       duree: v.gabarit.duree ?? 0
     };
     const deja = parCle.get(v.cle);
+    if (v.gabarit.moment || (deja && lire(deja, 'moment', ''))) Object.assign(valeurs, { moment: v.gabarit.moment ?? '' });
     // 1.6 : une séance en texte n'a pas de parties ; le champ ne s'écrit que s'il sert, pour ne pas toucher aux autres
     if (v.gabarit.parties?.length || (deja && /** @type {unknown[]} */ (lire(deja, 'parties', [])).length))
       Object.assign(valeurs, { parties: v.gabarit.parties ?? [] });
@@ -371,11 +391,16 @@ export function planifier(b, existantes, seances, maintenant = Date.now(), defau
       const diff = {};
       for (const [k, x] of Object.entries(lire(deja, 'deplacee', false) ? reste : valeurs))
         if (JSON.stringify(lire(deja, k)) !== JSON.stringify(x)) diff[k] = x;
+      // Q528 : une séance changée à part garde son contenu ; seuls son jour et sa semaine suivent le cycle
+      if (lire(deja, 'aPart', false)) {
+        for (const k of CONTENU) delete diff[k];
+        gardees.push(deja);
+      }
       if (Object.keys(diff).length) changer.push({ el: deja, valeurs: diff });
     } else if (v.jour >= auj && !supprimees.has(v.cle)) creer.push(valeurs);
   }
   for (const [cle, p] of parCle) if (!vues.has(cle) && !intouchable(p)) retirer.push(p);
-  return { creer, changer, retirer };
+  return { creer, changer, retirer, gardees };
 }
 
 /**
@@ -653,6 +678,7 @@ export function brouillonDe(x, par = {}) {
     exceptions: /** @type {Record<string, Gabarit>} */ (structuredClone(v('exceptions', {}))),
     feux: /** @type {Feu[]} */ (structuredClone(v('feux', []))).map(f => (f.type === 'texte' ? { ...f, fait: false } : f)),
     absentes: [.../** @type {string[]} */ (v('absentes', []))],
+    moments: /** @type {Record<string, string>} */ (structuredClone(v('moments', {}))),
     vides: Boolean(v('vides', false)),
     enParties: Boolean(v('enParties', false)),
     theme: String(v('theme', '')),
@@ -687,6 +713,7 @@ export function modeleDe(b) {
     texteCoach: b.texteCoach,
     ...(b.enParties ? { enParties: true } : {}),
     ...(b.absentes.length ? { absentes: b.absentes } : {}),
+    ...(Object.keys(b.moments ?? {}).length ? { moments: b.moments } : {}),
     ...(b.vides ? { vides: true } : {}),
     ...(b.theme ? { theme: b.theme } : {}),
     ...(b.regle ? { regle: b.regle } : {}),
@@ -735,7 +762,8 @@ export function lireProgramme(texte) {
     .slice(0, semaines)
     .map((/** @type {unknown} */ p) => (PHASES.includes(/** @type {any} */ (p)) ? p : 'base'));
   const recues = lireActivites(d.activites);
-  const connue = (/** @type {unknown} */ a) => typeof a === 'string' && (BASE.includes(/** @type {any} */ (a)) || Object.hasOwn(recues, a));
+  const connue = (/** @type {unknown} */ a) =>
+    typeof a === 'string' && /^[^#]+(#[2-9])?$/.test(a) && (BASE.includes(/** @type {any} */ (seul(a))) || Object.hasOwn(recues, seul(a)));
   /** @type {Record<string, string[]>} */
   const jours = {};
   // 1.9.1 : avec la grille, un jour réunit les activités de toutes les semaines
@@ -748,6 +776,7 @@ export function lireProgramme(texte) {
     etapes: (Array.isArray(g?.etapes) ? g.etapes : []).slice(0, 30).map((/** @type {unknown} */ e) => txt(e, 200)),
     planB: txt(g?.planB, 300),
     duree: Math.max(0, Math.min(600, Math.round(Number(g?.duree) || 0))),
+    ...(MOMENTS.includes(g?.moment) || g?.moment === '' ? { moment: g.moment } : {}),
     ...(lireParties(g?.parties).length ? { parties: lireParties(g.parties) } : {})
   });
   /** @param {any} o */
@@ -755,7 +784,7 @@ export function lireProgramme(texte) {
     Object.fromEntries(
       Object.entries(o && typeof o === 'object' ? o : {})
         .slice(0, 400)
-        .filter(([k]) => /^[a-z0-9]+\|\d\|[a-z]+\d{0,2}$/.test(k) && connue(k.slice(k.lastIndexOf('|') + 1)))
+        .filter(([k]) => /^[a-z0-9]+\|\d\|[a-z]+\d{0,2}(#[2-9])?$/.test(k) && connue(k.slice(k.lastIndexOf('|') + 1)))
         .map(([k, g]) => [k, gab(g)])
     );
   const entier = (/** @type {unknown} */ v, /** @type {number} */ de, /** @type {number} */ a) =>
@@ -810,10 +839,11 @@ export function lireProgramme(texte) {
             .slice(0, 2000)
             .filter(
               (/** @type {unknown} */ k) =>
-                typeof k === 'string' && /^\d{1,2}\|[0-6]\|[a-z]+\d{0,2}$/.test(k) && connue(k.slice(k.lastIndexOf('|') + 1))
+                typeof k === 'string' && /^\d{1,2}\|[0-6]\|[a-z]+\d{0,2}(#[2-9])?$/.test(k) && connue(k.slice(k.lastIndexOf('|') + 1))
             )
         }
       : {}),
+    ...(m.moments && typeof m.moments === 'object' ? { moments: lireMoments(m.moments, connue) } : {}),
     ...(m.theme ? { theme: txt(m.theme, 20) } : {}),
     ...(m.regle ? { regle: { facultatifs: entier(m.regle.facultatifs, 0, 12) } } : {}),
     ...(m.tests?.actif ? { tests: { actif: true, debut: entier(m.tests.debut, 0, 6), fin: entier(m.tests.fin, 0, 6) } } : {}),

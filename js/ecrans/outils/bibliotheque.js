@@ -61,7 +61,12 @@ function ecranRoutines(racine, retour) {
           const r = ROUTINES.filter(x => x.genre === g);
           return section(`biblio:routines:${g}`, lib, String(r.length), () =>
             r.map(x =>
-              h('button.ligne', { on: { click: () => ecrans.ecranRoutine(racine, x.id, ici) } }, h('span.lib', x.nom), h('span.fleche', { 'aria-hidden': 'true' }, '›'))
+              h(
+                'button.ligne',
+                { on: { click: () => ecrans.ecranRoutine(racine, x.id, ici) } },
+                h('span.lib', x.nom),
+                h('span.fleche', { 'aria-hidden': 'true' }, '›')
+              )
             )
           );
         })
@@ -102,17 +107,19 @@ export function ecranBibliotheque(racine, retour, o = {}) {
       ...B.niveaux.map((lib, i) => ({ k: `n:${i + 1}`, lib, n: nb({ niveau: i + 1 }) })),
       { k: 'q', lib: filtre.qualite ? T.capacites.qualites[/** @type {'doigts'} */ (filtre.qualite)] : B.uneQualite }
     ];
-    const choisi = filtre.favori
-      ? 'fav'
-      : filtre.discipline
-        ? `d:${filtre.discipline}`
-        : filtre.niveau
-          ? `n:${filtre.niveau}`
-          : filtre.qualite
-            ? 'q'
-            : filtre.etat
-              ? '-'
-              : '';
+    const choisi = filtre.semaine
+      ? 'sem'
+      : filtre.favori
+        ? 'fav'
+        : filtre.discipline
+          ? `d:${filtre.discipline}`
+          : filtre.niveau
+            ? `n:${filtre.niveau}`
+            : filtre.qualite
+              ? 'q'
+              : filtre.etat
+                ? '-'
+                : '';
     const choisir = (/** @type {string} */ k) => {
       const [t, v] = k.split(':');
       if (k === 'q')
@@ -121,7 +128,18 @@ export function ecranBibliotheque(racine, retour, o = {}) {
           [{ valeurs: QUALITES.map(q => ({ v: q, t: T.capacites.qualites[q] })), choix: filtre.qualite || QUALITES[0] }],
           ([q]) => mettre({ qualite: String(q) })
         );
-      else mettre(k === 'fav' ? { favori: true } : t === 'd' ? { discipline: v } : t === 'n' ? { niveau: Number(v) } : {});
+      else
+        mettre(
+          k === 'sem'
+            ? { semaine: true }
+            : k === 'fav'
+              ? { favori: true }
+              : t === 'd'
+                ? { discipline: v }
+                : t === 'n'
+                  ? { niveau: Number(v) }
+                  : {}
+        );
     };
     const case_ = (/** @type {string} */ k, /** @type {string} */ lib, /** @type {number} */ v) =>
       h(
@@ -135,7 +153,12 @@ export function ecranBibliotheque(racine, retour, o = {}) {
       ...[
         barreFiltres({
           aria: B.filtrer,
-          choix: [{ k: '', lib: T.carnet.tout }, { k: 'fav', lib: `★ ${B.favoris}` }, ...plus],
+          choix: [
+            { k: '', lib: T.carnet.tout },
+            ...[{ k: 'sem', lib: 'Cette semaine', n: nb({ semaine: true }) }],
+            { k: 'fav', lib: `★ ${B.favoris}` },
+            ...plus
+          ],
           choisi,
           choisir
         }),

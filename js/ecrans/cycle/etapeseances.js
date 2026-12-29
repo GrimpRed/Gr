@@ -1,6 +1,7 @@
 // L'étape Séances de l'assistant : une séance pour tout le cycle, pour une phase ou pour une seule semaine, en parties ou en
 // texte.
 
+import { momentDuCycle, ordreMoment, seul } from '../../noyau/memejour.js';
 import { date, plusJours } from '../../noyau/dates.js';
 import { duJour as duJourGrille } from '../../noyau/grille.js';
 import { REPERES } from '../../noyau/modeles.js';
@@ -12,7 +13,9 @@ import { h, panneau } from '../commun/dom.js';
 import { nomAct } from '../commun/mesdonnees.js';
 import { roue } from '../commun/roue.js';
 import { ecrans } from '../registre.js';
-import { JOURS, JOURS3, pourquoi } from './etapesassistant.js';
+import { pourquoi } from './etapesassistant.js';
+import { JOURS, JOURS3 } from './jours.js';
+import { momentEcrit } from './memejour.js';
 import { defautDe, gabaritTests } from './gabarits.js';
 import { partirDe, texteEnParties } from './partirde.js';
 
@@ -32,7 +35,10 @@ const pourTout = (A, j, a) => A.b.seances[PL.cleGabarit(PL.TOUTES, j, a)] ?? A.d
 /** Les séances de la semaine, dans l'ordre. @param {Atelier} A */
 export const lesSeances = A => {
   const l = [];
-  for (let j = 0; j < 7; j++) for (const a of A.b.jours[String(j)] ?? []) l.push({ j, a });
+  for (let j = 0; j < 7; j++) {
+    const ordre = (/** @type {string} */ a) => ordreMoment(momentDuCycle(A.b, j, a));
+    for (const a of (A.b.jours[String(j)] ?? []).slice().sort((x, y) => ordre(x) - ordre(y))) l.push({ j, a });
+  }
   return l;
 };
 
@@ -72,9 +78,11 @@ const ouvrirSeance = (A, j, a, semaine, g) => {
   }
   ecrans.ecranSeanceEnParties(A.racine, {
     titre: g?.titre || depart.titre || nomAct(a),
-    sous: [JOURS[j].toLowerCase(), semaine === undefined ? T.parties.pourTout : T.parties.seuleSemaine(semaine + 1)].join(' · '),
+    sous: [JOURS[j].toLowerCase(), momentEcrit(A.b, j, a), semaine === undefined ? T.parties.pourTout : T.parties.seuleSemaine(semaine + 1)]
+      .filter(Boolean)
+      .join(' · '),
     gabarit: depart,
-    cadre: { act: a, semaines: A.b.semaines, phases: A.b.phases },
+    cadre: { act: seul(a), semaines: A.b.semaines, phases: A.b.phases },
     semaine,
     b: A.b,
     proposee: () =>
@@ -301,6 +309,7 @@ export const etapeSeances = (/** @type {Atelier} */ A) => {
                       'span.petit',
                       [
                         JOURS[j].toLowerCase(),
+                        momentEcrit(A.b, j, a),
                         dureeEcrite(A, g),
                         g.parties?.length ? T.parties.nParties(g.parties.length) : PL.etapesDe(g).length ? T.parties.ecrite : '',
                         ecrite ? '' : T.parties.proposee
@@ -520,7 +529,7 @@ const editerGabarit = (A, w, j, a) => {
           on: {
             click: () => {
               fermer();
-              partirDe(a, A.b, undefined, x => {
+              partirDe(seul(a), A.b, undefined, x => {
                 if (x.parties?.length) {
                   ouvrirSeance(A, j, a, undefined, x);
                   return;

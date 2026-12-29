@@ -14,6 +14,7 @@ import { h, panneau, picto, PICTOS } from '../commun/dom.js';
 import { affiche } from '../commun/mesdonnees.js';
 import { ICO } from '../commun/tuiles.js';
 import { panneauDouleur } from '../seance/douleur.js';
+import { panneauEncoreMal } from './encoremal.js';
 import { batterie, cleDuJour, jourDe, noterJour, panneauForme, rondForme, zoneCote } from './jourcommun.js';
 import { ligneOption, optionsJour, panneauOptions } from './optionsjour.js';
 
@@ -134,73 +135,72 @@ export function panneauNuit(cle, apres) {
   ]);
 }
 
+/** Les douleurs en cours. */
+const enCours = () => douleursActuelles(coffre.liste('douleur').filter(d => d.carnet === monCarnet()));
+
 /**
- * « Mon jour » sur une ligne (1.5.2, R27, Red) : Nuit et Forme, notées d'un toucher ; ⋯ pour la douleur et ce qu'on suit en plus.
+ * « Mon jour » : Nuit, Forme et Douleur côte à côte, le nom dessus, la valeur dessous (1.12) ; ⋯ pour ce qu'on suit en plus.
  * @param {() => void} redessiner
  */
 export function carteMonJour(redessiner) {
-  const cle = cleDuJour();
-  const j = jourDe(cle);
-  const nuit = j ? Number(lire(j, 'nuit', 0)) : 0;
-  const heures = j ? Number(lire(j, 'heures', 0)) : 0;
-  const forme = j ? Number(lire(j, 'forme', 0)) : 0;
-  const case_ = (/** @type {() => void} */ f, /** @type {string} */ aria, /** @type {Array<Node|string|false>} */ ...dedans) =>
-    h('button.case-jour', { 'aria-label': aria, on: { click: f } }, ...dedans);
+  const cle = cleDuJour(),
+    j = jourDe(cle),
+    nuit = j ? Number(lire(j, 'nuit', 0)) : 0,
+    heures = j ? Number(lire(j, 'heures', 0)) : 0,
+    forme = j ? Number(lire(j, 'forme', 0)) : 0,
+    nomForme = forme ? J.formes[/** @type {'1'} */ (String(forme))] : '';
+  const mal = enCours(),
+    max = Math.max(0, ...mal.map(d => Number(lire(d, 'intensite', 0))));
+  /**
+   * @param {string} nom
+   * @param {string} aria
+   * @param {Node} signe
+   * @param {string} lib
+   * @param {string} val vide : « + »
+   * @param {() => void} f
+   */
+  const une = (nom, aria, signe, lib, val, f) =>
+    h(
+      'button.case-jour.deux-lignes',
+      { class: nom === 'douleur-case' && mal.length ? 'a-mal' : '', 'data-nom': nom, 'aria-label': aria, on: { click: f } },
+      h('span.haut-case', signe, lib),
+      h('b', val || '+')
+    );
   return h(
-    'section.mon-jour',
+    'section.mon-jour.trois',
     { 'aria-label': J.titre },
-    case_(
-      () => panneauNuit(cle, redessiner),
+    une(
+      'nuit-jour',
       nuit || heures ? J.nuitNotee(nuit, heures) : J.noterNuit,
-      picto(PICTOS.lune, { taille: 18 }),
-      ...(heures
-        ? [h('b', `${String(heures).replace('.', ',')} h`), nuit > 0 && h('span', `${nuit}/5`)]
-        : nuit
-          ? [h('span', J.nuit), h('b', `${nuit}/5`)]
-          : [h('span', J.nuit), h('b', '+')])
+      picto(PICTOS.lune, { taille: 15 }),
+      J.nuit,
+      [heures ? J.nHeures(heures) : '', nuit ? `${nuit}/5` : ''].filter(Boolean).join(' · '),
+      () => panneauNuit(cle, redessiner)
     ),
-    case_(
-      () => panneauForme(cle, redessiner),
-      forme ? `${J.forme} : ${J.formes[/** @type {'1'} */ (String(forme))]}` : J.noterForme,
-      ...(forme ? [rondForme(forme), h('b', J.formes[/** @type {'1'} */ (String(forme))])] : [batterie(9), h('span', J.forme), h('b', '+')])
+    une('forme-jour', forme ? J.formeDite(nomForme) : J.noterForme, forme ? rondForme(forme) : batterie(9), J.forme, nomForme, () =>
+      panneauForme(cle, redessiner)
+    ),
+    une(
+      'douleur-case',
+      mal.length ? J.douleurDite(String(max)) : T.seance.noterDouleur,
+      picto(ICO.eclair, { taille: 15 }),
+      J.douleur,
+      mal.length ? J.surDix(max) + (mal.length > 1 ? ` · ${mal.length}` : '') : '',
+      () => (mal.length ? panneauMesDouleurs(redessiner) : panneauDouleur('', redessiner))
     ),
     h('button.case-jour.plus', { 'aria-label': J.plus, 'data-nom': 'plus-jour', on: { click: () => panneauPlus(redessiner) } }, '⋯')
   );
 }
 
-/** Le ⋯ de Mon jour : la douleur, puis les options allumées. @param {() => void} redessiner */
+/** Le ⋯ de Mon jour : les options allumées. @param {() => void} redessiner */
 function panneauPlus(redessiner) {
   const cle = cleDuJour();
-  const douleurs = douleursActuelles(coffre.liste('douleur').filter(d => d.carnet === monCarnet()));
   const rouvrir = () => {
     redessiner();
     panneauPlus(redessiner);
   };
   panneau(J.plusTitre, fermer => [
-    h(
-      'div.lignes.options-jour',
-      h(
-        'button.ligne',
-        {
-          'data-nom': 'douleur-jour',
-          'aria-label': T.seance.noterDouleur,
-          on: {
-            click: () => {
-              fermer();
-              panneauDouleur('', redessiner);
-            }
-          }
-        },
-        picto(ICO.eclair, { taille: 20 }),
-        h(
-          'span.lib',
-          J.douleur,
-          douleurs.length > 0 && h('span.petit', douleurs.map(d => `${zoneCote(d)} ${Number(lire(d, 'intensite', 0))}/10`).join(' · '))
-        ),
-        h('span.val', '+')
-      ),
-      ...optionsJour().map(k => ligneOption(k, cle, fermer, rouvrir))
-    ),
+    h('div.lignes.options-jour', ...optionsJour().map(k => ligneOption(k, cle, fermer, rouvrir))),
     h(
       'button.btn',
       {
@@ -213,6 +213,46 @@ function panneauPlus(redessiner) {
         }
       },
       J.choisirOptions
+    )
+  ]);
+}
+
+/** Les douleurs en cours : chacune ouvre « Encore mal ? », ou on en note une autre. @param {() => void} redessiner */
+function panneauMesDouleurs(redessiner) {
+  panneau(J.douleur, fermer => [
+    h(
+      'div.lignes.options-jour',
+      ...enCours().map(d =>
+        h(
+          'button.ligne',
+          {
+            'data-nom': 'une-douleur',
+            on: {
+              click: () => {
+                fermer();
+                panneauEncoreMal(d.id, redessiner);
+              }
+            }
+          },
+          picto(ICO.eclair, { taille: 20 }),
+          h('span.lib', zoneCote(d), h('span.petit', J.encoreMalCourt)),
+          h('span.val', J.surDix(Number(lire(d, 'intensite', 0)))),
+          h('span.fleche', { 'aria-hidden': 'true' }, '›')
+        )
+      )
+    ),
+    h(
+      'button.btn',
+      {
+        'data-nom': 'autre-douleur',
+        on: {
+          click: () => {
+            fermer();
+            panneauDouleur('', redessiner);
+          }
+        }
+      },
+      J.autreDouleur
     )
   ]);
 }

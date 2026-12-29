@@ -1,6 +1,7 @@
 // Le bandeau d'une séance : chrono, pause, repos, minuteur. Une seule minuterie à la fois ; arreterTic l'arrête quand on quitte
 // l'écran.
 
+import { heureCentree } from '../commun/heure.js';
 import { bip, preparerSon, sonVoulu } from '../../adaptateurs/son.js';
 import { vibrer } from '../../adaptateurs/vibrer.js';
 import { chrono, duree, hm } from '../../noyau/calculs.js';
@@ -10,6 +11,7 @@ import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { h, picto, PICTOS } from '../commun/dom.js';
 import { rangee } from '../commun/lumieres.js';
+import { appuiLong } from '../commun/appuilong.js';
 import { ecrans } from '../registre.js';
 import { ticMinuteur } from './intervalles.js';
 import { lancerRepos, panneauRepos, reposParDefaut } from './repos.js';
@@ -110,12 +112,17 @@ export function bande(racine, seance, act, haut, neuf) {
     picto(PICTOS.minuteur, { taille: 20 }),
     affMinuteur
   );
+  // 1.12 (CV15) : un appui long lance le repos tout de suite
+  appuiLong(btnMinuteur, () => {
+    preparerSon();
+    lancer(reposParDefaut(act) * 60_000);
+  });
   const tic = () => {
     const d = duree(seance),
       [heures, min] = hm(d).split(':');
     if (grand.dataset.t !== hm(d)) {
       grand.dataset.t = hm(d);
-      grand.replaceChildren(heures, h('span.deux-points', ':'), min);
+      grand.replaceChildren(heureCentree(`${heures}:${min}`));
       grand.setAttribute('aria-label', X.dureeDite(Number(heures), Number(min)));
     }
     lum?.fait(d / (prevu * 60_000));
@@ -134,7 +141,7 @@ export function bande(racine, seance, act, haut, neuf) {
     repos.classList.toggle('fini', fini);
     motRepos.textContent = fini ? X.reposFini : X.reposMot;
     btnRepos.disabled = fini;
-    affRepos.textContent = fini ? X.aToi : chrono(Math.ceil(reste / 1000) * 1000);
+    affRepos.replaceChildren(fini ? X.aToi : heureCentree(chrono(Math.ceil(reste / 1000) * 1000)));
     fermerRepos.setAttribute('aria-label', fini ? T.fermer : X.reposArreter);
     if (fini) {
       lumRepos.verte();

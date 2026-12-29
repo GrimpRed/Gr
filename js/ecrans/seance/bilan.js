@@ -22,6 +22,7 @@ import { nomPrecis } from '../corps/zones.js';
 import { carteResultats } from '../data/resultatstests.js';
 import { carteJournee, carteStyles, journeeDe } from '../lieux/journeefalaise.js';
 import { carteProposition } from '../lieux/projet.js';
+import { questionBilan } from './rattacher.js';
 import { panneauDouleur } from './douleur.js';
 import { carteEnGros, compteur } from './engros.js';
 import { carteForce } from './force.js';
@@ -283,6 +284,7 @@ export function ecranBilan(racine, id, retour, o = {}) {
       comp && ligneClassement(id),
       lire(seance, 'finAuto', false) &&
         h('div.rappel', { style: 'padding:10px 12px' }, h('span', comp ? T.competition.finAuto : falaise ? T.falaise.finAuto : B.finAuto)),
+      questionBilan(coffre.trouver(id), garderEtRevenir),
       // K3 : l'effort en tête du bilan ; la forme est celle de Mon jour
       h(
         'section.carte',

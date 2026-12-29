@@ -1,35 +1,22 @@
-// Le calendrier du Carnet : la semaine, cinq semaines, et le jour touché.
+// Le calendrier du Journal : une semaine, cinq, ou un mois entier ; les jours où quelque chose est fait. Et le jour vide qu'on touche.
 
 import { date, minuit, plusJours } from '../../noyau/dates.js';
 import { FORME } from '../../noyau/forme.js';
 import { lire } from '../../noyau/modele.js';
 import { T } from '../../textes.js';
-import { classeAct, nomCycle, pointsJour } from '../commun/activite.js';
+import { classeAct, majuscule, nomCycle, pointsJour } from '../commun/activite.js';
 import { h, panneau, picto, PICTOS } from '../commun/dom.js';
 import { mesSeances } from '../commun/mesdonnees.js';
 import { cleDuJour, jourDe, panneauForme } from '../corps/jourcommun.js';
 import { panneauNuit } from '../corps/monjour.js';
-import { phaseDeLaSemaine, titreCal } from '../plan/calendrier.js';
-
-/** @typedef {import('./carnet.js').Filtre} Filtre */
+import { phaseDeLaSemaine, titreCal, titreDeplie } from '../plan/calendrier.js';
+import { vue } from './etatcarnet.js';
+import { auPresent, choisirSemaine, debutMois } from './periode.js';
 
 const C = T.carnet;
 
-/** La page, la semaine la plus récente affichée (décalage depuis celle-ci), le jour choisi et le filtre, gardés tant que l'app tourne. */
-export const N_SEMAINES = 5;
-
-export const vue = {
-  page: /** @type {'journal'|'bilans'} */ ('journal'),
-  decalage: 0,
-  ouvert: false,
-  jour: 0,
-  /** 1.11 (RS32) : arrivé ici depuis un bilan */
-  retour: false,
-  filtre: /** @type {Filtre} */ ('tout')
-};
-
 /**
- * La semaine la plus récente en haut ; « Voir 5 semaines » déplie vers le passé.
+ * La semaine la plus récente en haut ; les flèches vont vers le passé, jamais vers l'avenir.
  * @param {number} l0
  * @param {number} l1
  * @param {number} n
@@ -47,7 +34,13 @@ export function calendrier(l0, l1, n, ici) {
     return h(
       'button.jour-mois',
       {
-        class: [jt === auj ? 'aujourdhui' : '', jt === vue.jour ? 'choisi' : ''].filter(Boolean).join(' '),
+        class: [
+          vue.periode === 'mois' && new Date(jt).getMonth() !== new Date(vue.ref).getMonth() ? 'hors-mois' : '',
+          jt === auj ? 'aujourdhui' : '',
+          jt === vue.jour ? 'choisi' : ''
+        ]
+          .filter(Boolean)
+          .join(' '),
         'data-jour': cleDuJour(jt),
         disabled: jt > auj,
         'aria-pressed': String(jt === vue.jour),
@@ -56,6 +49,7 @@ export function calendrier(l0, l1, n, ici) {
           .join(', '),
         on: {
           click: () => {
+            if (jt === auj) return void auPresent(ici); // toucher aujourd'hui = le bouton « Auj. »
             vue.jour = vue.jour === jt ? 0 : jt;
             ici();
           }
@@ -65,9 +59,16 @@ export function calendrier(l0, l1, n, ici) {
       pointsJour(pts)
     );
   };
+  const mois = vue.periode === 'mois';
   const aller = (/** @type {number} */ d) => () => {
+    if (mois) {
+      Object.assign(vue, { ref: debutMois(vue.ref, d), jour: 0 });
+      ici();
+      return;
+    }
     vue.decalage = Math.min(0, vue.decalage + d * n);
     vue.jour = 0;
+    vue.sem = 0;
     ici();
   };
   return h(
@@ -76,8 +77,17 @@ export function calendrier(l0, l1, n, ici) {
     h(
       'div.tete-mois',
       h('button.fleche-nav', { 'aria-label': C.semainePrecedente, on: { click: aller(-1) } }, '‹'),
-      h('b', titreCal(l0, plusJours(l1, -1))),
-      h('button.fleche-nav', { 'aria-label': C.semaineSuivante, disabled: vue.decalage >= 0, on: { click: aller(1) } }, '›')
+      mois
+        ? h('b', majuscule(date(vue.ref, { month: 'long', year: 'numeric' })))
+        : titreDeplie('deplier-carnet', titreCal(l0, plusJours(l1, -1)), vue.ouvert, () => {
+            vue.ouvert = !vue.ouvert;
+            ici();
+          }),
+      h(
+        'button.fleche-nav',
+        { 'aria-label': C.semaineSuivante, disabled: mois ? debutMois(vue.ref, 1) > auj : vue.decalage >= 0, on: { click: aller(1) } },
+        '›'
+      )
     ),
     h('div.ligne-cal.entete-cal', { 'aria-hidden': 'true' }, h('span'), ...['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => h('span', x))),
     ...Array.from({ length: n }, (_, k) => {
@@ -85,45 +95,25 @@ export function calendrier(l0, l1, n, ici) {
         ph = phaseDeLaSemaine(x);
       return h(
         'div.ligne-cal',
+        { class: vue.periode === 'semaine' && !vue.jour && vue.sem === x ? 'semaine-choisie' : '' },
         h(
-          'span.num-semaine',
-          ph && h('span.num-phase', { class: ph.phase, 'aria-label': `${nomCycle(ph.cycle)}, S${ph.k + 1}` }, `S${ph.k + 1}`)
-        ),
-        ...Array.from({ length: 7 }, (_y, i) => jour(plusJours(x, i)))
-      );
-    }),
-    h(
-      'div.pied-cal',
-      vue.decalage < 0 &&
-        h(
-          'button.btn-texte',
+          'button.num-semaine',
           {
-            'data-nom': 'cette-semaine',
+            disabled: x > auj,
+            'aria-label': T.plan.semaineEntiere(date(x, { day: 'numeric', month: 'long' })),
             on: {
               click: () => {
-                Object.assign(vue, { decalage: 0, jour: 0 });
+                choisirSemaine(x);
                 ici();
               }
             }
           },
-          C.cetteSemaine
+          !ph && h('span.num-phase.hors', T.plan.semCourt),
+          ph && h('span.num-phase', { class: ph.phase, 'aria-label': `${nomCycle(ph.cycle)}, S${ph.k + 1}` }, `S${ph.k + 1}`)
         ),
-      h(
-        'button.btn-texte',
-        {
-          'data-nom': 'deplier-carnet',
-          'aria-expanded': String(vue.ouvert),
-          on: {
-            click: () => {
-              vue.ouvert = !vue.ouvert;
-              ici();
-            }
-          }
-        },
-        vue.ouvert ? T.plan.uneSemaine : T.plan.voirN(N_SEMAINES),
-        picto(PICTOS.chevron, { taille: 16, trait: 2.6, classe: vue.ouvert ? 'retourne' : '' })
-      )
-    )
+        ...Array.from({ length: 7 }, (_y, i) => jour(plusJours(x, i)))
+      );
+    })
   );
 }
 

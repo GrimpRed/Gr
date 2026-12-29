@@ -21,7 +21,7 @@ const F = T.falaise;
 
 // ---------- Les sites ----------
 /**
- * Un site en une ligne (Outils › Mes lieux).
+ * Un site en une ligne (Profil › Mes lieux).
  * @param {HTMLElement} racine
  * @param {Element} s
  * @param {() => void} ici

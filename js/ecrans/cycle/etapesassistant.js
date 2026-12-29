@@ -1,5 +1,8 @@
 // Les premières étapes de l'assistant : départ, objectif, jours, phases. Chacune reçoit l'atelier (Atelier, assistant.js).
 
+import { JOURS } from './jours.js';
+import { cartesJoursPleins, panneauDeuxFois } from './memejour.js';
+import { combien } from '../../noyau/memejour.js';
 import { date, iso, jourMois, lundi, plusJours, prochainLundi } from '../../noyau/dates.js';
 import { semainesNeuves } from '../../noyau/grille.js';
 import { lire } from '../../noyau/modele.js';
@@ -20,10 +23,6 @@ import { choisirTheme } from './theme.js';
 
 /** @typedef {import('../../noyau/plan.js').Brouillon} Brouillon */
 /** @typedef {import('./assistant.js').Atelier} Atelier */
-
-export const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-
-export const JOURS3 = ['Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.', 'Dim.'];
 
 /** Petit « ▸ Pourquoi ? » qui s'ouvre sur place. @param {string} texte */
 export function pourquoi(texte) {
@@ -343,24 +342,32 @@ export const etapeJours = (/** @type {Atelier} */ A) => [
                 {
                   class: classeAct(a),
                   'aria-pressed': String(liste.includes(a)),
-                  'aria-label': `${nom} : ${nomAct(a)}`,
+                  'aria-label': `${nom} : ${nomAct(a)}${combien(liste, a) > 1 ? `, ${C.nFois(combien(liste, a))}` : ''}`,
                   on: {
                     click: () => {
                       const l = A.b.jours[String(j)] ?? [];
-                      A.b.jours[String(j)] = l.includes(a) ? l.filter(x => x !== a) : [...l, a].slice(0, 4);
+                      if (combien(l, a) > 1) {
+                        const d = String(l.filter(x => x.startsWith(`${a}#`)).at(-1)); // la dernière ajoutée part
+                        A.b.jours[String(j)] = l.filter(x => x !== d);
+                        delete A.b.moments?.[`${j}|${d}`];
+                      } else A.b.jours[String(j)] = l.includes(a) ? l.filter(x => x !== a) : [...l, a].slice(0, 4);
                       A.b.roles = rolesDe(A.b.jours, A.b.roles);
                       A.marquer();
                       A.ici();
                     }
                   }
                 },
-                initialeAct(a)
+                initialeAct(a),
+                combien(liste, a) > 1 && h('span.fois', `×${combien(liste, a)}`)
               )
             )
         )
       );
-    })
+    }),
+    PL.seancesParSemaine(A.b.jours) > 0 &&
+      h('button.btn.ajout', { 'data-nom': 'deux-fois', style: 'margin-top:8px', on: { click: () => panneauDeuxFois(A) } }, C.deuxFois)
   ),
+  ...cartesJoursPleins(A),
   h('b', C.parSemaine(PL.seancesParSemaine(A.b.jours))),
   pourquoi(C.pourquoiJours)
 ];

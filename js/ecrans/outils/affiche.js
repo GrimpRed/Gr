@@ -1,4 +1,4 @@
-// Outils › Réglages › « Ce que j'affiche » (Gᴿ 1.5, Q428, toile page 29, Aff1) : éteindre ce dont on ne se sert pas.
+// Profil › Réglages › « Ce que j'affiche » (Gᴿ 1.5, Q428, toile page 29, Aff1) : éteindre ce dont on ne se sert pas.
 // Rien n'est effacé : les données restent, et tout revient en rallumant.
 
 import { DEPART, toutRallumer } from '../../noyau/affichage.js';

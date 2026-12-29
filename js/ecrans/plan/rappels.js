@@ -21,7 +21,7 @@ import { etat as etatSauv, rappelDu, sauvegarder } from '../outils/sauvegarde.js
 import { ecrans } from '../registre.js';
 import { phrases as phrasesReco, propositions } from './recoscommun.js';
 
-/** @typedef {import('./plan.js').Nav} Nav */
+/** @typedef {import('./etatplan.js').Nav} Nav */
 
 /**
  * Ce qui attend une réponse (règle « les rappels ne s'empilent pas ») : une ligne « n à régler ».
@@ -54,7 +54,7 @@ export function rappels(racine, nav) {
     });
   }
   // 1.1 (Q269) : ce qui est « important » dans À surveiller a une ligne ici
-  // 1.5 (Q427) : les douleurs importantes, puis une seule ligne pour la fatigue ou la charge, qui mène à la proposition dans Data › Corps
+  // 1.5 (Q427) : les douleurs importantes, puis une seule ligne pour la fatigue ou la charge, qui mène à la proposition dans Profil › Corps
   // 1.5.1 (AU15) : une seule ligne par douleur
   for (const s of importants.filter(x => x.sujet === 'douleur' && !demandees.some(d => d.id === x.douleur?.id)))
     r.push({ titre: phraseSignal(s), court: titreSignal(s), sous: T.surveiller.titre, f: () => ecrans.ecranSante(racine, nav.revenir) });

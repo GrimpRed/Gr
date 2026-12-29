@@ -7,6 +7,7 @@
 // Une activité de base n'a un élément que si on l'a masquée ou rangée. Une séance, une séance prévue, un cycle et un critère
 // nomment leur activité par sa clé : celle de base, ou l'identifiant de l'élément.
 
+import { rangCle, seul } from './memejour.js';
 import { estSupprime, lire } from './modele.js';
 
 /** @typedef {import('./modele.js').Element} Element */
@@ -96,7 +97,9 @@ export function usages(cle, x) {
   const n = (/** @type {Element[]} */ l) => vivants(l).filter(e => lire(e, 'activite', '') === cle).length;
   const jours = (/** @type {Element[]} */ l) =>
     vivants(l).filter(e =>
-      Object.values(/** @type {Record<string, string[]>} */ (lire(e, 'jours', {}))).some(j => Array.isArray(j) && j.includes(cle))
+      Object.values(/** @type {Record<string, string[]>} */ (lire(e, 'jours', {}))).some(
+        j => Array.isArray(j) && j.some(a => seul(a) === cle)
+      )
     ).length;
   const criteres = vivants(x.objectifs).filter(o =>
     /** @type {any[]} */ (lire(o, 'criteres', [])).some(c => c?.type === 'regularite' && c.activite === cle)
@@ -124,7 +127,7 @@ export function versFichier(m, trouver) {
   const liste = {};
   /** @type {Map<string, string>} */
   const reperes = new Map();
-  for (const cle of new Set(Object.values(m.jours).flat())) {
+  for (const cle of new Set(Object.values(m.jours).flat().map(seul))) {
     if (BASE.includes(/** @type {any} */ (cle)) || reperes.size >= MAX_FICHIER) continue;
     const e = trouver(cle);
     if (e?.type !== 'activite') continue;
@@ -136,11 +139,15 @@ export function versFichier(m, trouver) {
 }
 
 /**
- * Change la clé des activités d'un modèle (jours, séances, exceptions) ; '' retire l'activité.
+ * Change la clé des activités d'un modèle (jours, séances, exceptions, moments) ; '' retire l'activité. « bloc#2 » garde son rang.
  * @template {{jours: Record<string, string[]>, seances: Record<string, any>, exceptions: Record<string, any>}} M
- * @param {M} m @param {(cle: string) => string} f @returns {M}
+ * @param {M} m @param {(cle: string) => string} activite @returns {M}
  */
-export function traduire(m, f) {
+export function traduire(m, activite) {
+  const f = (/** @type {string} */ cle) => {
+    const a = activite(seul(cle));
+    return a && rangCle(cle) > 1 ? `${a}#${rangCle(cle)}` : a;
+  };
   const cles = (/** @type {Record<string, any>} */ o) =>
     Object.fromEntries(
       Object.entries(o).flatMap(([k, g]) => {
@@ -149,7 +156,7 @@ export function traduire(m, f) {
         return a ? [[`${k.slice(0, i)}|${a}`, g]] : [];
       })
     );
-  const absentes = /** @type {any} */ (m).absentes; // 1.9 (PR19)
+  const { absentes, moments } = /** @type {any} */ (m); // 1.9 (PR19), 1.12
   return {
     ...m,
     ...(Array.isArray(absentes)
@@ -161,6 +168,7 @@ export function traduire(m, f) {
           })
         }
       : {}),
+    ...(moments ? { moments: cles(moments) } : {}),
     jours: Object.fromEntries(Object.entries(m.jours).map(([j, l]) => [j, [...new Set(l.map(f).filter(Boolean))]])),
     seances: cles(m.seances),
     exceptions: cles(m.exceptions)

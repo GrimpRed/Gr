@@ -17,6 +17,7 @@ import { proposer } from './ecrans/outils/entrainement.js';
 import { chargerEtat, integrer } from './ecrans/outils/sauvegarde.js';
 import { demanderEnCours } from './ecrans/seance/encours.js';
 import { passagesDe } from './ecrans/seance/passages.js';
+import { suivreRepos } from './ecrans/seance/reposfond.js';
 import { aDemander, finAutomatique, finDe } from './noyau/calculs.js';
 import { DEPARTS } from './noyau/entrainement.js';
 import { nouvelId } from './noyau/ids.js';
@@ -63,11 +64,11 @@ async function ouvrirCarnet() {
   const s = seanceEnCours();
   const fin = s ? finAutomatique(s, passagesDe(s.id)) : null;
   if (s && fin !== null) await changer(s, { ...finDe(s, fin), finAuto: true });
-  afficherPrincipal(racine, 'plan', actions);
-  demanderEnCours(racine, versPlan);
+  afficherPrincipal(racine, 'carnet', actions);
+  demanderEnCours(racine, versJournee);
 }
 
-const versPlan = () => afficherPrincipal(racine, 'plan', actions);
+const versJournee = () => afficherPrincipal(racine, 'carnet', actions);
 
 /** @param {{passkeyARetirer?: boolean}} [o] */
 const lancer = (o = {}) => demarrage(o).catch(panne);
@@ -103,7 +104,7 @@ async function demarrage(o) {
         await ajouter('profil', { prenom, discipline: choixProfil?.discipline ?? 'bloc', entrainement: mode, departs: DEPARTS[mode] });
         const debut = async () => {
           await principal();
-          if (mode === 'coach') proposer(versPlan);
+          if (mode === 'coach') proposer(versJournee);
         }; // 1.9 (PR12)
         // clé de secours proposée tout de suite, jamais bloquante (rappel dans Plan sinon)
         creerCle(racine, { retour: debut, fini: debut, plusTard: debut });
@@ -153,10 +154,15 @@ async function auRetour() {
     actions.verrouiller();
     return;
   }
-  if (question) demanderEnCours(racine, versPlan);
+  if (question) demanderEnCours(racine, versJournee);
   // 1.7.2 (AC5) : arrivé dans un autre fuseau, l'app relit les jours ; un écran où l'on écrit n'est pas redessiné
-  else if (coffre.suivreFuseau() && !ouverte && document.querySelector('nav.onglets') && !document.querySelector('.panneau')) versPlan();
+  else if (coffre.suivreFuseau() && !ouverte && document.querySelector('nav.onglets') && !document.querySelector('.panneau')) versJournee();
 }
+
+// 1.12 (CV7) : le repos sonne sur toutes les pages, tant que le carnet est ouvert
+setInterval(() => {
+  if (coffre.estOuvert()) suivreRepos();
+}, 1000);
 
 // 1.5.1 (AU6) : une écriture refusée se dit, au lieu de ne rien faire
 window.addEventListener('gr-pas-enregistre', () => message(T.pasEnregistre, { long: true }));

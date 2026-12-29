@@ -40,6 +40,7 @@ import { creerCle, revoirCle } from './depart/secours.js';
 import { ficheBloc } from './lieux/bloc.js';
 import { ficheLigne } from './lieux/ficheligne.js';
 import { ecranGrandeVoie } from './lieux/grandevoie.js';
+import { ecranMesLieux } from './lieux/meslieux.js';
 import { ecranModifierSalle } from './lieux/modifiersalle.js';
 import { modifierSite } from './lieux/modifiersite.js';
 import { nouvelleSalle } from './lieux/nouvellesalle.js';
@@ -110,6 +111,7 @@ brancher({
   ficheBloc,
   ficheLigne,
   ecranGrandeVoie,
+  ecranMesLieux,
   ecranModifierSalle,
   modifierSite,
   nouvelleSalle,

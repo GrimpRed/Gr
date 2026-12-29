@@ -1,5 +1,6 @@
 // « Au programme » : les étapes de la séance prévue, à cocher dans l'ordre qu'on veut.
 
+import { boutonChrono } from './chronoetape.js';
 import { lire } from '../../noyau/modele.js';
 import { etapesDe } from '../../noyau/plan.js';
 import { changer } from '../../session.js';
@@ -23,6 +24,8 @@ const X = T.seance;
 export function carteAuProgramme(seance, ouvertParDefaut, redessiner) {
   const etapes = etapesDe(seance);
   if (!etapes.length && !ouvertParDefaut) return null;
+  const act = String(lire(seance, 'activite', '')),
+    consigne = String(lire(coffre.trouver(String(lire(seance, 'prevue', ''))) ?? seance, 'consigne', '')).trim();
   /** @type {number[]} */
   const faites = lire(seance, 'etapesFaites', []);
   const cle = 'prog-' + seance.id;
@@ -35,6 +38,16 @@ export function carteAuProgramme(seance, ouvertParDefaut, redessiner) {
     const e = h(
       'div.ligne-titre-carte',
       h('b', t),
+      consigne &&
+        h(
+          'button.info',
+          {
+            'data-nom': 'consigne',
+            'aria-label': X.consigne,
+            on: { click: () => panneau(X.consigne, () => [h('p', { style: 'margin:0;line-height:1.5;white-space:pre-line' }, consigne)]) }
+          },
+          'ⓘ'
+        ),
       h(
         'button.compte-programme',
         { 'aria-expanded': String(ouvert), 'aria-label': `${t} ${n}`, on: { click: basculer } },
@@ -106,6 +119,7 @@ export function carteAuProgramme(seance, ouvertParDefaut, redessiner) {
           h('span.rond-coche', { 'aria-hidden': 'true' }, faites.includes(i) ? '✓' : '')
         ),
         h('span.lib', e),
+        boutonChrono(e, act, seance.id, redessiner),
         boutonFiche(e, redessiner)
       ),
       faites.includes(i) ? ligneForce(seance, i, e, redessiner) : null

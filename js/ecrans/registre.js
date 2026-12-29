@@ -46,6 +46,7 @@
  *   ficheBloc: typeof import('./lieux/bloc.js').ficheBloc,
  *   ficheLigne: typeof import('./lieux/ficheligne.js').ficheLigne,
  *   ecranGrandeVoie: typeof import('./lieux/grandevoie.js').ecranGrandeVoie,
+ *   ecranMesLieux: typeof import('./lieux/meslieux.js').ecranMesLieux,
  *   ecranModifierSalle: typeof import('./lieux/modifiersalle.js').ecranModifierSalle,
  *   modifierSite: typeof import('./lieux/modifiersite.js').modifierSite,
  *   nouvelleSalle: typeof import('./lieux/nouvellesalle.js').nouvelleSalle,

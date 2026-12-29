@@ -2,6 +2,7 @@
 // Des repères et des phrases, jamais un diagnostic. Tout est donnée de santé (D3) : chiffré, jamais partagé
 // sans l'accord de l'athlète. Un épisode suit une blessure du début au retour, avec ses propres mots.
 
+import { carteMoisParMois } from './douleursmois.js';
 import { date, JOUR, jourMoisAn } from '../../noyau/dates.js';
 import { lire } from '../../noyau/modele.js';
 import { parZone, signalDouleur, suites, suitesEnCours } from '../../noyau/surveiller.js';
@@ -172,6 +173,7 @@ export function ecranSante(racine, retour) {
                 })
               )
         ),
+        carteMoisParMois(ici),
         zones.length > 0 &&
           h(
             'section.carte',

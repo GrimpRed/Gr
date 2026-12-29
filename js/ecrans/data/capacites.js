@@ -13,7 +13,7 @@ import { afficher, h, panneau } from '../commun/dom.js';
 import { radar } from '../commun/graphes.js';
 import { mesExercices, mesMesures, mesPrevues, mesSeances, mesTests, touteLaCarriere } from '../commun/mesdonnees.js';
 import { ecrans } from '../registre.js';
-import { nouvelleJourneeTests, prevoirTests } from './journeetests.js';
+import { avantTests, nouvelleJourneeTests, prevoirTests } from './journeetests.js';
 
 /** @typedef {import('../../noyau/capacites.js').Test} Test */
 
@@ -215,6 +215,7 @@ export function ecranCapacites(racine, retour, ouvrirSeance) {
               'data-nom': 'faire-tests',
               on: {
                 click: async () => {
+                  return avantTests(ici, ouvrirSeance);
                   const s = await nouvelleJourneeTests();
                   ouvrirSeance(s.id);
                 }
@@ -232,7 +233,12 @@ export function ecranCapacites(racine, retour, ouvrirSeance) {
                 h('span.val', date(Number(lire(prochaine, 'jour', 0)), { weekday: 'short', day: 'numeric', month: 'short' })),
                 h('span.fleche', { 'aria-hidden': 'true' }, '›')
               )
-            : h('button.ligne', { on: { click: () => prevoirTests(ici) } }, h('span.lib', C.prevoir), h('span.fleche', { 'aria-hidden': 'true' }, '›')),
+            : h(
+                'button.ligne',
+                { on: { click: () => prevoirTests(ici) } },
+                h('span.lib', C.prevoir),
+                h('span.fleche', { 'aria-hidden': 'true' }, '›')
+              ),
           h(
             'button.ligne',
             { 'data-nom': 'batterie', on: { click: () => ecrans.ecranBatterie(racine, ici) } },

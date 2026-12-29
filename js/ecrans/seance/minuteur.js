@@ -6,6 +6,7 @@
 // réglage du repos entre les passages. Il continue quand on revient à la séance (la bande montre ⏲ et
 // le temps qui reste). Son et vibration : adaptateurs (Safari ne fait pas vibrer l'iPhone).
 
+import { heureCentree } from '../commun/heure.js';
 import { preparerSon } from '../../adaptateurs/son.js';
 import { dureeTotale, etatA, mmss, resumeReglage } from '../../noyau/minuteur.js';
 import { lire } from '../../noyau/modele.js';
@@ -161,7 +162,12 @@ export function ecranMinuteur(racine, retour, o = {}) {
               ici();
             }),
             ligneSon,
-            h('button.ligne', { on: { click: enregistrer } }, h('span.lib', M.enregistrerSous), h('span.fleche', { 'aria-hidden': 'true' }, '›'))
+            h(
+              'button.ligne',
+              { on: { click: enregistrer } },
+              h('span.lib', M.enregistrerSous),
+              h('span.fleche', { 'aria-hidden': 'true' }, '›')
+            )
           )
         : null;
 
@@ -291,7 +297,7 @@ export function ecranMinuteur(racine, retour, o = {}) {
             )
           : h(
               'div.apercu-minuteur',
-              h('b', mode === 'chrono' ? '0:00' : mmss(dureeTotale(S.inter))),
+              h('b', heureCentree(mode === 'chrono' ? '0:00' : mmss(dureeTotale(S.inter)))),
               mode !== 'chrono' &&
                 h(
                   'span.petit',

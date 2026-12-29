@@ -1,20 +1,21 @@
-// Organisation de Gᴿ (D16 modifiée, 1.7, toile page 33) : barre flottante Plan · Carnet · ▶ · Data · Outils.
-// L'app s'ouvre sur Plan, avec « Mon jour » en tête (Q249). ▶ est la seule entrée pour
-// commencer une séance ; pendant une séance, il montre le chrono et y ramène.
-// Cap est une page de Data ; Outils, avant derrière ⋯, est un onglet.
+// Organisation de Gᴿ (1.12, D18) : barre flottante Carnet · Plan · ▶ · Progrès · Profil. L'app s'ouvre sur Carnet, Ma journée. ▶ est la
+// seule entrée pour commencer une séance ; pendant une séance, il montre le chrono (ou le repos qui reste) et y ramène.
 
 import { garderEveille } from '../../adaptateurs/eveil.js';
 import { duree, hm } from '../../noyau/calculs.js';
 import { seanceEnCours } from '../../session.js';
 import { T } from '../../textes.js';
 import { ongletCarnet } from '../carnet/carnet.js';
+import { vue as vueCarnet } from '../carnet/etatcarnet.js';
 import { afficher, changerOnglet, fixerBarre, h, picto, PICTOS } from '../commun/dom.js';
+import { monInitiale } from '../data/carteathlete.js';
 import { ongletData, pageData } from '../data/data.js';
-import { ongletOutils } from '../outils/outils.js';
+import { ongletOutils, vue as vueProfil } from '../outils/outils.js';
 import { ongletPlan } from '../plan/plan.js';
 import { ecrans } from '../registre.js';
+import { reposQuiReste } from '../seance/reposfond.js';
 
-/** @typedef {'plan'|'carnet'|'data'|'outils'} Onglet */
+/** @typedef {'carnet'|'plan'|'data'|'outils'} Onglet */
 
 /** Minuterie du chrono du bouton ▶ (une seule à la fois). */
 let minuterie = 0;
@@ -24,39 +25,59 @@ let minuterie = 0;
  * @param {Onglet} [onglet]
  * @param {{verrouiller: () => void, effacer: () => Promise<void>}} [actions]
  */
-export function afficherPrincipal(racine, onglet = 'plan', actions) {
+export function afficherPrincipal(racine, onglet = 'carnet', actions) {
   const aller = (/** @type {Onglet} */ o) => afficherPrincipal(racine, o, actions);
   const effacer = actions?.effacer ?? (async () => {});
-  const nav = { retour: () => aller(onglet), bilan: (/** @type {string} */ id) => ecrans.ecranBilan(racine, id, () => aller('carnet')) };
-  const ouvrirSeance = (/** @type {string} */ id) => ecrans.ecranSeance(racine, id, nav);
+  const bilan = (/** @type {string} */ id) => ecrans.ecranBilan(racine, id, () => aller('carnet'));
+  const ouvrirSeance = (/** @type {string} */ id) => ecrans.ecranSeance(racine, id, { retour: () => aller(onglet), bilan });
+  /** Vers un autre onglet, page comprise ; la page s'ouvre en haut. @param {Onglet} o @param {() => void} [page] */
+  const vers =
+    (o, page = () => {}) =>
+    () => {
+      changerOnglet(true);
+      page();
+      aller(o);
+    };
+  const versJour = vers('carnet', () => {
+    vueProfil.retour = false;
+    vueCarnet.page = 'jour';
+  });
 
   /** @type {Record<Onglet, () => HTMLElement[]>} */
   const vues = {
-    plan: () =>
-      ongletPlan(racine, {
-        revenir: () => aller('plan'),
-        carnet: () => {
-          changerOnglet(true);
-          aller('carnet');
-        },
-        corps: () => {
-          changerOnglet(true);
-          pageData('corps');
-          aller('data');
-        },
+    carnet: () =>
+      ongletCarnet(racine, {
+        revenir: () => aller('carnet'),
         ouvrirSeance,
-        bilan: id => ecrans.ecranBilan(racine, id, () => aller('plan')),
-        effacer
+        bilan,
+        moi: vers('outils', () => Object.assign(vueProfil, { page: 'general', retour: false })),
+        corps: vers('outils', () => Object.assign(vueProfil, { page: 'corps', retour: true })),
+        conseils: () => {
+          vers('data', () => pageData('evolution'))();
+          requestAnimationFrame(() =>
+            document.querySelector('[data-nom="conseils"], [data-nom="travailler"]')?.scrollIntoView({ block: 'center' })
+          );
+        },
+        programme: vers('plan'),
+        bilans: vers('data', () => pageData('bilans'))
       }),
-    carnet: () => ongletCarnet(racine, { revenir: () => aller('carnet'), ouvrirSeance }),
-    data: () => ongletData(racine, { revenir: () => aller('data'), effacer, ouvrirSeance }),
-    outils: () => ongletOutils(racine, { revenir: () => aller('outils'), effacer })
+    plan: () => ongletPlan(racine, { revenir: () => aller('plan'), jour: versJour, ouvrirSeance }),
+    data: () =>
+      ongletData(racine, {
+        revenir: () => aller('data'),
+        ouvrirSeance,
+        versMois: m =>
+          vers('carnet', () =>
+            Object.assign(vueCarnet, { page: 'journal', ouvert: false, jour: 0, retour: true, periode: 'mois', ref: m })
+          )()
+      }),
+    outils: () => ongletOutils(racine, { revenir: () => aller('outils'), ouvrirSeance, effacer, jour: versJour })
   };
 
   /** 1.5.3 (R35) : la même barre sous les fiches ; un toucher y ramène à l'onglet, là où on l'avait laissé. @param {boolean} [fiche] */
   const barre = (fiche = false) => {
-    /** @param {Onglet} o @param {string} lib @param {string} ico */
-    const bouton = (o, lib, ico) =>
+    /** @param {Onglet} o @param {string} lib @param {string} ico @param {Node|null} [signe] à la place du dessin */
+    const bouton = (o, lib, ico, signe) =>
       h(
         'button',
         {
@@ -65,26 +86,29 @@ export function afficherPrincipal(racine, onglet = 'plan', actions) {
           on: {
             click: () => {
               changerOnglet(!fiche && o === onglet);
+              vueProfil.retour = false;
               aller(o);
             }
           }
         },
-        h('span.pastille', picto(ico, { taille: 20, trait: 2.2 })),
+        h('span.pastille', signe ?? picto(ico, { taille: 20, trait: 2.2 })),
         lib
       );
 
     const enCours = seanceEnCours();
     if (!enCours) garderEveille(false); // Q148 : l'écran allumé, seulement pendant une séance
     clearInterval(minuterie);
-    const chrono = enCours ? h('span.chrono-mini', hm(duree(enCours))) : null;
-    if (enCours && chrono)
-      minuterie = window.setInterval(() => {
-        if (!chrono.isConnected) {
-          clearInterval(minuterie);
-          return;
-        }
-        chrono.textContent = hm(duree(enCours));
-      }, 15000);
+    const chrono = h('span.chrono-mini');
+    // 1.12 (CV7) : pendant un repos, ce qui reste ; sinon la durée de la séance
+    const direChrono = (/** @type {import('../../noyau/modele.js').Element} */ s) => {
+      const r = reposQuiReste(s.id);
+      chrono.classList.toggle('repos-mini', Boolean(r));
+      chrono.replaceChildren(...(r === 'fini' ? [T.seance.aToi] : r ? [r, h('small', T.seance.reposRond)] : [hm(duree(s))]));
+    };
+    if (enCours) {
+      direChrono(enCours);
+      minuterie = window.setInterval(() => (chrono.isConnected ? direChrono(enCours) : clearInterval(minuterie)), 1000);
+    }
     const centre = h(
       'button.bouton-grimper',
       {
@@ -106,11 +130,12 @@ export function afficherPrincipal(racine, onglet = 'plan', actions) {
     return h(
       'nav.onglets',
       { 'aria-label': T.onglets.titre },
-      bouton('plan', T.onglets.plan, PICTOS.plan),
       bouton('carnet', T.onglets.carnet, PICTOS.carnet),
+      bouton('plan', T.onglets.plan, PICTOS.plan),
       h('span.place-centre', centre),
-      bouton('data', T.onglets.data, PICTOS.moi),
-      bouton('outils', T.onglets.outils, PICTOS.outils)
+      bouton('data', T.onglets.data, PICTOS.progres),
+      // 1.12 : Profil porte mon initiale sur ma couleur, jamais ma photo
+      bouton('outils', T.onglets.outils, PICTOS.moi, monInitiale())
     );
   };
 

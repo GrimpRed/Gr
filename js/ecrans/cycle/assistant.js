@@ -260,6 +260,7 @@ export function assistant(racine, retour, o = {}) {
       seances: b.seances,
       exceptions: b.exceptions,
       feux: b.feux,
+      ...(Object.keys(b.moments ?? {}).length || (garde && lire(garde, 'moments', null)) ? { moments: b.moments } : {}),
       aConstruire: false,
       ...(b.enParties
         ? {
@@ -274,9 +275,11 @@ export function assistant(racine, retour, o = {}) {
       ...(b.tests.actif || (garde && lire(garde, 'tests', null)) ? { tests: b.tests } : {})
     };
     // 1.7.2 (AC11) : le cycle et ses séances ensemble, ou rien
+    let gardees = 0;
     await ensemble(async () => {
       const c = existant ? await changer(existant, champs) : await ajouter('cycle', { ...champs, termine: 0 });
       const r = PL.planifier(b, existant ? prevuesDu(c) : [], mesSeances(), Date.now(), defaut(), avant);
+      gardees = r.gardees.length;
       // 1.5.3 (R38) : un cycle terminé qu'on corrige ne reprend pas ses séances ; « Rouvrir le cycle » les fait revenir
       if (!Number(lire(c, 'termine', 0))) for (const v of r.creer) await ajouter('prevue', { ...v, cycle: c.id });
       for (const x of r.changer) await changer(coffre.trouver(x.el.id) ?? x.el, x.valeurs);
@@ -285,7 +288,7 @@ export function assistant(racine, retour, o = {}) {
     });
     await o.apres?.();
     await oublier();
-    message(existant ? C.modifie : C.cree);
+    message(existant ? [C.modifie, gardees ? C.aPartMessage(gardees) : ''].filter(Boolean).join(' ') : C.cree);
     retour();
   };
 

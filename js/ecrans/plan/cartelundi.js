@@ -15,7 +15,7 @@ import { jourDe, lundiDuMoment, nomJour } from './recoscommun.js';
 const X = T.recos;
 
 /**
- * Le point du lundi, en tête de Plan › Semaine (Rec4).
+ * Le point du lundi, dans Ma journée (Rec4).
  * @param {HTMLElement} _racine
  * @param {() => void} revenir
  * @returns {HTMLElement|null}
@@ -115,26 +115,11 @@ export function carteLundi(_racine, revenir) {
         )
   ];
   if (a) return h('section.carte', { 'data-nom': 'lundi', style: 'gap:8px' }, ...corps(() => {}));
-  // 1.5.1 (N4) : rien à proposer, une ligne suffit ; un toucher ouvre le détail
-  const bien = x.sur > 0 && x.faitesPrevues / x.sur >= 2 / 3;
+  // 1.5.1 (N4) : rien à proposer, une ligne suffit ; un toucher ouvre le détail. 1.12 : dans la carte d'aujourd'hui
   return h(
-    'button.carte-lien.ligne-point',
+    'button.ligne-semaine-passee',
     { 'data-nom': 'lundi', on: { click: () => panneau(L.titre, corps) } },
-    h(
-      'span.corps',
-      h('b', L.titre),
-      h(
-        'span.petit',
-        [
-          x.sur ? L.seancesSur(x.faitesPrevues, x.sur) : L.nSeances(x.faites),
-          x.effort ? L.effortDe(un(x.effort)) : '',
-          x.forme ? T.jour.formes[/** @type {'1'} */ (String(x.forme))].toLowerCase() : ''
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      )
-    ),
-    x.sur > 0 && h('span.mot', { class: bien ? 'hausse' : 'gris' }, bien ? L.bienSuivi : L.enPartie),
+    h('span.lib', h('b', L.semainePassee), ' ', x.sur ? L.seancesSur(x.faitesPrevues, x.sur) : L.nSeances(x.faites)),
     h('span.fleche', { 'aria-hidden': 'true' }, '›')
   );
 }

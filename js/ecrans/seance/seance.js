@@ -32,9 +32,11 @@ import { blocsDe, echelleDe } from '../lieux/sallecommun.js';
 import { ecrans } from '../registre.js';
 import { carteAuProgramme } from './auprogramme.js';
 import { arreterTic, bande } from './bande.js';
+import { CAUSES, troisCauses } from '../../noyau/causes.js';
 import { coteSansBloc, groupe, marque } from './blocsseance.js';
 import { panneauDouleur } from './douleur.js';
 import { panneauEnGros } from './engros.js';
+import { tuilesDuFil } from './fil.js';
 import { menuSeance, plus } from './menuseance.js';
 import { grouper, passagesDe, passagesDuBloc } from './passages.js';
 import { arreterComptes } from './programmeseance.js';
@@ -45,7 +47,6 @@ import { reposAuto, reposParDefaut } from './repos.js';
 
 const X = T.seance;
 
-
 /** L'inclinaison d'un pan tant qu'on n'a rien choisi. */
 const PENTE = 40;
 
@@ -54,7 +55,7 @@ const PENTE = 40;
  * @param {HTMLElement} racine
  * @param {string} id
  * @param {{retour: () => void, bilan: (id: string) => void}} nav
- * @param {{choisi?: string, cote?: string, ressenti?: string, filtre?: string, jusquou?: string}} [vue]
+ * @param {Vue} [vue]
  */
 export function ecranSeance(racine, id, nav, vue = {}) {
   arreterTic();
@@ -151,7 +152,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
     } // Q258 : le repos part seul
     const bl = vue.choisi ? coffre.trouver(vue.choisi) : undefined;
     // 1.9 (PR5) : jusqu'où, si le nombre de mouvements est dit
-    ici(r === 'ok' ? { ressenti: p.id } : r === 'echec' && bl && totalDe(bl) ? { jusquou: p.id } : {});
+    ici(r === 'ok' ? { ressenti: p.id } : r === 'echec' && bl && totalDe(bl) ? { jusquou: p.id } : r === 'echec' ? { cause: p.id } : {});
   };
   const annulerDernier = async () => {
     const d = unParUn[unParUn.length - 1];
@@ -248,11 +249,11 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   const fil = h(
     'div.fil',
     { 'aria-label': X.fil },
-    !unParUn.length && h('span.petit', X.filVide),
-    ...unParUn
-      .slice(-8)
-      .reverse()
-      .map(p => {
+    !ps.length && h('span.petit', X.filVide),
+    ...tuilesDuFil(
+      ps,
+      id,
+      p => {
         // Q31 : le plus récent à gauche, à côté du compteur
         const b = coffre.trouver(String(lire(p, 'bloc', '')));
         const c = teinte(String(b ? lire(b, 'couleur', 'blanc') : 'blanc'), String(b ? lire(b, 'nuance', '') : ''));
@@ -267,7 +268,9 @@ export function ecranSeance(racine, id, nav, vue = {}) {
           court(String(b ? lire(b, 'niveau', '') : lire(p, 'cote', ''))),
           h('span.point', { class: r }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗')
         );
-      }),
+      },
+      () => ici({})
+    ),
     h('span', { style: 'flex:1' }),
     unParUn.length > 0 &&
       h(
@@ -289,6 +292,14 @@ export function ecranSeance(racine, id, nav, vue = {}) {
   if (choisi || vue.cote) {
     const tous = choisi ? essaisDe(choisi) : [];
     const ech = tous.filter(p => lire(p, 'resultat') === 'echec').length;
+    // B38 (1.12) : un bloc déjà réussi n'est pas « jamais tenté »
+    const dejaDit = !choisi
+      ? X.coteSeule
+      : ech
+        ? X.dejaEchecs(ech)
+        : tous.length
+          ? T.projet.nEssais(tous.length, tous.length)
+          : X.jamaisTente(act);
     const c = teinte(String(choisi ? lire(choisi, 'couleur', 'blanc') : 'blanc'), String(choisi ? lire(choisi, 'nuance', '') : ''));
     bas = h(
       'div.bas.panneau-noter',
@@ -305,7 +316,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
           'span',
           { style: 'flex:1;display:flex;flex-direction:column;line-height:1.2' },
           h('b', choisi ? nomDuBloc(choisi) : X.sansBloc(String(vue.cote))),
-          h('span.petit', choisi ? (ech ? X.dejaEchecs(ech) : X.jamaisTente(act)) : X.coteSeule)
+          h('span.petit', dejaDit)
         ),
         fermerRond(() => ici({}))
       ),
@@ -340,7 +351,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
           0,
           async k => {
             await changer(p, { pointHaut: k });
-            ici({});
+            ici({ cause: p.id });
           },
           Math.max(0, ...passagesDuBloc(bl.id).map(x => Number(lire(x, 'pointHaut', 0)) || 0))
         ),
@@ -349,6 +360,43 @@ export function ecranSeance(racine, id, nav, vue = {}) {
     setTimeout(() => {
       if (barre.isConnected) ici({});
     }, 5000);
+  } else if (vue.cause && coffre.trouver(vue.cause)) {
+    // 1.12 (CV4) : pourquoi ? les trois causes les plus fréquentes, qui ne bougent pas pendant la séance, puis « Plus »
+    const p = /** @type {Element} */ (coffre.trouver(vue.cause)),
+      debut = Number(lire(seance, 'debut', 0)),
+      barre = h('div.barre', h('span'));
+    const l = vue.toutes ? CAUSES : troisCauses(mesPassages.filter(x => Number(lire(x, 'heure', 0)) < debut));
+    bas = h(
+      'div.bas.panneau-noter',
+      { role: 'region', 'aria-label': T.bilan.pourquoi, 'data-nom': 'cause' },
+      b.repos,
+      h('div.tete-panneau', h('b', T.bilan.pourquoi), h('span.petit', X.facultatif), vue.toutes && fermerRond(() => ici({}))),
+      h(
+        'div.rangee.causes',
+        ...l.map(k =>
+          h(
+            'button.btn.moyen',
+            {
+              'data-cause': k,
+              on: {
+                click: async () => {
+                  await changer(p, { cause: k });
+                  ici({});
+                }
+              }
+            },
+            T.bilan.causes[/** @type {'pieds'} */ (k)]
+          )
+        ),
+        !vue.toutes &&
+          h('button.btn.moyen', { 'data-nom': 'plus-causes', on: { click: () => ici({ cause: p.id, toutes: true }) } }, T.bilan.plusCauses)
+      ),
+      !vue.toutes && barre
+    );
+    if (!vue.toutes)
+      setTimeout(() => {
+        if (barre.isConnected) ici({});
+      }, 5000);
   } else if (vue.ressenti) {
     const p = coffre.trouver(vue.ressenti),
       barre = h('div.barre', h('span'));
@@ -540,18 +588,22 @@ export function ecranSeance(racine, id, nav, vue = {}) {
 }
 
 /**
+ * Ce que montre le bas de l'écran.
+ * @typedef {{choisi?: string, cote?: string, ressenti?: string, filtre?: string, jusquou?: string, cause?: string, toutes?: boolean}} Vue
+ */
+
+/**
  * Une séance ouverte : son lieu, ses blocs, ses passages, et les gestes de l'écran.
  * @typedef {{
  *   nav: { retour: () => void; bilan: (id: string) => void; },
- *   vue: {choisi?: string, cote?: string, ressenti?: string, filtre?: string, jusquou?: string},
+ *   vue: Vue,
  *   seance: Element,
  *   act: string,
  *   grimpe: boolean,
  *   salle: import('../../noyau/modele.js').Element | undefined,
  *   echelle: import('../../noyau/echelles.js').Niveau[],
  *   ps: import('../../noyau/modele.js').Element[],
- * ici: (v?: { choisi?: string | undefined; cote?: string | undefined; ressenti?: string | undefined; filtre?: string | undefined;
- * jusquou?: string | undefined; }) => void,
+ *   ici: (v?: Vue) => void,
  *   b: { el: HTMLElement; repos: HTMLElement; lancer: (ms: number) => void; arreter: () => void; arreterTic: () => void; },
  *   etoiles: Set<string>,
  *   essaisDe: (b: import('../../noyau/modele.js').Element) => import('../../noyau/modele.js').Element[],

@@ -1,5 +1,6 @@
 // Les pièces du bilan : passages à préciser, effort, ce que j'ai appris, heures et activité à corriger.
 
+import { CAUSES } from '../../noyau/causes.js';
 import { estGrimpe } from '../../noyau/activites.js';
 import { deplacerSeance, finDe, SEANCE_MAX_MS } from '../../noyau/calculs.js';
 import { depuisIso, iso, plusJours } from '../../noyau/dates.js';
@@ -138,27 +139,23 @@ export const changerActivite = O =>
     )
   ]);
 
-/** @param {BilanOuvert} O @param {Element} p */
-export const lignePassage = (O, p) => {
-  const ok = lire(p, 'resultat') === 'ok';
-  const b = coffre.trouver(String(lire(p, 'bloc', '')));
-  const c = couleurDe(b);
-  const choix = ok ? T.seance.ressentis : B.causes;
-  const cible = ok ? O.etat.ressentis : O.etat.causes;
-  const groupe = h('div.rangee', { role: 'group', 'aria-label': ok ? B.aisance : B.cause, style: 'gap:6px' });
+/** L'aisance d'un passage réussi : trois boutons. @param {BilanOuvert} O @param {string} id */
+function choixAisance(O, id) {
+  const cible = O.etat.ressentis,
+    groupe = h('div.rangee', { role: 'group', 'aria-label': B.aisance, style: 'gap:6px' });
   groupe.append(
-    ...Object.entries(choix).map(([k, lib]) =>
+    ...Object.entries(T.seance.ressentis).map(([k, lib]) =>
       h(
         'button.boite',
         {
-          'aria-pressed': String(cible[p.id] === k),
+          'aria-pressed': String(cible[id] === k),
           style: 'flex:none;padding:0 12px;min-height:40px;font-size:calc(13px*var(--t))',
           on: {
             click: (/** @type {Event} */ e) => {
-              cible[p.id] = cible[p.id] === k ? '' : k;
+              cible[id] = cible[id] === k ? '' : k;
               groupe
                 .querySelectorAll('button')
-                .forEach(x => x.setAttribute('aria-pressed', String(x === e.currentTarget && cible[p.id] === k)));
+                .forEach(x => x.setAttribute('aria-pressed', String(x === e.currentTarget && cible[id] === k)));
             }
           }
         },
@@ -166,6 +163,31 @@ export const lignePassage = (O, p) => {
       )
     )
   );
+  return groupe;
+}
+
+/** Pourquoi un essai a raté : une liste (1.12, CV4). @param {BilanOuvert} O @param {string} id */
+const choixCause = (O, id) =>
+  h(
+    'select.choix-liste',
+    {
+      'aria-label': B.cause,
+      'data-nom': 'cause-bilan',
+      on: {
+        change: (/** @type {Event} */ e) => {
+          O.etat.causes[id] = /** @type {HTMLSelectElement} */ (e.currentTarget).value;
+        }
+      }
+    },
+    h('option', { value: '' }, B.pourquoiFacultatif),
+    ...CAUSES.map(k => h('option', { value: k, selected: O.etat.causes[id] === k }, B.causes[k]))
+  );
+
+/** @param {BilanOuvert} O @param {Element} p */
+export const lignePassage = (O, p) => {
+  const ok = lire(p, 'resultat') === 'ok';
+  const b = coffre.trouver(String(lire(p, 'bloc', '')));
+  const c = couleurDe(b);
   return h(
     'div',
     { style: 'padding:10px 14px;border-top:1px solid var(--sep);display:flex;flex-direction:column;gap:8px' },
@@ -182,7 +204,7 @@ export const lignePassage = (O, p) => {
       h('span', { style: 'flex:1;font-weight:600' }, b ? nomDuBloc(b) : T.seance.sansBloc(String(lire(p, 'cote', '')))),
       O.styleDe(p) && h('span.pilule-style', O.styleDe(p))
     ),
-    groupe
+    ok ? choixAisance(O, p.id) : choixCause(O, p.id)
   );
 };
 

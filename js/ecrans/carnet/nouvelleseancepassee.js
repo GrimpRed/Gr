@@ -1,5 +1,7 @@
 // Ajouter une séance déjà faite.
 
+import { prevuesDuJour, questionPrevue } from '../seance/rattacher.js';
+import { reprendrePrevue } from '../../noyau/plan.js';
 import { iso, JOUR } from '../../noyau/dates.js';
 import { lire } from '../../noyau/modele.js';
 import { ajouter } from '../../session.js';
@@ -26,7 +28,9 @@ export function nouvelleSeancePassee(racine, retour) {
   const etat2 = {
     activite: visibles.includes('bloc') ? 'bloc' : (visibles[0] ?? 'bloc'),
     salle: coffre.liste('salle')[0]?.id ?? '',
-    assurage: ''
+    assurage: '',
+    /** 1.12 (CV1) : la séance prévue qu'elle remplit ; '' : aucune ; undefined : pas répondu */
+    prevue: /** @type {string|undefined} */ (undefined)
   };
   const champDate = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: iso(hier.getTime()), max: iso(Date.now()) }));
   const champHeure = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'time', value: '18:00' }));
@@ -42,6 +46,14 @@ export function nouvelleSeancePassee(racine, retour) {
   champDuree.addEventListener('input', () => {
     sansDuree.hidden = Number(champDuree.value) > 0;
   }); // 1.7.2 (AC19)
+  const candidates = () => {
+    const [a, m, j] = champDate.value.split('-').map(Number);
+    return a ? prevuesDuJour(etat2.activite, new Date(a, m - 1, j, 12).getTime()) : [];
+  };
+  champDate.addEventListener('change', () => {
+    etat2.prevue = undefined;
+    dessiner();
+  });
   const dessiner = () => {
     const sallesOk = [...coffre.liste('salle').filter(x => disciplinesDe(x).includes(/** @type {any} */ (etat2.activite))), ...mesSites()];
     if (!sallesOk.some(x => x.id === etat2.salle)) etat2.salle = sallesOk[0]?.id ?? '';
@@ -52,6 +64,7 @@ export function nouvelleSeancePassee(racine, retour) {
           etat2.activite,
           a => {
             etat2.activite = a;
+            etat2.prevue = undefined;
             dessiner();
           },
           T.seance.activite
@@ -89,7 +102,11 @@ export function nouvelleSeancePassee(racine, retour) {
               dessiner();
             },
             dehors()
-          )
+          ),
+        questionPrevue(candidates(), etat2.prevue, k => {
+          etat2.prevue = k;
+          dessiner();
+        })
       ].filter(x => x instanceof Node)
     );
   };
@@ -104,7 +121,8 @@ export function nouvelleSeancePassee(racine, retour) {
     const [hh, mm] = (champHeure.value || '18:00').split(':').map(Number);
     const debut = new Date(a, m - 1, j, hh, mm).getTime();
     const min = Math.max(0, Number(champDuree.value) || 0);
-    const grimpe = etat2.activite === 'bloc' || etat2.activite === 'voie';
+    const grimpe = etat2.activite === 'bloc' || etat2.activite === 'voie',
+      prevue = etat2.prevue ? coffre.trouver(etat2.prevue) : undefined;
     const s = await ajouter('seance', {
       activite: etat2.activite,
       salle: grimpe ? etat2.salle : '',
@@ -113,6 +131,7 @@ export function nouvelleSeancePassee(racine, retour) {
       fin: debut + min * 60_000,
       pauses: [],
       ...(etat2.activite === 'voie' ? { assurage: assurage() } : {}),
+      ...(prevue ? reprendrePrevue(prevue) : etat2.prevue === '' ? { pasPrevue: true } : {}),
       bilanFait: false,
       ajoutee: true
     });

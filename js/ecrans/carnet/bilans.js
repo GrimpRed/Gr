@@ -1,9 +1,9 @@
-// Carnet › Bilans : par saison, mois par mois, ou toute la carrière.
+// Progrès › Bilans : par saison, mois par mois, ou toute la carrière.
 
 import { resumer } from '../../mots/souvenirs.js';
 import { periodeAnPasse } from '../../noyau/anpasse.js';
 import { saisonDe, saisonNommee } from '../../noyau/cap.js';
-import { date, iso, JOUR } from '../../noyau/dates.js';
+import { date } from '../../noyau/dates.js';
 import { COMMUNE, rang } from '../../noyau/echelles.js';
 import * as M from '../../noyau/memoire.js';
 import { lire } from '../../noyau/modele.js';
@@ -139,25 +139,29 @@ function carteAnPasse(m, s, r) {
   );
 }
 
+/** Les souvenirs gardés montrés d'abord ; « Tout voir » montre le reste. */
+const GARDES = 6;
+let gardesOuverts = false;
+
 /**
  * « Ce que j'en garde ».
  * @param {HTMLElement} racine
- * @param {Array<{id: string, texte: string, titre: string, t: number}>} l
+ * @param {Array<{id: string, texte: string, titre: string, seance: boolean, t: number}>} l
  * @param {() => void} retour
  */
-const carteGardes = (racine, l, retour) =>
-  l.length > 0 &&
-  h(
+const carteGardes = (racine, l, retour) => {
+  if (!l.length) return null;
+  return h(
     'section.carte',
     { 'data-nom': 'gardes' },
     h('h2', X.ceQueJeGarde),
     ...[...l]
       .reverse()
-      .slice(0, 6)
+      .slice(0, gardesOuverts ? l.length : GARDES)
       .map(g =>
         h(
           'button.ligne-signe',
-          { on: { click: () => ecrans.ficheEntree(racine, g.id, retour) } },
+          { on: { click: () => (g.seance ? ecrans.seancePassee : ecrans.ficheEntree)(racine, g.id, retour) } },
           h(
             'span.lib',
             h('span.garde', `« ${g.texte} »`),
@@ -165,8 +169,23 @@ const carteGardes = (racine, l, retour) =>
           ),
           h('span.fleche', { 'aria-hidden': 'true' }, '›')
         )
+      ),
+    l.length > GARDES &&
+      h(
+        'button.btn',
+        {
+          'data-nom': 'tout-garde',
+          on: {
+            click: () => {
+              gardesOuverts = !gardesOuverts;
+              retour();
+            }
+          }
+        },
+        gardesOuverts ? X.voirMoins : X.toutVoirN(l.length)
       )
   );
+};
 
 /**
  * Le bouton du bilan.
@@ -239,37 +258,6 @@ function carteMoments(racine, titre, l, ici, o) {
   );
 }
 
-/**
- * Les semaines d'un mois, une ligne chacune, la plus récente en haut.
- * @param {number} de
- * @param {number} a
- * @param {(l: number) => void} versSemaine
- */
-function lignesSemaines(de, a, versSemaine) {
-  const m = memoire();
-  return M.semainesDe(de, a).flatMap(l => {
-    const d0 = Math.max(de, l),
-      f = Math.min(a, M.lundiSuivant(l)),
-      r = resumer(m, d0, f);
-    if (M.resumeVide(r)) return [];
-    const j = (/** @type {number} */ t) => {
-        const n = new Date(t).getDate();
-        return n === 1 ? '1er' : String(n);
-      },
-      x = j(d0),
-      y = j(f - JOUR / 2);
-    return [
-      h(
-        'button.ligne-periode',
-        { 'data-semaine': iso(l), on: { click: () => versSemaine(l) } },
-        h('b', x === y ? x : `${x} – ${y}`),
-        h('span.quoi', [X.ligne(r.seances, X.heures(r.temps)), r.moments[0] ? `★ ${r.moments[0].titre}` : ''].filter(Boolean).join(' · ')),
-        h('span.fleche', { 'aria-hidden': 'true' }, '›')
-      )
-    ];
-  });
-}
-
 /** La première chose notée, de toutes les années. */
 function premierInstant() {
   const m = memoire();
@@ -282,14 +270,15 @@ function premierInstant() {
 }
 
 /**
- * La page Bilans du Carnet. @param {HTMLElement} racine @param {{revenir: () => void, versSemaine: (lundi: number) => void}} nav
+ * La page Bilans de Progrès (1.12). @param {HTMLElement} racine @param {{revenir: () => void, versMois: (premier: number) => void}} nav
+ * @returns {Array<Node|false|null>}
  */
 export function pageBilans(racine, nav) {
   const maintenant = Date.now(),
     ouvert = coffre.estToutOuvert(),
     ici = nav.revenir,
     v = vueMemoire;
-  if (!ouvert) touteLaCarriere('.ecran[data-onglet="carnet"]', ici);
+  if (!ouvert) touteLaCarriere('.ecran[data-onglet="data"]', ici);
   const voir = listeVoir(
     'voir-bilans',
     /** @type {const} */ (['saison', 'carriere']).map(k => ({ k, lib: X.voir[k] })),
@@ -355,7 +344,12 @@ export function pageBilans(racine, nav) {
             h('span', X.ligne(c.r.seances, X.heures(c.r.temps))),
             ...pilules(c.r.meilleures.filter(x => !x.falaise).slice(0, 1))
           ),
-          ...lignesSemaines(c.de, Math.min(c.a, maintenant + 1), nav.versSemaine)
+          h(
+            'button.ligne-periode',
+            { 'data-nom': 'vers-journal', on: { click: () => nav.versMois(c.de) } },
+            h('span.quoi', X.voirMois(date(c.de, { month: 'long' }))),
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
+          )
         )
       ),
       carteMoments(racine, T.carnet.momentsForts, r.moments, ici, { day: 'numeric', month: 'long' }),
@@ -387,7 +381,7 @@ export function pageBilans(racine, nav) {
         .then(x => {
           if (x?.carnet === monCarnet() && x.mois === moisDebut && Array.isArray(x.saisons) && !coffre.estToutOuvert()) {
             brouillon = x.saisons;
-            if (document.querySelector('.ecran[data-onglet="carnet"]')) ici();
+            if (document.querySelector('.ecran[data-onglet="data"]')) ici();
           }
         })
         .catch(() => {});
@@ -425,15 +419,13 @@ export function pageBilans(racine, nav) {
       { 'data-nom': 'saison-par-saison' },
       h('h2', X.saisonParSaison),
       colonnes(
-        l
-          .slice(-8)
-          .map(([n, r]) => ({
-            k: String(n),
-            lib: l.length > 4 ? `’${String(n).slice(-2)}` : nomSaison(n),
-            total: r.seances ? String(r.seances) : '',
-            parts: parActivite(r),
-            aria: `${T.plan.saisonDe(nomSaison(n))} : ${X.ligne(r.seances, X.heures(r.temps))}`
-          })),
+        l.slice(-8).map(([n, r]) => ({
+          k: String(n),
+          lib: l.length > 4 ? `’${String(n).slice(-2)}` : nomSaison(n),
+          total: r.seances ? String(r.seances) : '',
+          parts: parActivite(r),
+          aria: `${T.plan.saisonDe(nomSaison(n))} : ${X.ligne(r.seances, X.heures(r.temps))}`
+        })),
         String(c[0]),
         k => {
           v.saisonVue = Number(k);

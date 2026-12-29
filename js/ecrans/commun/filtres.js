@@ -5,7 +5,8 @@ import { T } from '../../textes.js';
 import { h, picto, PICTOS, retenir } from './dom.js';
 
 /** @typedef {{k: string, lib: string, n?: number}} Choix  n : combien d'éléments ce filtre montre */
-/** @typedef {{aria: string, choix: Choix[], choisi: string, choisir: (k: string) => void, nom?: string}} Liste */
+/** @typedef {{aria: string, choix: Choix[], choisi: string, choisir: (k: string) => void, nom?: string, signe?: string, mise?: boolean}} Liste
+ *   signe et mise : pour la liste de droite, un autre dessin, et si elle cache des éléments */
 
 /**
  * Une liste avec son signe. « mise » : autre chose que le premier choix, l'app cache donc des éléments.
@@ -41,7 +42,7 @@ export const barreFiltres = o =>
     'div.barre-filtres',
     { role: 'group', 'aria-label': o.aria },
     liste({ nom: 'plus-filtres', ...o }, 'M3 5h18l-7 8.5V20l-4-2v-4.5z', o.choisi !== (o.choix[0]?.k ?? '')),
-    o.ranger && liste({ nom: 'ranger-blocs', ...o.ranger }, 'M4 6h16M4 12h11M4 18h6', false),
+    o.ranger && liste({ nom: 'ranger-blocs', ...o.ranger }, o.ranger.signe ?? 'M4 6h16M4 12h11M4 18h6', Boolean(o.ranger.mise)),
     o.fin
   );
 

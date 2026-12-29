@@ -5,7 +5,10 @@ import { FAMILLES, ficheCitee, mesFiches, normal, routineCitee } from '../../noy
 import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { h, panneau } from '../commun/dom.js';
-import { mesDeparts, mesExercices } from '../commun/mesdonnees.js';
+import { lundi, plusJours } from '../../noyau/dates.js';
+import { lire } from '../../noyau/modele.js';
+import { etapesDe, prevuesEntre } from '../../noyau/plan.js';
+import { mesDeparts, mesExercices, mesPrevues } from '../commun/mesdonnees.js';
 import { section } from '../commun/tuiles.js';
 import { mesNiveaux } from '../cycle/gabarits.js';
 import { ecrans } from '../registre.js';
@@ -17,7 +20,7 @@ const B = T.biblio;
 const racineApp = () => /** @type {HTMLElement} */ (document.getElementById('app'));
 
 /** Filtres, gardés tant que l'app tourne. */
-export const f0 = () => ({ texte: '', discipline: '', niveau: 0, etat: '', favori: false, qualite: '' });
+export const f0 = () => ({ texte: '', discipline: '', niveau: 0, etat: '', favori: false, qualite: '', semaine: false });
 
 /**
  * Une ligne « exercice ».
@@ -44,6 +47,18 @@ export const ligneFiche = (f, racine, retour, choisir) =>
     h('span.fleche', { 'aria-hidden': 'true' }, '›')
   );
 
+/** 1.12 (CV10) : les fiches citées dans les séances prévues de cette semaine. */
+export function deLaSemaine() {
+  const l = lundi(Date.now()),
+    legere = listeLegere();
+  return new Set(
+    prevuesEntre(mesPrevues(), l, plusJours(l, 7))
+      .filter(p => !lire(p, 'sautee', false))
+      .flatMap(p => etapesDe(p).map(e => ficheCitee(e, legere)?.id))
+      .filter(Boolean)
+  );
+}
+
 /** Les fiches qui passent les filtres. @param {FicheSuivie[]} l @param {ReturnType<typeof f0>} f */
 export const filtrer = (l, f) =>
   l.filter(
@@ -56,6 +71,7 @@ export const filtrer = (l, f) =>
       (!f.niveau || x.niveau === f.niveau) &&
       (!f.etat || x.etat === f.etat || (f.etat === 'essaye' && x.etat === 'reussi')) &&
       (!f.favori || x.favori) &&
+      (!f.semaine || deLaSemaine().has(x.id)) &&
       (!f.qualite || x.qualites.includes(f.qualite))
   );
 

@@ -1,5 +1,6 @@
 // Le minuteur en marche, en très grand.
 
+import { heureCentree } from '../commun/heure.js';
 import { duree as dureeSeance, hm } from '../../noyau/calculs.js';
 import { ecouleMs, mmss } from '../../noyau/minuteur.js';
 import { seanceEnCours } from '../../session.js';
@@ -40,7 +41,7 @@ export function ecranEnMarche(racine, o) {
   const nom = chronoIci ? M.modes.chrono : inter ? S.inter.nom || M.modes.intervalles : S.nomMin || M.modes.minuteur;
   const ecrireTemps = (/** @type {string} */ t) => {
     if (chiffres.textContent === t) return;
-    chiffres.textContent = t;
+    chiffres.replaceChildren(heureCentree(t));
     chiffres.style.setProperty('--l', String(t.length <= 4 ? 2.3 : t.length === 5 ? 2.9 : 4.1));
   };
   /** @type {number|undefined} */

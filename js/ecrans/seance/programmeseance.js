@@ -1,6 +1,7 @@
 // Ce qui était prévu, pendant et après la séance (Gᴿ 1.6, toile page 32, W6 et W7) : les parties d'une séance, ce que l'app
 // compte seule avec les passages notés, ce qu'on coche, et, au bilan, le prévu et le fait côte à côte.
 
+import { boutonChrono } from './chronoetape.js';
 import { lire } from '../../noyau/modele.js';
 import * as PA from '../../noyau/parties.js';
 import { changer } from '../../session.js';
@@ -181,6 +182,7 @@ export function lignesAuProgramme(seance, redessiner) {
                 { 'aria-label': `${X.corriger} : ${t}`, on: { click: () => corriger(seance, k, x, redessiner) } },
                 X.compte(x.fait, x.prevu)
               ),
+            !x.compte && boutonChrono(PA.enEtape(l), String(lire(seance, 'activite', '')), seance.id, redessiner),
             !x.compte && boutonFiche(t, redessiner)
           );
           return x.ok && !x.compte ? [etape, force(k, t)].filter(y => y !== null) : [etape];

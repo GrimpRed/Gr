@@ -3,6 +3,7 @@
 // Des règles écrites ici, rien d'autre : tout reste sur le téléphone, tout se change, rien ne bloque. Aucun DOM ; rien n'est écrit.
 
 import { COMMUNE } from './echelles.js';
+import { seul } from './memejour.js';
 import { exercice, grimper } from './parties.js';
 
 /** @typedef {import('./echelles.js').Discipline} Discipline */
@@ -76,6 +77,17 @@ export const THEMES = {
   temps: { fil: 'Pyramide', bloc: ['Circuit'], voie: ['Grimpe fluide'], renfo: [], souple: [] }
 };
 
+/** Le frein que dit une cause d'échec ; les anciennes causes (1.11 et avant) comptent aussi. */
+const FREIN_DE = /** @type {const} */ ({
+  bras: 'bras',
+  force: 'bras',
+  lecture: 'lecture',
+  technique: 'lecture',
+  endurance: 'repos',
+  tete: 'peur',
+  peur: 'peur'
+});
+
 /**
  * Les freins que montre le carnet, au plus deux : le dévers moins réussi que le reste, puis la cause d'échec la plus notée.
  * @param {{faible: string, causes: Array<[string, number]>, causesAssez: boolean}} x @returns {Frein[]}
@@ -85,9 +97,8 @@ export function freinsVus(x) {
   const out = [];
   if (x.faible === 'devers' || x.faible === 'toit') out.push('devers');
   const c = x.causesAssez ? x.causes[0]?.[0] : '';
-  if (c === 'bras') out.push('bras');
-  else if (c === 'technique') out.push('lecture');
-  else if (c === 'tete') out.push('peur');
+  const f = FREIN_DE[/** @type {keyof typeof FREIN_DE} */ (c)];
+  if (f && !out.includes(f)) out.push(f);
   return out.slice(0, 2);
 }
 
@@ -216,8 +227,9 @@ export function rolesDe(jours, connus = {}) {
   const out = {};
   const grimpe = [];
   for (let j = 0; j < 7; j++)
-    for (const a of jours[String(j)] ?? []) {
-      const k = `${j}|${a}`;
+    for (const cle of jours[String(j)] ?? []) {
+      const k = `${j}|${cle}`,
+        a = seul(cle);
       if (a === 'bloc' || a === 'voie') {
         grimpe.push({ j, k });
         out[k] = 'volume';

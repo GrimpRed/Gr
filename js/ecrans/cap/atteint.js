@@ -24,7 +24,7 @@ export function ecranAtteint(racine, id, continuer, voir) {
   const nom = titreDe(o),
     sert = servis(o),
     crit = /** @type {Critere[]} */ (lire(o, 'criteres', []));
-  // sans h1 : cet écran ne compte pas dans le chemin (« Data › Cap »)
+  // sans h1 : cet écran ne compte pas dans le chemin (« Plan › Objectifs »)
   afficher(
     racine,
     h(
