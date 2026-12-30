@@ -1,6 +1,6 @@
 // Écrit par outils/construire.mjs : ne pas modifier à la main.
 // Garde l'app hors ligne. Aucune donnée personnelle ne passe ici : seulement les fichiers de l'app.
-const CACHE = 'gr-1.13';
+const CACHE = 'gr-1.14';
 const FICHIERS = [
   "./",
   "./css/app.css",
@@ -51,6 +51,7 @@ const FICHIERS = [
   "./js/ecrans/commun/champdate.js",
   "./js/ecrans/commun/dom.js",
   "./js/ecrans/commun/entete.js",
+  "./js/ecrans/commun/exemples.js",
   "./js/ecrans/commun/filtres.js",
   "./js/ecrans/commun/graphes.js",
   "./js/ecrans/commun/heure.js",
@@ -87,6 +88,7 @@ const FICHIERS = [
   "./js/ecrans/cycle/assistant.js",
   "./js/ecrans/cycle/bilancycle.js",
   "./js/ecrans/cycle/choixcoach.js",
+  "./js/ecrans/cycle/dejaecrit.js",
   "./js/ecrans/cycle/dosage.js",
   "./js/ecrans/cycle/etaperecap.js",
   "./js/ecrans/cycle/etapesassistant.js",
@@ -139,6 +141,7 @@ const FICHIERS = [
   "./js/ecrans/depart/ouverture.js",
   "./js/ecrans/depart/panne.js",
   "./js/ecrans/depart/principal.js",
+  "./js/ecrans/depart/rangergrimpe.js",
   "./js/ecrans/depart/secours.js",
   "./js/ecrans/depart/verrou.js",
   "./js/ecrans/lieux/basfalaise.js",
@@ -217,9 +220,11 @@ const FICHIERS = [
   "./js/ecrans/seance/fil.js",
   "./js/ecrans/seance/force.js",
   "./js/ecrans/seance/intervalles.js",
+  "./js/ecrans/seance/lieubilan.js",
   "./js/ecrans/seance/menuseance.js",
   "./js/ecrans/seance/minuteur.js",
   "./js/ecrans/seance/minuteurenmarche.js",
+  "./js/ecrans/seance/nouveau.js",
   "./js/ecrans/seance/passage.js",
   "./js/ecrans/seance/passages.js",
   "./js/ecrans/seance/piecesbilan.js",

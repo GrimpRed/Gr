@@ -52,19 +52,21 @@ function cotesDe(s) {
  */
 export function compteur(seance, reprises) {
   const { cotes, depart } = cotesDe(seance),
-    zone = h('div.en-gros', { 'data-nom': 'compteur-gros' });
+    zone = h('div.en-gros', { 'data-nom': 'compteur-gros' }),
+    dehors = Boolean(lire(seance, 'falaise', false));
   let lignes = G.lignesDe(passagesDe(seance.id), cotes);
   for (const c of depart) if (!lignes.some(l => l.cote === c)) lignes.push({ cote: c, ok: 0, essais: 0 });
   lignes = G.ranger(lignes, cotes);
   // 1.7.1 (AC3) : ce qui était compté et pas encore enregistré
   let touche = Boolean(reprises?.length);
   if (reprises?.length) lignes = G.ranger(reprises, cotes);
-  const regler = (/** @type {string} */ cote, /** @type {'ok'|'essais'} */ k, /** @type {number} */ n) => {
+  const regler = (/** @type {string} */ cote, /** @type {'ok'|'essais'|'neufs'} */ k, /** @type {number} */ n) => {
     touche = true;
     lignes = lignes.map(l => (l.cote === cote ? G.regler(l, k, n) : l));
     dessiner();
   };
-  /** @param {G.Ligne} l @param {'ok'|'essais'} k */
+  const v = (/** @type {G.Ligne} */ l, /** @type {'ok'|'essais'|'neufs'} */ k) => l[k] ?? 0;
+  /** @param {G.Ligne} l @param {'ok'|'essais'|'neufs'} k */
   const nombre = (l, k) =>
     h(
       'span.pas-gros',
@@ -73,27 +75,27 @@ export function compteur(seance, reprises) {
         'button.pas',
         {
           'aria-label': E.moins(E[k], l.cote),
-          disabled: k === 'ok' ? l.ok < 1 : l.essais <= l.ok,
-          on: { click: () => regler(l.cote, k, l[k] - 1) }
+          disabled: k === 'essais' ? l.essais <= l.ok : v(l, k) < 1,
+          on: { click: () => regler(l.cote, k, v(l, k) - 1) }
         },
         '−'
       ),
       h(
         'button.val-pas',
         {
-          'aria-label': E.changer(E[k], l.cote, l[k]),
+          'aria-label': E.changer(E[k], l.cote, v(l, k)),
           on: {
             click: () =>
-              roue(`${l.cote} · ${E[k]}`, [{ valeurs: nombres(k === 'ok' ? 0 : l.ok, G.MAX_GROS), choix: l[k] }], ([n]) =>
+              roue(`${l.cote} · ${E[k]}`, [{ valeurs: nombres(k === 'essais' ? l.ok : 0, k === 'neufs' ? l.ok : G.MAX_GROS), choix: v(l, k) }], ([n]) =>
                 regler(l.cote, k, Number(n))
               )
           }
         },
-        String(l[k])
+        String(v(l, k))
       ),
       h(
         'button.pas',
-        { 'aria-label': E.plus(E[k], l.cote), disabled: l[k] >= G.MAX_GROS, on: { click: () => regler(l.cote, k, l[k] + 1) } },
+        { 'aria-label': E.plus(E[k], l.cote), disabled: v(l, k) >= (k === 'neufs' ? l.ok : G.MAX_GROS), on: { click: () => regler(l.cote, k, v(l, k) + 1) } },
         '+'
       )
     );
@@ -127,7 +129,18 @@ export function compteur(seance, reprises) {
     zone.replaceChildren(
       ...[
         h('div.ligne-gros.tete-gros', h('span', E.cote), h('span', E.ok), h('span', E.essais)),
-        ...lignes.map(l => h('div.ligne-gros', { 'data-cote': l.cote }, h('b', l.cote), nombre(l, 'ok'), nombre(l, 'essais'))),
+        ...lignes.map(l =>
+          h(
+            'div.ligne-gros',
+            { 'data-cote': l.cote },
+            h('b', l.cote),
+            nombre(l, 'ok'),
+            nombre(l, 'essais'),
+            // 1.14 (Q543) : un seul nombre par cote, à 0 tant qu'on n'y touche pas
+            l.ok > 0 && !dehors && h('span.petit.mot-neufs', E.neufs),
+            l.ok > 0 && !dehors && nombre(l, 'neufs')
+          )
+        ),
         lignes.length < cotes.length
           ? h('button.btn.ajout.moyen', { 'data-nom': 'autre-cote', on: { click: autre } }, E.plusAutre)
           : h('span')
@@ -138,8 +151,7 @@ export function compteur(seance, reprises) {
     if (!touche) return;
     const s = coffre.trouver(seance.id) ?? seance,
       { ajouter: plus, retirer } = G.difference(passagesDe(s.id), lignes),
-      act = String(lire(s, 'activite', 'bloc')),
-      dehors = Boolean(lire(s, 'falaise', false));
+      act = String(lire(s, 'activite', 'bloc'));
     const heure = Number(lire(s, 'fin', 0)) || Date.now();
     await ensemble(async () => {
       for (const x of plus)
@@ -148,6 +160,7 @@ export function compteur(seance, reprises) {
           enGros: true,
           cote: x.cote,
           resultat: x.resultat,
+          ...(x.nouveau ? { nouveau: true } : {}),
           heure,
           discipline: act,
           salle: String(lire(s, 'salle', '')),

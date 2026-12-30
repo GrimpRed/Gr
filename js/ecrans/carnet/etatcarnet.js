@@ -5,7 +5,7 @@
 
 export const vue = {
   page: /** @type {'jour'|'journal'} */ ('jour'),
-  /** le calendrier déplié sur cinq semaines */
+  /** le calendrier déplié sur le mois */
   ouvert: false,
   /** en semaines, 0 = celle-ci ; jamais l'avenir */
   decalage: 0,
@@ -25,6 +25,3 @@ export const vue = {
   nMois: 2,
   filtre: /** @type {Filtre} */ ('tout')
 };
-
-/** Combien de semaines montre le calendrier déplié. */
-export const N_SEMAINES = 5;

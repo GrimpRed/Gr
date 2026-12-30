@@ -1,37 +1,40 @@
 // Le calendrier de Plan, et déplacer une séance en touchant un jour.
 
-import { date, iso, JOUR, lundi, minuit, moisAnnee, plusJours } from '../../noyau/dates.js';
+import { date, debutMois, decalageMois, ecartSemaines, iso, minuit, plusJours, semainesEntre } from '../../noyau/dates.js';
 import { lire } from '../../noyau/modele.js';
 import * as PL from '../../noyau/plan.js';
 import { C, classeAct, lettreAct, majuscule, nomCycle, nomPhase, P, pointsJour, sourceDe, titrePrevue } from '../commun/activite.js';
 import { h, panneau, picto, PICTOS } from '../commun/dom.js';
 import { mesCycles, mesPrevues, mesSeances } from '../commun/mesdonnees.js';
 import { deplacerVers } from './bougerprevue.js';
-import { etat, N_SEMAINES } from './etatplan.js';
+import { etat } from './etatplan.js';
 
 /** @typedef {import('../../noyau/modele.js').Element} Element */
 /** @typedef {import('./etatplan.js').Nav} Nav */
 
-/**
- * « Février 27 », « Févr. – Mars 27 » à cheval, « Déc. 26 – Janv. 27 » d'une année à l'autre (1.13, R57).
- * @param {number} de
- * @param {number} a dernier jour
- */
-export function titreCal(de, a) {
-  const x = new Date(de),
-    y = new Date(a),
-    an = (/** @type {Date} */ d) => String(d.getFullYear()).slice(-2),
-    // un mois court s'écrit en entier : « Avril », « Déc. »
-    nom = (/** @type {Date} */ d) => {
-      const l = date(d.getTime(), { month: 'long' });
-      return majuscule(l.length < 6 ? l : date(d.getTime(), { month: 'short' }));
-    };
-  if (x.getMonth() === y.getMonth() && x.getFullYear() === y.getFullYear()) return majuscule(moisAnnee(de));
-  return x.getFullYear() === y.getFullYear() ? `${nom(x)} – ${nom(y)} ${an(y)}` : `${nom(x)} ${an(x)} – ${nom(y)} ${an(y)}`;
-}
+/** « Octobre 2026 » : le mois d'un calendrier s'écrit en entier (1.14, R72). @param {number} t */
+export const titreMois = t => majuscule(date(t, { month: 'long', year: 'numeric' }));
 
 /**
- * Le titre d'un calendrier, à toucher pour montrer une ou cinq semaines (1.12).
+ * Une seule semaine : « 5 – 11 oct. 2026 », « 28 sept. – 4 oct. 2026 », « 28 déc. 2026 – 3 janv. 2027 » (1.14, R72).
+ * @param {number} l lundi
+ */
+export function titreSemaineCal(l) {
+  const f = plusJours(l, 6),
+    x = new Date(l),
+    y = new Date(f);
+  const de =
+    x.getMonth() === y.getMonth()
+      ? { day: 'numeric' }
+      : { day: 'numeric', month: 'short', ...(x.getFullYear() === y.getFullYear() ? {} : { year: 'numeric' }) };
+  return `${date(l, /** @type {any} */ (de))} – ${date(f, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+}
+
+/** Une semaine hors cycle, au début de sa ligne : un signe discret, qui se touche (1.14, à la place de « sem. »). */
+export const signeSemaine = () => h('span.num-phase.hors', { 'aria-hidden': 'true' }, '›');
+
+/**
+ * Le titre d'un calendrier, à toucher pour montrer une semaine ou le mois (1.12, 1.14).
  * @param {string} nom
  * @param {string} titre
  * @param {boolean} ouvert
@@ -43,7 +46,7 @@ export const titreDeplie = (nom, titre, ouvert, f) =>
     {
       'data-nom': nom,
       'aria-expanded': String(ouvert),
-      'aria-label': `${titre}. ${ouvert ? P.uneSemaine : P.voirN(N_SEMAINES)}`,
+      'aria-label': `${titre}. ${ouvert ? P.uneSemaine : P.voirMois}`,
       on: { click: f }
     },
     titre,
@@ -51,7 +54,7 @@ export const titreDeplie = (nom, titre, ouvert, f) =>
   );
 
 /**
- * Le calendrier : une semaine, ou cinq. La ligne d'une semaine commence par S1, S2… sur la couleur de sa phase ; la toucher choisit la
+ * Le calendrier : une semaine, ou un vrai mois (1.14). La ligne d'une semaine commence par S1, S2… sur la couleur de sa phase ; la toucher choisit la
  * semaine entière (1.11, RS31), même hors cycle.
  * @param {Nav} nav @param {number} l0 premier lundi @param {number} n semaines @param {Element|undefined} aDeplacer
  */
@@ -107,6 +110,7 @@ export function calendrier(nav, l0, n, aDeplacer) {
       )
     ]);
   };
+  const mois = etat.ouvert ? debutMois(plusJours(l0, 6)) : 0;
   const jour = (/** @type {number} */ jt) => {
     const f = seances.filter(s => minuit(Number(lire(s, 'debut', 0))) === jt),
       pr = prevues.filter(x => minuit(Number(lire(x, 'jour', 0))) === jt && !['faite', 'en-cours'].includes(PL.statut(x, seances)));
@@ -134,6 +138,7 @@ export function calendrier(nav, l0, n, aDeplacer) {
       'button.jour-mois',
       {
         class: [
+          mois && debutMois(jt) !== mois ? 'hors-mois' : '',
           jt === auj ? 'aujourdhui' : '',
           jt === (aDeplacer ? depart : etat.semaineChoisie ? 0 : etat.jour) ? 'choisi' : '',
           conseilles.includes(jt) ? 'conseille' : ''
@@ -202,21 +207,21 @@ export function calendrier(nav, l0, n, aDeplacer) {
             }
           }
         },
-        h('span.num-phase', { class: ph ? ph.phase : 'hors' }, ph ? `S${ph.k + 1}` : P.semCourt)
+        ph ? h('span.num-phase', { class: ph.phase }, `S${ph.k + 1}`) : signeSemaine()
       ),
       ...Array.from({ length: 7 }, (_x, i) => jour(plusJours(l, i)))
     );
   });
   const sauter_ = (/** @type {number} */ sens) => () => {
-    const d = sens * (etat.ouvert ? N_SEMAINES : 1);
-    etat.decalage += d;
+    etat.decalage = mois ? decalageMois(debutMois(mois, sens)) : etat.decalage + sens;
     if (!aDeplacer) Object.assign(etat, { jour: 0, semaineChoisie: 0 });
     nav.revenir();
   };
-  // en repliant, on garde la semaine du jour choisi
+  // en dépliant, le mois du jour choisi ; en repliant, sa semaine
   const deplier = () => {
     etat.ouvert = !etat.ouvert;
-    if (!etat.ouvert && !aDeplacer) etat.decalage = Math.round((lundi(etat.semaineChoisie || etat.jour) - lundi(auj)) / (7 * JOUR));
+    const la = etat.semaineChoisie || etat.jour;
+    if (!aDeplacer) etat.decalage = etat.ouvert && !etat.semaineChoisie ? decalageMois(la) : ecartSemaines(auj, la);
     nav.revenir();
   };
   return h(
@@ -224,9 +229,9 @@ export function calendrier(nav, l0, n, aDeplacer) {
     { 'data-nom': 'calendrier', class: etat.ouvert ? 'ouvert' : '' },
     h(
       'div.tete-mois',
-      h('button.fleche-nav', { 'aria-label': etat.ouvert ? P.semainesAvant : P.semaineAvant, on: { click: sauter_(-1) } }, '‹'),
-      titreDeplie('deplier', titreCal(l0, plusJours(fin, -1)), etat.ouvert, deplier),
-      h('button.fleche-nav', { 'aria-label': etat.ouvert ? P.semainesApres : P.semaineApres, on: { click: sauter_(1) } }, '›')
+      h('button.fleche-nav', { 'aria-label': mois ? P.moisAvant : P.semaineAvant, on: { click: sauter_(-1) } }, '‹'),
+      titreDeplie('deplier', mois ? titreMois(mois) : titreSemaineCal(l0), etat.ouvert, deplier),
+      h('button.fleche-nav', { 'aria-label': mois ? P.moisApres : P.semaineApres, on: { click: sauter_(1) } }, '›')
     ),
     h('div.ligne-cal.entete-cal', { 'aria-hidden': 'true' }, h('span'), ...['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => h('span', x))),
     ...lignes
@@ -308,7 +313,7 @@ export function phaseDeLaSemaine(l) {
   for (const c of mesCycles()) {
     if (Number(lire(c, 'termine', 0)) && Number(lire(c, 'termine', 0)) < l) continue;
     const d = Number(lire(c, 'debut', 0));
-    const k = Math.round((l - d) / (7 * JOUR));
+    const k = semainesEntre(d, l);
     const n = Number(lire(c, 'semaines', 0));
     if (k >= 0 && k < n) return { cycle: c, k, phase: String(/** @type {string[]} */ (lire(c, 'phases', []))[k] ?? '') };
   }

@@ -72,7 +72,6 @@ export function lundi(t) {
   return d.getTime();
 }
 
-// provisoire
 
 /** Minuit local d'un instant. @param {number} t */
 export function minuit(t) {
@@ -92,6 +91,41 @@ export function plusJours(t, n) {
   d.setHours(0, 0, 0, 0);
   return d.getTime();
 }
+
+/** Le premier du mois, `d` mois plus loin. @param {number} t @param {number} [d] */
+export const debutMois = (t, d = 0) => new Date(new Date(t).getFullYear(), new Date(t).getMonth() + d, 1).getTime();
+
+/** Le lundi `d` semaines plus loin que celle d'un instant. @param {number} t @param {number} d */
+export const semainePlus = (t, d) => plusJours(lundi(t), 7 * d);
+
+/** De la semaine d'un instant à celle d'un autre, en semaines (négatif si `a` est avant). @param {number} de @param {number} a */
+export const ecartSemaines = (de, a) => Math.round(joursEntre(lundi(de), lundi(a)) / 7);
+
+/**
+ * Un mois de calendrier (1.14, R72) : du lundi de sa première semaine au lundi qui suit la dernière, et combien de semaines.
+ * @param {number} t un instant de ce mois
+ */
+export function grilleMois(t) {
+  const de = lundi(debutMois(t)),
+    a = plusJours(lundi(plusJours(debutMois(t, 1), -1)), 7);
+  return { de, a, n: ecartSemaines(de, a) };
+}
+
+/**
+ * Le mois que montre un calendrier déplié sur une semaine : celui de son jeudi, et cette semaine-ci celui d'aujourd'hui.
+ * @param {number} decalage en semaines, 0 = celle-ci
+ * @param {number} [maintenant]
+ */
+export const moisMontre = (decalage, maintenant = Date.now()) =>
+  debutMois(decalage ? plusJours(semainePlus(maintenant, decalage), 3) : maintenant);
+
+/**
+ * Où aller pour montrer un mois : la semaine de son 15, ou celle-ci si c'est le mois en cours.
+ * @param {number} mois
+ * @param {number} [maintenant]
+ */
+export const decalageMois = (mois, maintenant = Date.now()) =>
+  debutMois(mois) === debutMois(maintenant) ? 0 : ecartSemaines(maintenant, plusJours(debutMois(mois), 14));
 
 /** Index du jour (0 = lundi … 6 = dimanche). @param {number} t */
 export const jourSemaine = t => (new Date(t).getDay() + 6) % 7;

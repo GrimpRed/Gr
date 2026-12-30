@@ -307,7 +307,7 @@ export function seanceProposee(act, role, x) {
     courte = Boolean(x.minutes && x.minutes < 80);
   const ex = (/** @type {string} */ nom, /** @type {'volume'|''} */ quoi = '') => {
     const l = exercice(nom, dosePour(dose(nom), act));
-    if (quoi && l.n.length) l.n = doser(x.phases, l.n[0], 'volume');
+    if (quoi && l.n.length && !(l.type === 'exercice' && l.sansSerie)) l.n = doser(x.phases, l.n[0], 'volume');
     return l;
   };
   const titre = TITRES[act]?.[role] ?? '';
