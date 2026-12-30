@@ -9,6 +9,7 @@ import { poserRideau } from './adaptateurs/rideau.js';
 import * as theme from './adaptateurs/theme.js';
 import { fermerTout, message } from './ecrans/commun/dom.js';
 import { demarrer } from './ecrans/depart/ouverture.js';
+import { rangerGrimpe } from './ecrans/depart/rangergrimpe.js';
 import { ecranPanne } from './ecrans/depart/panne.js';
 import { afficherPrincipal } from './ecrans/depart/principal.js';
 import { creerCle } from './ecrans/depart/secours.js';
@@ -64,6 +65,7 @@ async function ouvrirCarnet() {
   const s = seanceEnCours();
   const fin = s ? finAutomatique(s, passagesDe(s.id)) : null;
   if (s && fin !== null) await changer(s, { ...finDe(s, fin), finAuto: true });
+  await rangerGrimpe().catch(() => 0); // un rangement raté n'empêche jamais d'ouvrir le carnet
   afficherPrincipal(racine, 'carnet', actions);
   demanderEnCours(racine, versJournee);
 }

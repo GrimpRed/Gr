@@ -18,6 +18,7 @@
 
 import { FICHES } from './bibliotheque.js';
 import { joursEntre, semainesEntre } from './dates.js';
+import { heuresDansSeance } from './calculs.js';
 import { COMMUNE, COULEURS, niveauxDuModele } from './echelles.js';
 import { normal } from './fiches.js';
 import { creer } from './modele.js';
@@ -600,9 +601,14 @@ export function convertirGrimpe(obj, o) {
       const deja = formes.get(cle);
       if (!deja || energie < deja) formes.set(cle, energie);
     }
+    const heures = heuresDansSeance(
+      debut,
+      finS,
+      ts.map((/** @type {any} */ x, /** @type {number} */ i) => Number(x.t) || debut + i * 60_000)
+    );
     ts.forEach((/** @type {any} */ tt, /** @type {number} */ i) => {
       const d = DISC[tt.disc] || (act === 'voie' ? 'voie' : 'bloc');
-      mettre('passage', `G-passage-${sid}-${i}`, { seance: idS, heure: Number(tt.t) || debut + i * 60_000, ...passage(tt, d, salle) });
+      mettre('passage', `G-passage-${sid}-${i}`, { seance: idS, heure: heures[i], ...passage(tt, d, salle) });
       resume.passages++;
     });
     const dl = sa.douleur || {};
@@ -675,8 +681,13 @@ export function convertirGrimpe(obj, o) {
       });
       resume.seances++;
       dater(d0);
-      for (const pa of ps) {
-        mettre('passage', `G-ancien-${pa.id}`, { seance: idS, heure: Number(pa.t) || d0, ...passage(pa, d, salle) });
+      const heures = heuresDansSeance(
+        d0,
+        d0 + 3_600_000,
+        ps.map((/** @type {any} */ x) => Number(x.t) || d0)
+      );
+      for (const [i, pa] of ps.entries()) {
+        mettre('passage', `G-ancien-${pa.id}`, { seance: idS, heure: heures[i], ...passage(pa, d, salle) });
         resume.passages++;
       }
     }

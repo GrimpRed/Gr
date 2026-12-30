@@ -155,7 +155,7 @@ export function blocsReussis(c, passages, trouver, de, a) {
     const t = Number(lire(p, 'heure', 0));
     if (!t || t < de || t > a || lire(p, 'resultat') !== 'ok') continue;
     const idBloc = String(lire(p, 'bloc', ''));
-    if (!idBloc) continue;
+    if (!cleVoie(p)) continue;
     const bloc = trouver(idBloc);
     if (c.assurage && String(lire(p, 'assurage', '')) !== c.assurage) continue; // 1.6 (Q475)
     if (c.inclinaison && (!bloc || lire(bloc, 'inclinaison', '') !== c.inclinaison)) continue;

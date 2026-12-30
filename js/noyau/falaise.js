@@ -59,7 +59,9 @@ export const cleVoie = p => {
   const b = String(lire(p, 'bloc', '')),
     n = numeroDe(p),
     a = angleDe(p);
-  return b && n ? `${b}#${n}` : b && a !== null ? `${b}@${a}` : b;
+  // 1.14 (Q543) : sans bloc précis, une réussite est un bloc refait ; dite « nouveau », c'est un bloc à part
+  if (!b) return lire(p, 'nouveau', false) && lire(p, 'resultat') === 'ok' ? `neuf-${p.id}` : '';
+  return n ? `${b}#${n}` : a !== null ? `${b}@${a}` : b;
 };
 
 /** La cote la plus dure : c'est elle qui range la voie dans le topo. @param {Longueur[]} l */

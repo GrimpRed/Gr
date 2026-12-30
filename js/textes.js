@@ -22,7 +22,7 @@ export const T = {
       : f.type === 'objectif'
         ? T.cycle.feuObjectifTexte(objectif)
         : f.type === 'seances'
-          ? T.cycle.feuSeances(f.n)
+          ? T.cycle.feuSeances(f.n, f.quoi === 'grimpe')
           : f.type === 'douleur'
             ? T.cycle.feuDouleur(
                 f.zone ? (T.seance.zones[/** @type {'doigts'} */ (f.zone)] ?? f.zone) : T.cycle.feuPartout,
@@ -71,10 +71,11 @@ export const T = {
     cote: 'cote',
     ok: 'réussis',
     essais: 'essayés',
+    neufs: 'dont nouveaux',
     autre: 'Une autre cote',
     plusAutre: '+ Une autre cote',
     compte:
-      "Compte dans la pyramide, l'intensité et le taux de réussite, pas dans les blocs différents de ton niveau : l'app ne sait pas si ce sont des blocs différents.",
+      "Tout compte dans tes statistiques. Pour ton niveau, tes objectifs et tes feux verts, seuls les « nouveaux » comptent, ceux que tu n'avais jamais réussis. Laisse 0 si tu les as tous déjà faits.",
     moins: (/** @type {string} */ k, /** @type {string} */ c) => `Un de moins, ${k} en ${c}`,
     plus: (/** @type {string} */ k, /** @type {string} */ c) => `Un de plus, ${k} en ${c}`,
     changer: (/** @type {string} */ k, /** @type {string} */ c, /** @type {number} */ n) => `${n} ${k} en ${c}, changer`,
@@ -301,12 +302,12 @@ export const T = {
     nFaitesCourt: (/** @type {number} */ n) => `${n} faite${n > 1 ? 's' : ''}`,
     nPrevues: (/** @type {number} */ n) => `${n} prévue${n > 1 ? 's' : ''}`,
     conseille: 'jour conseillé',
-    semainesAvant: '5 semaines avant',
-    semainesApres: '5 semaines après',
+    moisAvant: "Mois d'avant",
+    moisApres: "Mois d'après",
     construireCelui: 'Construire ce cycle',
     surN: (/** @type {number} */ k, /** @type {number} */ n) => `${k} sur ${n}`,
     // 1.6 (Q471, Q472) : un calendrier qui se déplie, et la saison en haut de Cycles
-    voirN: (/** @type {number} */ n) => `Voir ${n} semaines`,
+    voirMois: 'Voir le mois',
     uneSemaine: 'Une seule semaine',
     semaineAvant: "Semaine d'avant",
     semaineApres: "Semaine d'après",
@@ -326,7 +327,6 @@ export const T = {
     nBilans: (/** @type {number} */ n) => `${n} bilan${n > 1 ? 's' : ''}`,
     saisonVide: 'Aucun cycle dans cette saison.',
     revenirCalendrier: 'Revenir au calendrier',
-    semCourt: 'sem.',
     semaineEntiere: (/** @type {string} */ d) => `Toute la semaine du ${d}`,
     duAu: (/** @type {string} */ a, /** @type {string} */ b) => `${a} au ${b}`,
     dureePrevue: (/** @type {string} */ d) => `${d} en tout`,
@@ -552,7 +552,8 @@ export const T = {
     ) =>
       `${n} ${d === 'voie' ? 'voie' : 'bloc'}${n > 1 ? 's' : ''} différent${d === 'voie' ? 'e' : ''}${n > 1 ? 's' : ''} en ${c} ou plus${plus.inclinaison ? `, en ${plus.inclinaison}` : ''}${l === 'falaise' ? ', en falaise' : plus.assurage === 'tete' ? ', en tête' : ''}${taux ? `, avec ${taux} % de réussite à cette cote` : ''}`,
     // 1.6 : les nouveaux feux
-    feuSeances: (/** @type {number} */ n) => `${n} séance${n > 1 ? 's' : ''} du cycle faite${n > 1 ? 's' : ''}`,
+    feuSeances: (/** @type {number} */ n, grimpe = false) =>
+      `${n} séance${n > 1 ? 's' : ''}${grimpe ? ' de grimpe' : ''} du cycle faite${n > 1 ? 's' : ''}`,
     feuDouleur: (/** @type {string} */ z, /** @type {number} */ m, /** @type {number} */ s) =>
       `${z} : douleur de ${m} au plus, ${s > 1 ? `les ${s} dernières semaines` : 'la dernière semaine'}`,
     feuTest: (/** @type {string} */ t, /** @type {string} */ v, /** @type {string} */ u, /** @type {boolean} */ bas) =>
@@ -970,7 +971,7 @@ export const T = {
       phraseAuto: (/** @type {number} */ n) => `auto-évaluation ${n} / 5`,
       phraseAcquis: 'acquis',
       infoCote:
-        "Blocs ou voies différents réussis (✓) à cette cote commune ou plus dure, toutes salles confondues (ou en falaise, si tu l'as choisi : cote du topo, voies en tête seulement), sur la fenêtre choisie : depuis le début de l'objectif, ou les dernières semaines. Après l'échéance, la fenêtre s'arrête à l'échéance. Un passage sans bloc précis ne compte pas. Si tu demandes un taux de réussite, il regarde tous tes essais à cette cote, sur la même fenêtre.",
+        "Blocs ou voies différents réussis (✓) à cette cote commune ou plus dure, toutes salles confondues (ou en falaise, si tu l'as choisi : cote du topo, voies en tête seulement), sur la fenêtre choisie : depuis le début de l'objectif, ou les dernières semaines. Après l'échéance, la fenêtre s'arrête à l'échéance. Un passage sans bloc précis compte seulement si tu l'as dit « Nouveau bloc » (ou « Nouvelle voie »). Si tu demandes un taux de réussite, il regarde tous tes essais à cette cote, sur la même fenêtre.",
       fenetre: 'Compté sur',
       fenetreAide: 'les semaines glissantes regardent le niveau qui tient ; « depuis le début » compte tout depuis « Commence »',
       fenetreVal: (/** @type {number} */ n) =>
@@ -1993,7 +1994,7 @@ export const T = {
     quand: 'Quand ? (facultatif)',
     titre: 'Titre (facultatif)',
     etapes: 'Étapes (une par ligne)',
-    etapesAide: 'par exemple :\nÉchauffement 20 min\n4 × 4 blocs, 3 min de repos',
+    etapesAide: 'Échauffement 20 min\n4 × 4 blocs, 3 min de repos',
     consigne: 'Consigne (facultatif)',
     plus: '+ Une séance',
     vide: 'Rien ce jour-là.',
@@ -2894,12 +2895,14 @@ export const T = {
     enTete: 'En tête',
     peuImporte: 'Peu importe',
     note: 'Précision (facultatif)',
-    noteAide: 'ex. 3 au plus par bloc, 3 min de repos',
+    exemple: 'Exemple',
+    dejaEcrit: 'Déjà écrit par toi',
+    noteAide: '3 au plus par bloc, 3 min de repos',
     dose: 'Dose',
-    doseAide: 'ex. 30 s, 30 s de repos',
+    doseAide: '30 s, 30 s de repos',
     texte: 'Texte',
     unite: 'Unité du nombre (facultatif)',
-    uniteAide: 'ex. min',
+    unitesAide: ['min', 'fois'],
     nom: 'Exercice',
     combien: 'Combien, semaine par semaine',
     combienSeul: 'Combien',
@@ -3116,6 +3119,9 @@ export const T = {
     quatre: 'Les 4 dernières semaines',
     enTeteAide: "selon l'assurage de chaque passage",
     seancesFaites: 'Séances faites, au moins',
+    compter: 'Compter',
+    toutesSeances: 'Toutes',
+    grimpeSeule: 'La grimpe',
     zone: 'Zone',
     max: 'Pas plus de',
     pendant: 'Pendant',
@@ -3274,8 +3280,8 @@ export const T = {
         'Le plan',
         [
           "Ta semaine est dans Carnet › Ma journée : aujourd'hui en haut, le calendrier dessous, puis la séance du jour. Plan a deux pages. Cycles : ta saison, et où en est chaque cycle. Objectifs : où tu veux aller.",
-          "Point plein : fait. Cercle : prévu. Losange : une compétition, dans un rond plein quand elle est faite. Cadre ocre : aujourd'hui. Vert pâle, cadre vert : ce que tu as choisi. Un toucher sur S1, S2… (ou « sem. ») choisit la semaine entière.",
-          "Touche le nom du mois pour voir 5 semaines. ‹ et › avancent. Touche un jour pour voir ce qu'il contient, ou pour prévoir quelque chose. La carte du jour montre les parties de la séance, sa durée et l'heure de fin si tu commences maintenant. À gauche, S1, S2… sont les semaines du cycle, dans la couleur de leur phase, du bleu (décharge) au rouge (réalisation) : plus elle est chaude, plus la semaine est dure. L'effort du bilan a les mêmes couleurs.",
+          "Point plein : fait. Cercle : prévu. Losange : une compétition, dans un rond plein quand elle est faite. Cadre ocre : aujourd'hui. En vert : ce que tu as choisi. Un toucher au début de la ligne (S1, S2… ou ›) choisit la semaine entière.",
+          "Touche le titre pour passer d'une semaine au mois entier ; les jours des autres mois sont plus pâles. ‹ et › changent de semaine, ou de mois. Touche un jour pour voir ce qu'il contient, ou pour prévoir quelque chose. La carte du jour montre les parties de la séance, sa durée et l'heure de fin si tu commences maintenant. À gauche, S1, S2… sont les semaines du cycle, dans la couleur de leur phase, du bleu (décharge) au rouge (réalisation) : plus elle est chaude, plus la semaine est dure. L'effort du bilan a les mêmes couleurs.",
           "Une semaine choisie montre toutes ses séances et le temps en tout. « Déplacer » les change de semaine, chacune garde son jour. « Copier » les ajoute à une autre semaine : rien n'y est remplacé, et la copie ne fait partie d'aucun cycle. « Annuler » revient en arrière. « Voir le cycle » ouvre le cycle sur cette semaine ; ‹, en haut, te ramène au même endroit.",
           'Un appui long sur un jour prévu prend sa séance ; touche ensuite le nouveau jour. En pointillés : les jours conseillés, avec un jour de repos à côté. Tous les autres restent permis.',
           "Dans Cycles, la saison est en haut : le cycle en cours en grand, avec la semaine où tu en es, puis une case par cycle. « Construire » ajoute un cycle : le tien, celui d'un coach, un modèle, un fichier reçu. Sous le cycle choisi, une bande montre les phases, et chaque semaine un point par séance : plein, faite ; vide, prévue ; gris, pas faite.",
@@ -3411,7 +3417,9 @@ export const T = {
           "Touche une tuile puis ✓ (réussi) ou ✗ ; en voie, aussi « sec » (arrivé en haut avec du repos sur la corde). Pendant 5 s, l'app propose : après ✓, « Facile · Correct · Arraché » (et « À vue » au premier essai) ; après ✗, pourquoi, avec tes 3 causes les plus fréquentes, puis « Plus ». C'est facultatif.",
           "En haut : la durée de ta séance, ⏸ pour la mettre en pause, ⏲ pour le minuteur. Le repos part seul après chaque passage noté : une ligne en bas, qui dit « À toi » à la fin. Touche sa durée pour la changer : ce repos seulement, ou tous. ✕ l'arrête.",
           'Deux listes : à gauche, ce que tu vois (Tout, Ma cote, Projets, Jamais essayés, À retenter) ; à droite, comment les blocs sont rangés (secteur, ligne, couleur, du plus facile au plus dur). Chaque groupe se replie.',
-          "« En gros » : tu grimpes à deux et tu n'as pas noté bloc par bloc ? Compte par cote. Exemple : en 5, 6 réussis sur 7 essayés. Ces comptes se voient dans la ligne des petites tuiles, sans couleur. Ils comptent dans la pyramide, l'intensité et le taux de réussite, pas dans les blocs différents de ton niveau.",
+          "« En gros » : tu grimpes à deux et tu n'as pas noté bloc par bloc ? Compte par cote. Exemple : en 5, 6 réussis sur 7 essayés. Ces comptes se voient dans la ligne des petites tuiles, sans couleur. Ils comptent dans tes statistiques. Pour ton niveau, tes objectifs et tes feux verts, seuls les « nouveaux » comptent : écris combien, ou laisse 0 si tu les avais tous déjà réussis.",
+          "« + cote sans bloc » : la même règle. Une réussite est un bloc refait, sauf si tu touches « Nouveau bloc ». Choisis plutôt la tuile pour un bloc que tu travailles, ou en dévers : l'app connaît alors son inclinaison et tes essais.",
+          "Un mauvais lieu, une mauvaise activité ? Ouvre la séance, « Bilan », puis « Lieu » ou « Changer l'activité ». Sans lieu, l'app ne sait pas lire les cotes et ces passages ne comptent pas.",
           "Une séance oubliée ? Avec des passages notés, elle s'arrête seule après 3 h, à l'heure du dernier. Sans passage (vélo, prépa), l'app te demande à quelle heure elle a fini.",
           'Le bilan se complète quand tu veux : « Plus tard » le garde dans la cloche, en haut de Ma journée.',
           "Un pan à inclinaison réglable ? Dis-le dans « Modifier la salle ». L'inclinaison se choisit alors en haut de la séance, et le même bloc à deux inclinaisons compte comme deux blocs.",
@@ -3889,7 +3897,8 @@ export const T = {
     dateManque: 'Choisis la date.',
     heureDebut: 'Début (facultatif)',
     dureeMin: 'Durée en min (facultatif)',
-    dureeExemple: 'ex. 90',
+    dureeSouvent: 'Souvent',
+    dureesSouvent: ['60', '90', '120'],
     sansDuree: 'Sans durée, la séance compte pour 0 minute dans ton temps et ta charge. Tu peux la corriger plus tard, dans son bilan.',
     ensuite: 'Ensuite, tu touches les tuiles pour noter tes passages, puis le bilan si tu veux.',
     creerEtNoter: 'Créer et noter les passages',
@@ -4132,6 +4141,9 @@ export const T = {
     coteSeule: 'passage sans bloc précis',
     coteSansBloc: 'Cote sans bloc précis',
     plusCote: '+ cote sans bloc',
+    nouveauBloc: 'Nouveau bloc',
+    nouvelleVoie: 'Nouvelle voie',
+    nouveauMot: 'nouveau',
     filtres: 'Filtrer les blocs',
     filtreMaCote: 'Ma cote',
     filtreProjets: 'Projets',
@@ -4252,6 +4264,8 @@ export const T = {
     leNombre: (/** @type {string} */ n, /** @type {string} */ v, /** @type {string} */ u) => `${n} : ${v}${u ? ` ${u}` : ''}`,
     ceQueJaiFait: "Ce que j'ai fait",
     changer: "Changer l'activité",
+    passagesDe: (/** @type {string[]} */ l) =>
+      `Tu as noté des passages de ${l.map(x => x.toLowerCase()).join(' et de ')} : la séance peut seulement être ${l.join(' ou ')}.`,
     changee: (/** @type {string} */ n) => `Séance rangée en ${n.toLowerCase()}.`,
     aide: 'Le chrono tourne. Tu noteras le reste dans le bilan.',
     ranger: 'Ranger',
@@ -4327,6 +4341,15 @@ export const T = {
     prochaineAide: 'Une phrase, rappelée au début de la prochaine séance.',
     plusTard: 'Plus tard',
     pourFinir: 'Pour finir',
+    lieu: 'Lieu',
+    lieuManque: (/** @type {number} */ n) =>
+      n ? `à préciser : ${n > 1 ? `${n} passages ne comptent pas` : '1 passage ne compte pas'}` : 'à préciser',
+    lieuSuit: (/** @type {number} */ n) =>
+      n > 1 ? `Les ${n} passages sans bloc précis suivent.` : n ? 'Le passage sans bloc précis suit.' : '',
+    lieuCotes: (/** @type {string} */ salle, /** @type {string[]} */ l) => `Dans l'échelle de ${salle} : ${l.join(', ')}.`,
+    lieuTuiles: "Les blocs choisis par leur tuile gardent leur salle.",
+    aucuneSalle: "Aucune salle pour cette activité. Ajoute-la dans Profil › Mes lieux.",
+    lieuChange: (/** @type {string} */ n) => `Lieu : ${n}.`,
     unePhrase: 'une phrase',
     aucuneAuDepart: 'aucune au départ',
     aNoter: 'à noter si besoin',

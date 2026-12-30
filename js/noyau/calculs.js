@@ -87,7 +87,10 @@ export function coteCommune(passage, trouver) {
   const d = /** @type {Discipline} */ (bloc ? lire(bloc, 'discipline', 'bloc') : lire(passage, 'discipline', 'bloc'));
   const niveau = String(bloc ? lire(bloc, 'niveau', '') : lire(passage, 'cote', ''));
   if (!salle) return null;
-  const eq = equivalence(lire(salle, 'echelles', /** @type {Record<string, any>} */ ({}))[d] ?? [], niveau);
+  // 1.14 (B50) : une cote commune que l'échelle de la salle n'a pas (un 6A, parfois) se lit telle quelle
+  const eq =
+    equivalence(lire(salle, 'echelles', /** @type {Record<string, any>} */ ({}))[d] ?? [], niveau) ??
+    (/[a-c+]/i.test(niveau) && rang(d, niveau) >= 0 ? niveau : '');
   return eq ? { discipline: d, eq } : null;
 }
 
@@ -271,6 +274,37 @@ export function pausesJusqua(seance, fin) {
  * @param {number} [fin]
  */
 export const finDe = (seance, fin = Date.now()) => ({ fin, pauses: pausesJusqua(seance, fin) });
+
+/**
+ * 1.14 (B50) : la cote d'un passage sans bloc précis, quand sa séance change de lieu. Sans lieu avant, elle était dans l'échelle
+ * commune ; sinon elle reste comme elle est écrite si la nouvelle salle la connaît.
+ * @param {string} cote
+ * @param {Array<{n: string, eq: string}>|null} avant l'échelle d'avant, null sans lieu
+ * @param {Array<{n: string, eq: string}>} apres
+ */
+export function coteAilleurs(cote, avant, apres) {
+  if (avant && apres.some(x => x.n === cote)) return cote;
+  const eq = avant ? (equivalence(avant, cote) ?? cote) : cote;
+  return apres.find(x => x.eq === eq)?.n ?? eq;
+}
+
+/**
+ * 1.14 (B48) : dans Grimpe, un passage noté après coup garde l'heure où on l'a écrit, parfois un autre jour. Il revient dans sa séance,
+ * avec les mêmes écarts entre deux passages. Ce qui est du même jour ne bouge pas.
+ * @param {number} debut
+ * @param {number} fin
+ * @param {number[]} heures
+ * @returns {number[]}
+ */
+export function heuresDansSeance(debut, fin, heures) {
+  const jour = (/** @type {number} */ t) => new Date(t).toDateString(),
+    dehors = (/** @type {number} */ t) => (t < debut || t > fin) && jour(t) !== jour(debut),
+    t0 = Math.min(...heures.filter(dehors)),
+    dedans = heures.filter(t => !dehors(t)),
+    // après ce qui a été noté pendant la séance, pour garder l'ordre
+    base = dedans.length ? Math.max(debut, ...dedans) + 1000 : debut;
+  return heures.map(t => (dehors(t) ? Math.min(Math.max(debut, fin), base + (t - t0)) : t));
+}
 
 /** Le plus long qu'une séance corrigée à la main peut durer. */
 export const SEANCE_MAX_MS = 16 * 3_600_000;

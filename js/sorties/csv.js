@@ -4,7 +4,7 @@
 // Pas chiffré : l'écran le dit (santé comprise).
 
 import { activites as mesActivites, nomActivite } from '../mots/activites.js';
-import { duree } from '../noyau/calculs.js';
+import { coteCommune, duree } from '../noyau/calculs.js';
 import { batterie } from '../noyau/capacites.js';
 import { seriesDe } from '../noyau/charges.js';
 import { ressentiDe, RESSENTIS } from '../noyau/coachs.js';
@@ -155,7 +155,7 @@ export function tableaux(tous, carnet) {
       b ? b.id : '',
       b && b.type !== 'ligne' ? lib(Object.fromEntries(Object.entries(COULEURS).map(([k, c]) => [k, c.nom])), lire(b, 'couleur', '')) : '',
       lo ? lo.cote : b ? String(lire(b, 'niveau', '')) : String(lire(p, 'cote', '')),
-      lo ? (coteTopo('voie', lo.cote) ?? '') : b ? eqBloc(b) : '',
+      lo ? (coteTopo('voie', lo.cote) ?? '') : b ? eqBloc(b) : (coteCommune(p, id => par.get(id))?.eq ?? ''),
       b ? lib(Object.fromEntries(Object.entries(INCLINAISONS).map(([k, c]) => [k, c.nom])), lire(b, 'inclinaison', '')) : '',
       r === 'ok' ? 'réussi' : r === 'sec' ? 'sec' : r === 'echec' ? 'échoué' : r,
       lire(p, 'ressenti', '') ? lib(S.ressentis, lire(p, 'ressenti', '')) : '',
@@ -176,7 +176,8 @@ export function tableaux(tous, carnet) {
       n || '',
       Boolean(lire(p, 'enGros', false)),
       String(lire(p, 'phrase', '')),
-      lire(p, 'angle', '') ?? ''
+      lire(p, 'angle', '') ?? '',
+      Boolean(lire(p, 'nouveau', false))
     ];
   });
 
@@ -808,7 +809,8 @@ export function tableaux(tous, carnet) {
         'longueur',
         'en gros',
         'phrase',
-        'angle du pan (°)'
+        'angle du pan (°)',
+        'nouveau bloc'
       ],
       lignesPassages
     ),

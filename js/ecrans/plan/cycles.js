@@ -23,16 +23,18 @@ import { classeAct } from '../commun/activite.js';
 
 /**
  * La saison, en haut de Cycles (W17, dessiné avec Red) : une case violette par cycle, « Fini ✓ », « En cours », « À venir » ou « À créer ».
- * @param {HTMLElement} racine @param {Nav} nav @param {Element|undefined} choisi
+ * 1.14 (R76) : le cycle choisi y est en grand, avec tout ce qui le concerne ; les autres, en petit dessous.
+ * @param {HTMLElement} racine @param {Nav} nav @param {Element|undefined} choisi @param {HTMLElement|null} [enGrand]
  */
-function carteSaison(racine, nav, choisi) {
+function carteSaison(racine, nav, choisi, enGrand = null) {
   const m = moisSaison(),
     s = saisonDe(choisi ? Math.max(Number(lire(choisi, 'debut', 0)), 0) : Date.now(), m),
-    // 1.11 (RS33) : ce qui vient ; un cycle fini n'a sa case que s'il est choisi
-    l = cyclesDeSaison(mesCycles(), s).filter(c => PL.genreCycle(c) !== 'passe' || c.id === choisi?.id),
+    // 1.11 (RS33) : ce qui vient ; un cycle fini se montre seulement s'il est choisi
+    l = cyclesDeSaison(mesCycles(), s).filter(c => PL.genreCycle(c) !== 'passe'),
     but = butDeSaison(s);
+  const petits = l.filter(c => c.id !== choisi?.id);
   const bilans =
-    l.filter(c => String(lire(c, 'bilan', '')).trim()).length +
+    [...l, ...(choisi && !l.includes(choisi) ? [choisi] : [])].filter(c => String(lire(c, 'bilan', '')).trim()).length +
     mesBilans().filter(b => Number(lire(b, 'saison', 0)) === s.nom && String(lire(b, 'horizon', 'saison')) === 'saison').length;
   const mois = (/** @type {Element} */ c) => {
     const a = Number(lire(c, 'debut', 0)),
@@ -64,19 +66,18 @@ function carteSaison(racine, nav, choisi) {
         h('span.barre-obj.epaisse', { 'aria-hidden': 'true' }, h('span', { style: `width:${Math.round(Math.min(1, av.part) * 100)}%` })),
       bilans > 0 && h('span.petit', P.nBilans(bilans))
     ),
-    l.length
+    enGrand,
+    petits.length || mesCycles().length
       ? h(
           'div.cases-saison',
-          ...l.map(c => {
+          ...petits.map(c => {
             const g = PL.genreCycle(c),
               vide = Boolean(lire(c, 'aConstruire', false)),
-              k = vide ? 'acreer' : g,
-              mot = vide ? P.aCreer : g === 'passe' ? P.finiMot : g === 'encours' ? P.enCoursMot : P.aVenirMot;
+              mot = motDuCycle(c);
             return h(
               'button.case-cycle',
               {
-                class: k,
-                'aria-pressed': String(c.id === choisi?.id),
+                class: vide ? 'acreer' : g,
                 'aria-label': `${nomCycle(c)}, ${mot}, ${mois(c)}`,
                 on: {
                   click: () => {
@@ -85,33 +86,22 @@ function carteSaison(racine, nav, choisi) {
                   }
                 }
               },
-              ...(k === 'encours' ? dansLeCycle(c, mois(c)) : [h('span.etat', mot), h('b', nomCycle(c)), h('span.mois', mois(c))])
+              h('span.etat', mot),
+              h('b', nomCycle(c)),
+              h('span.mois', mois(c))
             );
           }),
           caseConstruire(racine, nav)
         )
-      : mesCycles().length
-        ? h('div.cases-saison', caseConstruire(racine, nav))
-        : h('p.petit', { style: 'margin:0' }, P.saisonVide)
+      : h('p.petit', { style: 'margin:0' }, P.saisonVide)
   );
 }
 
-/**
- * Le cycle en cours, sur toute la largeur (1.13, R63) : son nom, la semaine où j'en suis, ses phases.
- * @param {Element} c @param {string} quand
- */
-function dansLeCycle(c, quand) {
-  const e = PL.etatCycle(c, prevuesDu(c), mesSeances());
-  return [
-    h('span.rang-cours', h('b', nomCycle(c)), h('span.etat', P.enCoursMot)),
-    h('span.rang-cours', h('span.mois', P.semaineSur(e.semaine + 1, e.semaines)), h('span.mois', quand)),
-    h(
-      'span.phases-bloc.phases-cours',
-      { 'aria-hidden': 'true' },
-      ...e.phases.map((p, i) => h('span', { class: `${p}${i === e.semaine ? ' actuelle' : ''}` }))
-    )
-  ];
-}
+/** « En cours », « À venir », « À créer », « Fini ✓ ». @param {Element} c */
+const motDuCycle = c => {
+  const g = PL.genreCycle(c);
+  return lire(c, 'aConstruire', false) ? P.aCreer : g === 'passe' ? P.finiMot : g === 'encours' ? P.enCoursMot : P.aVenirMot;
+};
 
 /** Le mot d'une séance faite, remplacé par ✓. */
 const FAITE = 'faite';
@@ -157,9 +147,40 @@ export function pageCycles(racine, nav) {
     autres = cycles.filter(y => !saison.includes(y) && PL.genreCycle(y) !== 'passe'),
     finis = cycles.filter(y => PL.genreCycle(y) === 'passe' && y.id !== c.id),
     restent = genre === 'passe' ? PL.quiPartent(ps, seances).length : 0;
-  const mot = vide ? P.aCreer : genre === 'encours' ? P.cycleEnCours : genre === 'avenir' ? P.cycleAVenir : P.cycleFini;
+  const enGrand = h(
+    'div.cycle-choisi',
+    { 'data-nom': 'cycle', class: vide ? 'acreer' : genre },
+    h('span.rang-cours', h('b.nom-cycle', nomCycle(c)), h('span.etat', motDuCycle(c))),
+    h(
+      'span.rang-cours.quand-cycle',
+      h('span', genre === 'encours' && !vide ? P.semaineSur(e.semaine + 1, e.semaines) : P.nSemaines(e.semaines)),
+      h('span', P.du(jourMois(debut), jourMois(fin - JOUR)))
+    ),
+    src.coach && h('span.quand-cycle', src.long),
+    !vide &&
+      h(
+        'span.phases-bloc.phases-cours',
+        { role: 'img', 'aria-label': e.phases.map((p, i) => `S${i + 1} ${nomPhase(p)}`).join(', ') },
+        ...e.phases.map((p, i) => h('span', { class: `${p}${genre === 'encours' && i === e.semaine ? ' actuelle' : ''}` }))
+      ),
+    lire(c, 'objectif', '') && h('span.sert', h('b', P.sert), ` ${String(lire(c, 'objectif', ''))}`),
+    !vide &&
+      h(
+        'span.stats-bloc',
+        h('span', h('b', `${e.faites} / ${e.total}`), h('span.petit', P.seances)),
+        h('span', h('b', x.feux.length ? `${x.verts} / ${x.feux.length}` : '—'), h('span.petit', P.feux)),
+        h('span', h('b', effort), h('span.petit', P.effortMoyen))
+      ),
+    vide
+      ? h(
+          'button.btn.principal',
+          { 'data-nom': 'construire-celui-ci', on: { click: () => ecrans.assistant(racine, ici, { cycle: c, etape: 0 }) } },
+          P.construireCelui
+        )
+      : h('button.btn', { 'data-nom': 'fiche-cycle', on: { click: () => ecrans.ficheCycle(racine, c.id, ici) } }, P.ficheEtReglages, ' ›')
+  );
   return [
-    carteSaison(racine, nav, c),
+    carteSaison(racine, nav, c, enGrand),
     // 1.11 (RS43) : fini, mais encore des séances prévues : l'app le dit et propose de le rouvrir
     restent > 0 &&
       Boolean(PL.rouvrirCycle(c, [])) &&
@@ -181,29 +202,6 @@ export function pageCycles(racine, nav) {
           C.rouvrir
         )
       ),
-    h(
-      'section.carte.carte-cycle',
-      { 'data-nom': 'cycle' },
-      h('span.sur-nuit', [mot, src.coach ? src.long : '', P.du(jourMois(debut), jourMois(fin - JOUR))].filter(Boolean).join(' · ')),
-      // 1.13 (R63) : en cours, le nom et la semaine sont déjà en grand juste au-dessus
-      (genre !== 'encours' || vide) && h('b.titre-jour', nomCycle(c)),
-      (genre !== 'encours' || vide) && h('span.sous-jour', P.nSemaines(e.semaines)),
-      lire(c, 'objectif', '') && h('span.sert', h('b', P.sert), ` ${String(lire(c, 'objectif', ''))}`),
-      !vide &&
-        h(
-          'span.stats-bloc',
-          h('span', h('b', `${e.faites} / ${e.total}`), h('span.petit', P.seances)),
-          h('span', h('b', x.feux.length ? `${x.verts} / ${x.feux.length}` : '—'), h('span.petit', P.feux)),
-          h('span', h('b', effort), h('span.petit', P.effortMoyen))
-        ),
-      vide
-        ? h(
-            'button.btn.principal',
-            { 'data-nom': 'construire-celui-ci', on: { click: () => ecrans.assistant(racine, ici, { cycle: c, etape: 0 }) } },
-            P.construireCelui
-          )
-        : h('button.btn', { 'data-nom': 'fiche-cycle', on: { click: () => ecrans.ficheCycle(racine, c.id, ici) } }, P.ficheEtReglages, ' ›')
-    ),
     !vide && semaineParSemaine(racine, nav, c, e, ps, seances),
     x.feux.length > 0 &&
       h(
@@ -413,7 +411,7 @@ function semaineParSemaine(racine, nav, c, e, ps, seances) {
               class: l === l0 ? 'actuelle' : '',
               'data-semaine': k,
               'aria-expanded': String(ouverte),
-              'aria-label': P.semaineAria(k + 1, nomPhase(ph), f, pl.length),
+              'aria-label': P.semaineAria(k + 1, nomPhase(ph), f, pl.length) + (l === l0 ? `, ${P.enCours}` : ''),
               on: {
                 click: () => {
                   const y = () => zone.querySelector(`[data-semaine="${k}"]`)?.getBoundingClientRect().top ?? 0;
@@ -426,7 +424,8 @@ function semaineParSemaine(racine, nav, c, e, ps, seances) {
               }
             },
             h('span.num-phase', { class: ph }, `S${k + 1}`),
-            h('span.lib', [nomPhase(ph), l === l0 ? P.enCours : ''].filter(Boolean).join(' · ')),
+            // 1.14 : la semaine en cours a le cadre ocre d'aujourd'hui, comme dans les calendriers
+            h('span.lib', nomPhase(ph)),
             pl.length > 0 &&
               h(
                 'span.points-jour.points-sps',
@@ -462,31 +461,9 @@ function semaineParSemaine(racine, nav, c, e, ps, seances) {
       }).filter(x => x !== null)
     );
   dessiner();
-  // les semaines qui se suivent dans la même phase se touchent
-  /** @type {Array<{phase: string, de: number, n: number}>} */
-  const groupes = [];
-  e.phases.forEach((phase, de) => {
-    const g = groupes.at(-1);
-    if (g?.phase === phase) g.n++;
-    else groupes.push({ phase, de, n: 1 });
-  });
   return h(
     'section.carte.semaine-par-semaine',
-    h('div.ligne-titre-carte', h('b', P.semaines), iCette >= 0 && h('span.petit', P.surN(iCette + 1, e.semaines))),
-    h(
-      'div.bande-phases',
-      { role: 'img', 'aria-label': e.phases.map((x, i) => `S${i + 1} ${nomPhase(x)}`).join(', ') },
-      ...groupes.map(g =>
-        h(
-          'span.groupe-phase',
-          { style: `flex:${g.n}` },
-          h(
-            'span.phases-bloc',
-            ...Array.from({ length: g.n }, (_, k) => h('span', { class: `${g.phase}${g.de + k === iCette ? ' actuelle' : ''}` }))
-          )
-        )
-      )
-    ),
+    h('h2', P.semaines),
     zone,
     h('div.legende-points', ...Object.entries(P.legendePoints).map(([k, t]) => h('span', h('i', { class: k }), t)))
   );

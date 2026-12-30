@@ -68,7 +68,8 @@ export function choixActivite(choisie, choisir, aria) {
         'button.boite.activite',
         { class: classeAct(a.cle), 'aria-pressed': String(choisie === a.cle), on: { click: () => choisir(a.cle) } },
         signeAct(a.cle),
-        h('span.nom-act', a.nom)
+        h('span.nom-act', a.nom),
+        choisie === a.cle && h('span.coche-act', { 'aria-hidden': 'true' }, '✓')
       )
     )
   );
@@ -140,7 +141,8 @@ const REPETE = new RegExp(`^S\\d+\\s+(${Object.values(T.cycle.phases ?? {}).join
 export const titrePrevue = p => {
   const titre = String(lire(p, 'titre', ''));
   // 1.11 (RS13) : « S7 Réalisation » répète la semaine et sa phase, déjà écrites à côté ; l'activité en dit plus
-  return !titre || REPETE.test(titre) ? nomAct(String(lire(p, 'activite', 'bloc'))) : titre;
+  // 1.14 (Q542) : « Séance créée », écrit par Grimpe, ne dit rien non plus
+  return !titre || REPETE.test(titre) || titre.trim() === 'Séance créée' ? nomAct(String(lire(p, 'activite', 'bloc'))) : titre;
 };
 
 /**

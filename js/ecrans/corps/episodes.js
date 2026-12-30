@@ -23,7 +23,7 @@ const S = T.sante;
  * Ouvrir ou modifier un épisode.
  * @param {HTMLElement} racine
  * @param {() => void} retour
- * @param {{douleur?: Element, episode?: Element}} [o]
+ * @param {{douleur?: Element, episode?: Element, jour?: number}} [o]
  */
 export function editeurEpisode(racine, retour, o = {}) {
   const e = o.episode,
@@ -46,7 +46,7 @@ export function editeurEpisode(racine, retour, o = {}) {
     h('input.texte', {
       type: 'date',
       max: iso(Date.now()),
-      value: iso(e ? Number(lire(e, 'debut', 0)) : o.douleur ? Number(lire(o.douleur, 'heure', 0)) : Date.now()),
+      value: iso(e ? Number(lire(e, 'debut', 0)) : o.douleur ? Number(lire(o.douleur, 'heure', 0)) : (o.jour ?? Date.now())),
       'aria-label': S.debut
     })
   );

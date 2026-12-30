@@ -1,6 +1,7 @@
 // Carnet (D16, 1.12) : ce qui se passe et ce qui s'est passé. Deux pages. Ma journée (journee.js), où l'app s'ouvre : aujourd'hui, les
 // semaines, la séance du jour. Journal (pagejournal.js) : tout ce qui est fait et vécu. Les bilans sont dans Progrès.
 
+import { minuit } from '../../noyau/dates.js';
 import { SORTES_ENTREE } from '../../noyau/memoire.js';
 import { T } from '../../textes.js';
 import { h, panneau, picto, PICTOS } from '../commun/dom.js';
@@ -21,13 +22,21 @@ import { auPresent, estAuPresent } from './periode.js';
 
 const C = T.carnet;
 
+/** Le jour passé choisi dans la page, à reprendre dans ce qu'on ajoute (1.14, B40) ; 0 : aujourd'hui, l'avenir ou aucun. */
+function jourChoisi() {
+  const j = vue.page === 'jour' ? (etatPlan.semaineChoisie ? 0 : etatPlan.jour) : vue.jour;
+  return j && j < minuit(Date.now()) ? j : 0;
+}
+
 /**
  * « + » du Carnet.
  * @param {HTMLElement} racine
  * @param {Nav} nav
  */
 function panneauAjouter(racine, nav) {
-  const X = T.memoire;
+  const X = T.memoire,
+    passe = jourChoisi(),
+    o = passe ? { jour: passe } : {};
   panneau(C.ajouter, fermer => {
     const ligneAjout = (
       /** @type {Node} */ ico,
@@ -66,14 +75,14 @@ function panneauAjouter(racine, nav) {
           h('span.lettre-act.vie', { 'aria-hidden': 'true' }, '✓'),
           C.seancePassee,
           C.seancePasseeAide,
-          () => ecrans.nouvelleSeancePassee(racine, nav.revenir),
+          () => ecrans.nouvelleSeancePassee(racine, nav.revenir, o),
           'ajout-seance'
         ),
         ligneAjout(
           h('span.lettre-act.jour', picto(PICTOS.lune, { taille: 15, trait: 2.2 })),
           C.unJour,
           C.unJourAide,
-          () => choisirJour(nav.revenir),
+          () => choisirJour(nav.revenir, passe),
           'ajout-jour'
         ),
         affiche('competition') &&
@@ -82,17 +91,17 @@ function panneauAjouter(racine, nav) {
             T.competition.titre,
             T.competition.apresCoupAide,
             () =>
-              panneauCompetition('apres', {}, s => ecrans.ecranTours(racine, s.id, () => ecrans.seancePassee(racine, s.id, nav.revenir))),
+              panneauCompetition('apres', o, s => ecrans.ecranTours(racine, s.id, () => ecrans.seancePassee(racine, s.id, nav.revenir))),
             'ajout-competition'
           ),
         ...(affiche('journal') ? SORTES_ENTREE : []).map(s =>
-          ligneAjout(lettreEntree(s), X.sortes[s], X.sortesAide[s], () => ecrans.editeurEntree(racine, s, nav.revenir), `ajout-${s}`)
+          ligneAjout(lettreEntree(s), X.sortes[s], X.sortesAide[s], () => ecrans.editeurEntree(racine, s, nav.revenir, o), `ajout-${s}`)
         ),
         ligneAjout(
           h('span.lettre-act.douleur', '+'),
           T.sante.ouvrirEpisode,
           C.episodeAide,
-          () => ecrans.editeurEpisode(racine, nav.revenir),
+          () => ecrans.editeurEpisode(racine, nav.revenir, o),
           'ajout-episode'
         )
       ),

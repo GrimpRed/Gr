@@ -26,6 +26,7 @@ import { questionBilan } from './rattacher.js';
 import { panneauDouleur } from './douleur.js';
 import { carteEnGros, compteur } from './engros.js';
 import { carteForce } from './force.js';
+import { ligneLieu } from './lieubilan.js';
 import { passagesDe } from './passages.js';
 import {
   champNote,
@@ -353,6 +354,8 @@ export function ecranBilan(racine, id, retour, o = {}) {
         'section.carte',
         { 'data-nom': 'pour-finir' },
         h('h2', B.pourFinir),
+        // 1.14 (B50) : sans lieu, les cotes ne se lisent pas ; c'est donc la première chose à dire
+        grimpe && !salle && finT > 0 && ligneLieu(O),
         aPreciser.length > 0 &&
           ligneFin(
             O,
@@ -448,11 +451,12 @@ export function ecranBilan(racine, id, retour, o = {}) {
           () => (forme ? T.jour.formes[/** @type {'1'} */ (String(forme))] : T.jour.pasNotee),
           () => panneauForme(cleDuJour(debut), garderEtRevenir)
         ),
-        changeable(seance, ps.length) &&
+        grimpe && salle && finT > 0 && ligneLieu(O),
+        changeable(seance) &&
           ligneFin(
             O,
             'changer-activite',
-            PICTOS.hausse,
+            'M7 4v15M4 7l3-3 3 3M17 20V5M14 17l3 3 3-3',
             T.activites.changer,
             () => nomAct(act),
             () => changerActivite(O)

@@ -109,11 +109,23 @@ export function usages(cle, x) {
 }
 
 /**
- * Peut-on changer l'activité de cette séance (Q411) ? Oui si elle est finie, sans passage, et ni une journée tests ni
- * une compétition, qui ont leurs propres données. @param {Element} s @param {number} passages
+ * Peut-on changer l'activité de cette séance (Q411) ? Oui si elle est finie, et ni une journée tests ni une compétition, qui ont
+ * leurs propres données. @param {Element} s
  */
-export const changeable = (s, passages) =>
-  Boolean(lire(s, 'fin', 0)) && passages === 0 && !['tests', 'competition'].includes(String(lire(s, 'activite', '')));
+export const changeable = s => Boolean(lire(s, 'fin', 0)) && !['tests', 'competition'].includes(String(lire(s, 'activite', '')));
+
+/**
+ * 1.14 (B49) : les activités qui vont avec les passages notés ; [] : aucun passage, donc toutes.
+ * @param {Element[]} passages @param {(id: string) => Element|undefined} trouver
+ */
+export const activitesDesPassages = (passages, trouver) => [
+  ...new Set(
+    passages.map(p => {
+      const b = trouver(String(lire(p, 'bloc', '')));
+      return String(b ? lire(b, 'discipline', 'bloc') : lire(p, 'discipline', 'bloc'));
+    })
+  )
+];
 
 // ---- Dans un fichier de programme (Q413.5) : seulement le nom et la couleur ----
 /**

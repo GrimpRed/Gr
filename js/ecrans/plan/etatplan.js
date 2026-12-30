@@ -6,7 +6,8 @@
  *   ouvrirSeance: (id: string) => void, bilan: (id: string) => void}} Nav
  */
 
-/** La page choisie et ses repères, gardés tant que l'app tourne. `decalage` : la première semaine montrée, comptée depuis celle-ci. */
+/** La page choisie et ses repères, gardés tant que l'app tourne. `decalage` : la semaine montrée, comptée depuis
+ * celle-ci ; déplié (`ouvert`), le calendrier montre le mois de cette semaine. */
 export const etat = {
   page: /** @type {'cycles'|'cap'} */ ('cycles'),
   /** minuit du dernier affichage : un nouveau jour ramène à aujourd'hui */
@@ -50,6 +51,3 @@ export function revenirAuCalendrier() {
 /** Aujourd'hui, une semaine, rien de choisi. */
 export const revenirAujourdhui = () =>
   Object.assign(etat, { decalage: 0, ouvert: false, jour: 0, deplacer: '', semaineChoisie: 0, retour: null });
-
-/** Combien de semaines montre le calendrier déplié. */
-export const N_SEMAINES = 5;
