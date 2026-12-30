@@ -9,9 +9,7 @@ import { h, panneau } from '../commun/dom.js';
 import { mesTests } from '../commun/mesdonnees.js';
 import { nombres, roue, roueEnLigne } from '../commun/roue.js';
 import { choisirExercice } from '../outils/choisirexercice.js';
-import { exemples } from '../commun/exemples.js';
 import { doseDe, mesNiveaux } from './gabarits.js';
-import { dejaEcrit, retenirEcrit } from './dejaecrit.js';
 
 /** @typedef {import('../../noyau/parties.js').Partie} Partie */
 /** @typedef {import('../../noyau/parties.js').Ligne} Ligne */
@@ -149,18 +147,12 @@ export function panneauLigne(ligne, c, fini, neuve = false) {
       h('span.val', v),
       h('span.fleche', { 'aria-hidden': 'true' }, '›')
     );
-  const champ = (
-    /** @type {string} */ lib,
-    /** @type {string} */ v,
-    /** @type {(t: string) => void} */ f,
-    /** @type {Array<{titre: string, l: readonly string[]}>} */ aides = [],
-    max = 160
-  ) => {
+  const champ = (/** @type {string} */ lib, /** @type {string} */ v, /** @type {(t: string) => void} */ f, aide = '', max = 160) => {
     const el = /** @type {HTMLInputElement} */ (
-      h('input.texte', { type: 'text', maxlength: max, 'aria-label': lib, on: { input: () => f(el.value) } })
+      h('input.texte', { type: 'text', maxlength: max, placeholder: aide, 'aria-label': lib, on: { input: () => f(el.value) } })
     );
     el.value = v;
-    return h('div.champ-exemples', h('label.champ', lib, el), exemples(el, aides));
+    return h('label.champ', lib, el);
   };
   const err = h('p.erreur', { role: 'alert' });
   panneau(l.type === 'grimper' ? X.ajouts.grimper[0] : l.type === 'texte' ? X.ajouts.texte[0] : l.nom, fermer => {
@@ -189,8 +181,6 @@ export function panneauLigne(ligne, c, fini, neuve = false) {
                     const m = [...n];
                     m[i] = v ? 0 : 1;
                     l.n = m.every(Boolean) ? [] : m;
-                    // 1.14 (B39) : ce sont des semaines, pas des séries
-                    if (l.type === 'exercice') l.sansSerie = l.n.length > 0;
                     d();
                   }
                 }
@@ -390,10 +380,7 @@ export function panneauLigne(ligne, c, fini, neuve = false) {
             t => {
               l.note = t;
             },
-            [
-              { titre: X.exemple, l: [X.noteAide] },
-              { titre: X.dejaEcrit, l: dejaEcrit('note', l.discipline) }
-            ]
+            X.noteAide
           )
         ];
       } else if (l.type === 'exercice') {
@@ -405,10 +392,7 @@ export function panneauLigne(ligne, c, fini, neuve = false) {
               l.dose = t;
               dire();
             },
-            [
-              { titre: X.exemple, l: [X.doseAide] },
-              { titre: X.dejaEcrit, l: dejaEcrit('dose', l.nom) }
-            ]
+            X.doseAide
           ),
           h(
             'div.lignes',
@@ -416,15 +400,11 @@ export function panneauLigne(ligne, c, fini, neuve = false) {
               'button.ligne',
               {
                 role: 'switch',
-                'aria-checked': String(compte()),
+                'aria-checked': String(l.n.length > 0),
                 'data-nom': 'compter-series',
                 on: {
                   click: () => {
-                    const oui = compte(),
-                      la = l.n;
-                    // les semaines sans l'exercice restent sans lui
-                    l.n = oui ? [] : Array.from({ length: c.semaines }, (_, i) => (la.length && !la[i] ? 0 : 3));
-                    l.sansSerie = false;
+                    l.n = l.n.length ? [] : Array(c.semaines).fill(3);
                     d();
                   }
                 }
@@ -443,7 +423,7 @@ export function panneauLigne(ligne, c, fini, neuve = false) {
               l.texte = t;
               dire();
             },
-            [],
+            '',
             200
           ),
           champ(
@@ -458,7 +438,7 @@ export function panneauLigne(ligne, c, fini, neuve = false) {
               }
               dire();
             },
-            [{ titre: X.exemple, l: X.unitesAide }],
+            X.uniteAide,
             12
           )
         ];
@@ -471,7 +451,7 @@ export function panneauLigne(ligne, c, fini, neuve = false) {
       );
     };
     const suiteZone = h('div', { style: 'display:flex;flex-direction:column;gap:9px' });
-    const compte = () => l.type === 'grimper' || (l.type === 'exercice' && l.n.length > 0 && !l.sansSerie) || (l.type === 'texte' && Boolean(l.unite));
+    const compte = () => l.type === 'grimper' || (l.type === 'exercice' && l.n.length > 0) || (l.type === 'texte' && Boolean(l.unite));
     const corps = () => /** @type {Node[]} */ ((compte() ? dosage() : c.semaines > 1 ? presence() : []).filter(x => x instanceof Node));
     d();
     return [
@@ -502,11 +482,7 @@ export function panneauLigne(ligne, c, fini, neuve = false) {
                 return;
               }
               if (l.type === 'texte') l.texte = l.texte.trim();
-              if (l.type === 'exercice') {
-                l.dose = l.dose.trim();
-                retenirEcrit('dose', l.nom, l.dose);
-              }
-              if (l.type === 'grimper') retenirEcrit('note', l.discipline, l.note);
+              if (l.type === 'exercice') l.dose = l.dose.trim();
               fermer();
               fini(l);
             }

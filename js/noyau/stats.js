@@ -97,7 +97,7 @@ export function noter(passages, trouver) {
       );
       const falaise = b ? b.type === 'ligne' : Boolean(lire(p, 'falaise', false));
       const cle = cleVoie(p),
-        premier = !!id && !vus.has(cle); // « nouveau » sans bloc : on ne sait pas si c'est au premier essai
+        premier = !!cle && !vus.has(cle);
       if (cle) vus.add(cle);
       return {
         t: num(p, 'heure'),

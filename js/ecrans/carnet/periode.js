@@ -1,41 +1,41 @@
 // La période du Journal (1.12) : récent (deux mois, puis la suite), une semaine, un mois, une année ou deux dates.
 
-import { date, debutMois, ecartSemaines, grilleMois, JOUR, lundi, minuit, moisMontre, plusJours, semainePlus } from '../../noyau/dates.js';
+import { date, JOUR, lundi, minuit, plusJours } from '../../noyau/dates.js';
 import { lire } from '../../noyau/modele.js';
 import { T } from '../../textes.js';
 import { h, panneau, PICTOS } from '../commun/dom.js';
 import { mesSeances } from '../commun/mesdonnees.js';
 import { cleDuJour } from '../corps/jourcommun.js';
-import { vue } from './etatcarnet.js';
+import { N_SEMAINES, vue } from './etatcarnet.js';
 
 /** @typedef {import('./etatcarnet.js').Periode} Periode */
 
 const C = T.carnet;
 
+/** Le premier du mois, `d` mois plus loin. @param {number} t @param {number} d */
+export const debutMois = (t, d = 0) => new Date(new Date(t).getFullYear(), new Date(t).getMonth() + d, 1).getTime();
+
 /** Le premier janvier, `d` ans plus loin. @param {number} t @param {number} d */
 const debutAnnee = (t, d = 0) => new Date(new Date(t).getFullYear() + d, 0, 1).getTime();
 
-/** La semaine montrée par le calendrier, par son lundi. */
-const semaineMontree = (maintenant = Date.now()) => semainePlus(maintenant, vue.decalage);
+/** La semaine la plus récente du calendrier : au milieu de la semaine, puis son lundi ; un changement d'heure ne décale rien. */
+const semaineMontree = (maintenant = Date.now()) => lundi(lundi(maintenant) + (vue.decalage * 7 + 3) * JOUR);
 
 /** Combien de semaines séparent celle-ci d'une autre. @param {number} t */
-export const decalageDe = t => ecartSemaines(Date.now(), t);
+export const decalageDe = t => Math.round((lundi(t) - lundi(Date.now())) / (7 * JOUR));
 
 /**
  * Ce que montrent le calendrier (`cal0` à `cal1`, `semaines` lignes) et la liste (`debut` à `fin`, exclue).
  * @param {number} [maintenant]
  */
 export function bornes(maintenant = Date.now()) {
-  const p = vue.periode,
-    ouvert = vue.ouvert ? moisMontre(vue.decalage, maintenant) : 0;
-  let cal0 = semaineMontree(maintenant),
-    cal1 = plusJours(cal0, 7);
-  if (p === 'mois' || ouvert) {
-    const g = grilleMois(p === 'mois' ? vue.ref : ouvert);
-    cal0 = g.de;
-    cal1 = g.a;
-  }
-  if (p === 'annee') {
+  const p = vue.periode;
+  let cal0 = plusJours(semaineMontree(maintenant), vue.ouvert ? -7 * (N_SEMAINES - 1) : 0),
+    cal1 = plusJours(semaineMontree(maintenant), 7);
+  if (p === 'mois') {
+    cal0 = lundi(vue.ref);
+    cal1 = plusJours(lundi(plusJours(debutMois(vue.ref, 1), -1)), 7);
+  } else if (p === 'annee') {
     cal0 = debutAnnee(vue.ref);
     cal1 = debutAnnee(vue.ref, 1);
   } else if (p === 'dates') {
@@ -47,7 +47,7 @@ export function bornes(maintenant = Date.now()) {
   const semaines = Math.round((cal1 - cal0) / (7 * JOUR)),
     /** @type {Record<Periode, [number, number]>} */
     de = {
-      recent: [debutMois(Math.min(ouvert || plusJours(cal1, -1), maintenant), 1 - vue.nMois), ouvert ? debutMois(ouvert, 1) : cal1],
+      recent: [debutMois(Math.min(plusJours(cal1, -1), maintenant), 1 - vue.nMois), cal1],
       semaine: [vue.sem, plusJours(vue.sem, 7)],
       mois: [debutMois(vue.ref), debutMois(vue.ref, 1)],
       annee: [cal0, cal1],

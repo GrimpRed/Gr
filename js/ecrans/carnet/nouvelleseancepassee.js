@@ -9,7 +9,6 @@ import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { choixActivite } from '../commun/activite.js';
 import { afficher, h } from '../commun/dom.js';
-import { exemples } from '../commun/exemples.js';
 import { activitesProposees } from '../commun/mesdonnees.js';
 import { mesSites } from '../lieux/falaisecommun.js';
 import { disciplinesDe } from '../lieux/sallecommun.js';
@@ -19,12 +18,12 @@ import { assurageDe, choixAssurage } from '../seance/assurage.js';
 const J = T.journal;
 
 /**
- * « + Séance passée » : seule la date compte ; le jour choisi dans le calendrier, sinon hier (1.14, B40).
+ * « + Séance passée » : seule la date compte.
  * @param {HTMLElement} racine
  * @param {() => void} retour
- * @param {{jour?: number}} [o]
  */
-export function nouvelleSeancePassee(racine, retour, o = {}) {
+export function nouvelleSeancePassee(racine, retour) {
+  const hier = new Date(Date.now() - JOUR);
   const visibles = activitesProposees().map(a => a.cle);
   const etat2 = {
     activite: visibles.includes('bloc') ? 'bloc' : (visibles[0] ?? 'bloc'),
@@ -33,10 +32,10 @@ export function nouvelleSeancePassee(racine, retour, o = {}) {
     /** 1.12 (CV1) : la séance prévue qu'elle remplit ; '' : aucune ; undefined : pas répondu */
     prevue: /** @type {string|undefined} */ (undefined)
   };
-  const champDate = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: iso(o.jour || Date.now() - JOUR), max: iso(Date.now()) }));
+  const champDate = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: iso(hier.getTime()), max: iso(Date.now()) }));
   const champHeure = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'time', value: '18:00' }));
   const champDuree = /** @type {HTMLInputElement} */ (
-    h('input.texte', { type: 'number', inputmode: 'numeric', min: 0, max: 600, 'aria-label': J.dureeMin })
+    h('input.texte', { type: 'number', inputmode: 'numeric', min: 0, max: 600, placeholder: J.dureeExemple })
   );
   const err = h('p.erreur', { role: 'alert' });
   const zone = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
@@ -162,7 +161,6 @@ export function nouvelleSeancePassee(racine, retour, o = {}) {
           h('label.champ', { style: 'flex:1' }, J.heureDebut, champHeure),
           h('label.champ', { style: 'flex:1' }, J.dureeMin, champDuree)
         ),
-        exemples(champDuree, [{ titre: J.dureeSouvent, l: J.dureesSouvent }], ' min'),
         sansDuree,
         h('p.petit', J.ensuite)
       ),

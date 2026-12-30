@@ -19,14 +19,14 @@
 /* ===== Palette (1.8, claude/STYLE-FINAL.md) =====
    La seule définition des couleurs : une couleur = un sens, et rien d'autre dans la feuille (tests/unite/couleurs.test.mjs refuse
    une couleur écrite ailleurs). Le sombre n'a qu'une définition : <html data-theme="sombre"> (Auto est résolu par theme.js).
-   À retenir : nuit = le cadre, les titres · violet = ce qui compte pour l'athlète · orange = agir · vert = la page
-   où je suis, et ce que j'ai choisi (1.14) · beige dans une carte = se touche · clair sur le bandeau = se lit. Un texte posé sur --x s'écrit en --sur-x. */
+   À retenir : nuit = le cadre, les titres, ce qui est choisi · violet = ce qui compte pour l'athlète · orange = agir · vert = la page
+   où je suis · beige dans une carte = se touche · clair sur le bandeau = se lit. Un texte posé sur --x s'écrit en --sur-x. */
 :root { color-scheme: light;
   /* surfaces et texte : le fond, une partie (carte), un encart qui se lit (tete), ce qui se touche (creux) */
   --fond: #EDE3D3; --carte: #F8F2E8; --tete: #F1E7D8; --creux: #E2D6C3; --trait: #D3C4AC; --sep: rgba(60,40,20,.12); --anneau: #A8987F; --tuiles: #F1F1EF;
   --encre: #2A2320; --gris: #5E5348; --chevron: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2716%27%20height%3D%2710%27%20viewBox%3D%270%200%2016%2010%27%3E%3Cpath%20d%3D%27M2%202l6%206%206-6%27%20fill%3D%27none%27%20stroke%3D%27%235E5348%27%20stroke-width%3D%272.4%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27/%3E%3C/svg%3E");
   /* fixes, en clair comme en sombre */
-  --blanc: #FFFFFF; --creme: #FAF1DC; --noir: #1C1815; --encre-fixe: #2A2320; --gris-fixe: #51463C;
+  --blanc: #FFFFFF; --creme: #FAF1DC; --creme-carte: #F8F2E8; --noir: #1C1815; --encre-fixe: #2A2320; --gris-fixe: #51463C;
   /* nuit : le cadre et les titres (crème en sombre) */
   --barre: #261F30; --barre-bas: #261F30; --barre-txt: #E3B45A; --barre-txt2: #B9AEC8; --titre: #261F30; --action: #261F30; --sur-action: #FFFFFF; --action-texte: #2A2320;
   /* un seul violet : la grande carte (aubergine), objectifs, projets, programme (prog) ; le pâle (lilas) et ses textes */
@@ -43,8 +43,8 @@
   --annuler: #E3B45A;
   /* vert : la page où je suis */
   --page: #2C7564;
-  /* le même vert : ce que j'ai choisi (1.14, R74) ; le cadre s'éclaircit en sombre pour rester visible */
-  --choisi: #2C7564; --sur-choisi: #FAF1DC; --cadre: #2C7564;
+  /* vert pâle, cadre vert : ce que j'ai choisi (1.13) */
+  --choisi: #D3E5DB; --sur-choisi: #1F5A4C; --cadre: #2C7564;
   /* réussi, raté ; santé */
   --ok: #2E7D32; --sur-ok: #FFFFFF; --ok-bouton: #2E7D32; --ok-texte: #276B2B; --ok-vif: #7FD48A; --bon-pale: #DDEBD9; --echec: #8E1B2E; --echec-texte: #8E1B2E; --echec-nuit: #FFB4A8; --mauvais-pale: #F7E2DD; --douleur: #C2185B; --sur-douleur: #FFFFFF; --douleur-nuit: #F27CA3;
   /* activités ; falaise, tests et ce qui n'a pas de sens propre en gris ; celles de l'athlète (1.4.1) */
@@ -78,7 +78,7 @@
   --barre-bas: #332A41; --titre: #F1E9DD; --action: #F1E9DD; --sur-action: #261F30; --action-texte: #F1E9DD;
   --prog: #B98BC9; --sur-prog: #261F30; --prog-pale: #3A2C47; --prog-texte: #D9C0E3; --lilas: #3A2C47; --lilas-creux: #56426A; --lilas-txt: #D9C0E3; --prune: #9A3F6E;
   --cap-1: #7A3A8A; --cap-2: #5F3A6E; --cap-3: #4A3556; --cap-4: #3A3042; --sur-cap-3: #F1E9DD; --sur-cap-4: #F1E9DD; --barre-cap-3: #D9B8E3; --barre-cap-4: #D9B8E3;
-  --rappel: #46331A; --retard: #E8A33C; --ocre-txt: #E3B45A; --annuler: #7E5612;  --cadre: #5DAE99;
+  --rappel: #46331A; --retard: #E8A33C; --ocre-txt: #E3B45A; --annuler: #7E5612; --choisi: #24463C; --sur-choisi: #D3EFE4; --cadre: #5DAE99;
   --ok: #52AB5B; --sur-ok: #261F30; --ok-texte: #8FD394; --bon-pale: #1F3322; --echec: #C04A63; --echec-texte: #F0A0AE; --mauvais-pale: #3A2220; --sur-douleur: #261F30; --douleur: #F27CA3;
   --bloc: #D4744E; --voie: #5C90D8; --maison: #95B441; --course: #43B2C6; --neutre: #9C8F81; --falaise: #9C8F81; --tests: #9C8F81; --competition: #F1E9DD;
   --sur-bloc: #261F30; --sur-voie: #261F30; --sur-neutre: #261F30; --sur-falaise: #261F30; --sur-tests: #261F30; --sur-competition: #261F30; --t-falaise: #CFC4B4;
@@ -105,14 +105,13 @@ button { cursor: pointer; }
 /* Champs */
 label.champ { display: flex; flex-direction: column; gap: 6px; font-size: calc(13px*var(--t)); font-weight: 700; color: var(--gris); }
 /* V7 (0.6.5) : une liste se présente comme un champ « valeur › », le choix reste celui du téléphone */
-select.choix-liste { appearance: none; -webkit-appearance: none; height: 48px; border-radius: var(--r-bouton); border: none; background: var(--carte) var(--chevron) no-repeat right 14px center; box-shadow: var(--ombre-carte); color: var(--encre); font: 600 max(16px, calc(15px*var(--t))) Inter, sans-serif; padding: 0 34px 0 14px; width: 100%; }
-textarea.texte { min-height: 120px; resize: vertical; font: 400 max(16px, calc(15px*var(--t)))/1.45 Inter, sans-serif; line-height: 1.45; padding: 10px 12px; }
-/* 1.14 (B43, B44) : le mois aussi ; au milieu du champ sur iPhone (en « block », la valeur se collait en haut) */
-:is(input[type="date"], input[type="time"], input[type="month"]) { -webkit-appearance: none; appearance: none; display: flex; align-items: center; width: 100%; min-width: 0; max-width: 100%; padding-top: 0; padding-bottom: 0; text-align: left; }
-:is(input[type="date"], input[type="time"], input[type="month"])::-webkit-date-and-time-value { margin: 0; min-height: 0; line-height: 1.3; text-align: left; }
+select.choix-liste { appearance: none; -webkit-appearance: none; height: 48px; border-radius: var(--r-bouton); border: none; background: var(--carte) var(--chevron) no-repeat right 14px center; box-shadow: var(--ombre-carte); color: var(--encre); font: 600 calc(15px*var(--t)) Inter, sans-serif; padding: 0 34px 0 14px; width: 100%; }
+textarea.texte { min-height: 120px; resize: vertical; font: 400 calc(15px*var(--t))/1.45 Inter, sans-serif; line-height: 1.45; padding: 10px 12px; }
+input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; max-width: 100%; text-align: left; }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 /* B11 : sur iPhone, un champ en moins de 16 px fait zoomer toute la page à la saisie
    (l'écran paraît alors coupé à droite) : tous les champs en 16 px au moins. */
-input.texte, textarea.texte, select.choix-liste, .champ input, .champ select { font-size: max(16px, calc(15px*var(--t))); }
+input.texte, textarea.texte, select.choix-liste, .champ input, .champ select { font-size: calc(15px*var(--t)); }
 /* B12 : rien ne passe sous l'heure et la batterie */
 body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); z-index: 30; background: var(--barre); }
 .ecran { flex: 1; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; padding-top: 0; }
@@ -141,7 +140,7 @@ html.fond-nuit, html.fond-nuit body { background: var(--barre); }
 .saisie-mots label.bon span { color: var(--ok-texte, var(--encre)); }
 .saisie-mots input:focus { outline: none; }
 .saisie-mots label:focus-within { box-shadow: 0 0 0 2px var(--action); }
-.saisie-mots input { flex: 1; min-width: 0; border: none; background: transparent; color: var(--encre); font: 700 max(16px, calc(15px*var(--t))) Inter, sans-serif; height: 40px; padding: 0; font-size: max(16px, calc(15px*var(--t))); }
+.saisie-mots input { flex: 1; min-width: 0; border: none; background: transparent; color: var(--encre); font: 700 calc(15px*var(--t)) Inter, sans-serif; height: 40px; padding: 0; font-size: calc(15px*var(--t)); }
 /* Ouverture sur fond nuit (Q124, H8) */
 .ecran.nuit { background: var(--barre); color: var(--creme); min-height: 100vh; min-height: 100dvh; }
 .ecran.nuit .nom { font: 800 40px/1 var(--chiffres); color: var(--barre-txt); text-align: center; }
@@ -232,7 +231,7 @@ html.fond-nuit, html.fond-nuit body { background: var(--barre); }
 .choix .txt b { font-size: calc(15px*var(--t)); }
 .choix .txt span { font-size: calc(13px*var(--t)); color: var(--gris); }
 .choix:disabled { opacity: .5; }
-.champ input { height: 48px; border-radius: var(--r-bouton); border: none; background: var(--carte); box-shadow: var(--ombre-carte); padding: 0 14px; font-size: max(16px, calc(15px*var(--t))); font-weight: 400; color: var(--encre); }
+.champ input { height: 48px; border-radius: var(--r-bouton); border: none; background: var(--carte); box-shadow: var(--ombre-carte); padding: 0 14px; font-size: calc(15px*var(--t)); font-weight: 400; color: var(--encre); }
 .erreur { color: var(--echec-texte); font-size: calc(15px*var(--t)); font-weight: 600; min-height: 1.2em; margin: 0; }
 .rangee { display: flex; flex-wrap: wrap; }
 .rangee > .btn { flex: 1; }
@@ -244,7 +243,7 @@ html.fond-nuit, html.fond-nuit body { background: var(--barre); }
 .btn.resultat.ok { border-color: var(--ok-bouton); }
 .btn.resultat.echec { border-color: var(--echec); }
 .boite.activite[aria-pressed="true"] { color: var(--blanc); border-width: 3px; }
-.texte { width: 100%; min-height: 44px; border-radius: var(--r-petit); border: 1px solid var(--trait); background: var(--fond); color: var(--encre); padding: 10px; font: 400 max(16px, calc(15px*var(--t)))/1.4 Inter, sans-serif; }
+.texte { width: 100%; min-height: 44px; border-radius: var(--r-petit); border: 1px solid var(--trait); background: var(--fond); color: var(--encre); padding: 10px; font: 400 calc(15px*var(--t))/1.4 Inter, sans-serif; }
 .boite.effort { padding: 0; font-weight: 700; }
 .boite.effort.choisi, .boite.forme.choisi { box-shadow: 0 0 0 2px var(--carte), 0 0 0 4px var(--encre); }
 .boite.forme { opacity: .55; }
@@ -1056,7 +1055,7 @@ button.coche[aria-checked="true"]::before { background: var(--ok); border-color:
 .cal-mois .ligne-cal { grid-template-columns: 38px repeat(7, minmax(0, 1fr)); gap: 2px; }
 .cal-mois .num-semaine { border: 0; background: none; padding: 0; min-height: 46px; justify-content: center; }
 .cal-mois .jour-mois { background: none; min-height: 46px; justify-content: flex-start; padding-top: 6px; border-radius: var(--r-bouton); } .cal-mois .jour-mois b { font-size: calc(15px*var(--t)); line-height: 1; }
-/* aujourd'hui, un cadre ocre (1.13, R55) ; ce que j'ai choisi, en vert (1.14, R74) */
+/* 1.13 (R55) : aujourd'hui, un cadre ocre ; ce que j'ai choisi, vert pâle et cadre vert */
 .cal-mois .jour-mois.aujourdhui { box-shadow: inset 0 0 0 2px var(--barre-txt); }
 .cal-mois .jour-mois.choisi { background: var(--choisi); box-shadow: inset 0 0 0 2px var(--cadre); } .cal-mois .jour-mois.choisi b { color: var(--sur-choisi); }
 .cal-mois .jour-mois.conseille { outline: 2px dashed var(--orange); outline-offset: -3px; }
@@ -1183,8 +1182,8 @@ span.coche { flex: none; } span.coche.oui { background: var(--page); border-colo
 /* la liste « Voir » */
 .voir { position: relative; width: 100%; min-height: 46px; display: flex; align-items: center; gap: 9px; border: 0; border-radius: var(--r-bouton); background: var(--carte); box-shadow: var(--ombre-carte); color: var(--encre); padding: 0 14px; font: 700 calc(15px*var(--t))/1.2 Inter, sans-serif; }
 .voir > .quoi { flex: 1; text-align: left; font-weight: 400; color: var(--gris); }
-.menu-voir { padding: 6px; } .menu-voir button { padding: 0 12px; } .menu-voir .titre-menu { padding: 4px 12px 2px; }
-.menu-filtres button[aria-checked="true"] { font-weight: 800; } .menu-filtres button[aria-checked="true"] .petit { color: inherit; }
+.menu-voir { padding: 4px 14px; } .menu-voir button { border-radius: 0; padding: 0; } .menu-voir button + button { border-top: 1px solid var(--sep); }
+.menu-voir button[aria-checked="true"], .menu-filtres.menu-voir button[aria-checked="true"] { background: none; color: var(--encre); font-weight: 800; }
 .chevron-bas { flex: none; }
 /* ---- Data (Y1 à Y6) ---- */
 .carte-athlete { padding: 14px; display: flex; flex-direction: column; gap: 11px; box-shadow: var(--ombre-carte); }
@@ -1236,9 +1235,10 @@ span.coche { flex: none; } span.coche.oui { background: var(--page); border-colo
 .cal-mois .tete-mois b { font-size: calc(15px*var(--t)); } 
 .carte-jour { padding: 14px var(--dedans); gap: 9px; } .carte-jour .titre-jour { color: var(--blanc); font-size: calc(18px*var(--t)); } .carte-jour .sous-jour, .sert { color: var(--auber-txt); }
 .lignes-semaine { margin: 0; } .carte .ligne-fil { box-shadow: none; min-height: 50px; } 
-.carte-saison .tete-saison { flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; color: var(--blanc); min-height: 44px; } .nom-saison { display: flex; align-items: center; gap: 8px; } .nom-saison > b { flex: 1; font: 800 calc(21px*var(--t))/1.15 var(--chiffres); } .carte-saison .tete-saison .fleche { color: var(--blanc); font-weight: 800; } .carte-saison .ligne-but > svg { color: var(--barre-txt); }
+.carte-saison .tete-saison { flex-direction: column; align-items: stretch; gap: 8px; color: var(--blanc); min-height: 44px; } .nom-saison { display: flex; align-items: center; gap: 8px; } .nom-saison > b { flex: 1; font: 800 calc(21px*var(--t))/1.15 var(--chiffres); } .carte-saison .tete-saison .fleche { color: var(--blanc); font-weight: 800; } .carte-saison .ligne-but > svg { color: var(--barre-txt); }
 .carte-auber .barre-obj { background: var(--lueur-3); } .carte-auber .barre-obj > span { background: var(--orange); }
 .case-cycle { background: var(--lilas); color: var(--encre); } .case-cycle .mois { color: var(--gris); } .case-cycle:is(.avenir, .acreer) { background: none; color: var(--blanc); outline: 1.5px dashed var(--signe-auber); outline-offset: -1.5px; } .case-cycle:is(.avenir, .acreer) .etat { color: var(--barre-txt); } .case-cycle:is(.avenir, .acreer) .mois { color: var(--auber-txt); }
+.case-cycle.encours { background: var(--barre-txt); color: var(--barre); } .case-cycle.encours .etat { background: var(--barre); color: var(--barre-txt); } .case-cycle.encours .mois { color: var(--barre); }
 .carte-saison .case-cycle[aria-pressed="true"] { box-shadow: 0 0 0 2.5px var(--aubergine), 0 0 0 5px var(--creme); } .carte-saison .case-cycle.passe[aria-pressed="true"] { background: var(--lilas); color: var(--encre); } .carte-saison .case-cycle.passe[aria-pressed="true"] .mois { color: var(--gris); } .carte-saison .case-cycle:is(.avenir, .acreer)[aria-pressed="true"] { background: none; outline: 1.5px dashed var(--signe-auber); } .carte-saison .case-cycle:is(.avenir, .acreer)[aria-pressed="true"] .etat { color: var(--barre-txt); }
 .carte-cycle { padding: 14px var(--dedans); display: flex; flex-direction: column; gap: 9px; box-shadow: var(--ombre-carte); font-size: calc(15px*var(--t)); } .carte-cycle .titre-jour { font: 800 calc(18px*var(--t))/1.15 var(--chiffres); } .carte-cycle :is(.sert, .sous-jour) { color: inherit; } .carte-cycle .sert b { color: var(--lilas-txt); } .carte-cycle .sur-nuit { color: var(--gris); font-size: calc(13px*var(--t)); }
 .stats-bloc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .stats-bloc > span { background: var(--carte); color: var(--encre); border-radius: var(--r-bouton); padding: 9px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; } .stats-bloc b { font: 800 calc(18px*var(--t))/1.15 var(--chiffres); } .stats-bloc .petit, .carte-cycle .stats-bloc .petit { color: var(--encre); font-size: calc(13px*var(--t)); }
@@ -1431,6 +1431,7 @@ button.ligne-signe { min-height: 52px; } .carte > div.ligne-signe { padding: 6px
 .but-athlete .barre-obj { background: var(--trait); } .barre-obj > span, .but-athlete .barre-obj > span { background: var(--prog); } .barre-obj.epaisse { background: var(--creux); } .barre-obj:is(.atteint, .aconfirmer) > span { background: var(--ok); } .barre-obj.tests > span { background: var(--tests); } .barre-obj.douleur > span { background: var(--douleur); }
 .barre-obj > span:is(.bloc, .voie, .falaise) { background: var(--ac); } .ligne-barre.bonne .barre-obj > span { background: var(--ok); } .ligne-barre.faible .barre-obj > span { background: var(--orange); } .ligne-barre.falaise .barre-obj > span { background: var(--neutre); } .ligne-barre.neutre .barre-obj > span { background: var(--anneau); }
 :is(.carte-auber, .carte-obj-tete, .carte-cycle-nuit) .barre-obj { background: var(--lueur-3); } :is(.carte-auber, .carte-obj-tete, .carte-cycle-nuit) .barre-obj > span { background: var(--creme); }
+.carte-saison .case-cycle.encours, .carte-saison .case-cycle.encours[aria-pressed="true"] { background: var(--creme-carte); color: var(--barre); } .carte-saison .case-cycle.encours .etat { background: var(--aubergine); color: var(--blanc); } .carte-saison .case-cycle.encours .mois, .carte-saison .case-cycle.encours[aria-pressed="true"] .mois { color: var(--gris-fixe); }
 .carte-saison .case-cycle.passe .etat, :root[data-theme="sombre"] .carte-saison .case-cycle.passe[aria-pressed="true"] .etat { background: var(--lilas-creux); color: var(--encre); }
 .groupe-cap { background: var(--carte); border-radius: var(--r-carte); box-shadow: var(--ombre-carte); padding: 14px var(--dedans); gap: 8px; } .groupe-cap .carte-obj, .groupe-cap .carte-obj.aconfirmer { border-radius: var(--r-bouton); box-shadow: none; }
 .radar-plein { fill: var(--prog); stroke: var(--prog); fill-opacity: .24; } .radar-point { fill: var(--prog); }
@@ -1571,7 +1572,7 @@ section.carte-athlete > button.but-athlete.but-athlete.but-athlete { width: auto
 .logo-app { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font: 800 25px/1 var(--chiffres); color: var(--barre-txt); } .logo-app sup { font-size: .62em; line-height: 1; align-self: center; margin: -9px 0 0 1px; }
 .rond-moi { flex: none; border-radius: var(--r-rond); background: var(--moi); color: var(--smoi, var(--creme)); display: flex; align-items: center; justify-content: center; overflow: hidden; width: 27px; height: 27px; font: 800 15px/1 var(--chiffres); box-shadow: 0 0 0 2px var(--creme); } .rond-moi img { width: 100%; height: 100%; object-fit: cover; }
 /* « Auj. 29 » */
-header.entete:has(.retour-auj) h1.grand { white-space: nowrap; }
+header.entete:has(.retour-auj) h1.grand { white-space: nowrap; font-size: min(calc(27px*var(--t)), 7vw); }
 .retour-auj { flex: none; height: 44px; padding: 0 9px; border: 0; border-radius: var(--r-rond); background: var(--barre-txt); color: var(--barre); font: 800 min(calc(15px*var(--t)), 3.9vw)/1 Inter, sans-serif; white-space: nowrap; }
 /* le « : » d'une heure, remonté au milieu des chiffres : la police le pose trop bas */
 .deux-points { display: inline-block; transform: translateY(-.063em); }
@@ -1620,37 +1621,12 @@ header.entete:has(.retour-auj) h1.grand { white-space: nowrap; }
 .mini.mini-gros { position: relative; border: 0; background: var(--carte); color: var(--encre); box-shadow: inset 0 0 0 1.5px var(--anneau); } .mini-gros::after { content: ''; position: absolute; inset: -8px -4px; } .mini-gros:has(.point:not(:empty)) { margin-right: 4px; } .mini-gros .point { width: auto; min-width: 15px; padding: 0 3px; right: -9px; border-radius: 8px; font-size: calc(13px*min(var(--t), 1.1)); }
 
 /* ===== 1.13 : le cycle en cours en grand, les dates à droite ===== */
-.cycle-choisi { background: var(--lueur-1); border-radius: var(--r-bouton); padding: 13px 12px 12px; display: flex; flex-direction: column; gap: 9px; color: var(--blanc); }
-.rang-cours { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .nom-cycle { font: 800 calc(18px*var(--t))/1.15 var(--chiffres); color: var(--creme); min-width: 0; overflow-wrap: anywhere; }
-.cycle-choisi .etat { flex: none; padding: 2px 10px; border-radius: var(--r-rond); background: var(--lueur-2); color: var(--creme); font: 700 calc(13px*var(--t))/1.5 Inter, sans-serif; } .cycle-choisi.encours .etat { background: var(--page); }
-.quand-cycle { font-size: calc(15px*var(--t)); color: var(--auber-txt); flex-wrap: wrap; } .cycle-choisi .sert { font-size: calc(15px*var(--t)); }
-.phases-cours { height: 10px; gap: 6px; margin: 3px 2px; } .phases-cours > .actuelle { box-shadow: 0 0 0 2px var(--aubergine), 0 0 0 4px var(--creme); }
-.cycle-choisi .stats-bloc { gap: 6px; } .cycle-choisi .stats-bloc > span { background: var(--lueur-1); color: var(--blanc); } .cycle-choisi .stats-bloc .petit { color: var(--auber-txt); }
-.carte-saison .case-cycle.encours { background: var(--lueur-1); color: var(--blanc); } .carte-saison .case-cycle.encours .etat { background: none; color: var(--barre-txt); } .carte-saison .case-cycle.encours .mois { color: var(--auber-txt); }
+.carte-saison .case-cycle.encours { grid-column: 1 / -1; align-items: stretch; gap: 7px; padding: 12px; text-align: left; }
+.rang-cours { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .case-cycle .rang-cours > b { font: 800 calc(18px*var(--t))/1.2 var(--chiffres); }
+.carte-saison .case-cycle.encours .rang-cours > .etat { width: auto; flex: none; padding: 1px 10px; background: var(--page); color: var(--blanc); }
+.phases-cours { height: 10px; margin-top: 1px; } .phases-cours > .actuelle { box-shadow: 0 0 0 2px var(--creme-carte), 0 0 0 4px var(--barre); }
 .groupe-cap > h2 { width: 100%; } .groupe-cap > h2 > :last-child { margin-left: auto; }
 .quand-obj { order: 2; flex: none; margin-left: auto; } .sert-obj { min-width: 0; } .quand-ligne { flex: none; }
 .quand-prevue { color: var(--encre); font-weight: 700; }
 /* la respiration est presque de la couleur de la page : un contour fin la montre */
 :is(.puce-phase, .case-phase, .num-phase, .phases-bloc > span).respiration:not([aria-pressed="true"]):not(.actuelle) { box-shadow: inset 0 0 0 1px var(--anneau); }
-
-/* ===== 1.14 ===== */
-/* le vert de ce qui est choisi : tout ce qui est écrit dessus se lit, et les points d'activité ont leur fond */
-:is(.boite, .puce, .btn, .case-dosage, .ligne, .segments button)[aria-pressed="true"] :is(.petit, .fleche) { color: inherit; }
-.ligne.choix-lieu[aria-pressed="true"] { background: var(--choisi); color: var(--sur-choisi); font-weight: 700; }
-.cal-mois :is(.jour-mois.choisi, .semaine-choisie .jour-mois) .points-jour:has(> *) { background: var(--carte); border-radius: var(--r-rond); padding: 0 4px; } .cal-mois :is(.jour-mois.choisi, .semaine-choisie .jour-mois) .points-jour .points-plus { color: var(--encre); }
-.cal-mois .jour-mois.choisi.aujourdhui { box-shadow: inset 0 0 0 2px var(--barre-txt); }
-.cal-mois .jour-mois.hors-mois:not(.choisi) { opacity: .4; }
-.num-phase.hors { font-weight: 700; font-size: calc(15px*var(--t)); height: 34px; align-self: flex-start; padding: 0 4px 6px; }
-/* la semaine en cours d'un cycle : le cadre d'aujourd'hui */
-.semaine-par-semaine .ligne-sps.actuelle { box-shadow: inset 0 0 0 2px var(--barre-txt); }
-/* l'activité choisie garde sa couleur ; ✓ le dit aussi */
-:is(.boite.activite, .case-depart) { position: relative; } .boite.activite[aria-pressed="true"] { box-shadow: none; } .coche-act { position: absolute; top: 3px; right: 6px; font: 800 calc(13px*var(--t))/1 Inter, sans-serif; }
-/* un exemple à toucher */
-.champ-exemples, .exemples { display: flex; flex-direction: column; gap: 6px; } .champ-exemples > .exemples { margin-top: 2px; }
-.exemples { flex-direction: row; flex-wrap: wrap; } .exemples > .petit { flex: 1 0 100%; } .exemple { min-height: 44px; max-width: 100%; padding: 6px 12px; border: 0; border-radius: var(--r-petit); background: var(--creux); color: var(--encre); font: 600 calc(15px*var(--t))/1.25 Inter, sans-serif; text-align: left; overflow-wrap: anywhere; white-space: pre-line; }
-/* « Nouveau bloc », « dont nouveaux » */
-.puce.puce-nouveau { flex: none; min-height: 44px; margin-left: auto; } .bas .puce-nouveau:not([aria-pressed="true"]) { background: var(--lueur-2); color: var(--creme); } .zone-nouveau { display: flex; } .zone-nouveau > .puce-nouveau { margin-left: 0; }
-.mot-neufs { grid-column: 1 / 3; text-align: right; }
-/* une erreur vide ne prend pas de place ; la carte de l'athlète s'arrête à son bandeau s'il n'y a rien dessous */
-.contenu > .erreur:empty { display: none; }
-.carte-athlete:not(:has(> :not(.bandeau-athlete))) { padding-bottom: 0; }

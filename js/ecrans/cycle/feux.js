@@ -323,7 +323,7 @@ function panneauFeu(type, f, fini, objectifs) {
         );
       d();
     } else if (type === 'seances') {
-      const v = { n: f?.type === 'seances' ? f.n : 12, grimpe: f?.type === 'seances' && f.quoi === 'grimpe' };
+      const v = { n: f?.type === 'seances' ? f.n : 12 };
       const d = () =>
         zone.replaceChildren(
           h(
@@ -335,27 +335,7 @@ function panneauFeu(type, f, fini, objectifs) {
               })
             )
           ),
-          h('span.etiquette', X.compter),
-          h(
-            'div.segments',
-            { role: 'group', 'aria-label': X.compter, 'data-nom': 'quelles-seances' },
-            ...[false, true].map(g =>
-              h(
-                'button',
-                {
-                  'aria-pressed': String(v.grimpe === g),
-                  on: {
-                    click: () => {
-                      v.grimpe = g;
-                      d();
-                    }
-                  }
-                },
-                g ? X.grimpeSeule : X.toutesSeances
-              )
-            )
-          ),
-          ok(() => ({ type: 'seances', n: v.n, ...(v.grimpe ? { quoi: 'grimpe' } : {}) }))
+          ok(() => ({ type: 'seances', n: v.n }))
         );
       d();
     } else if (type === 'douleur') {

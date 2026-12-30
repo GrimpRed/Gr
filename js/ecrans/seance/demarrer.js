@@ -364,8 +364,7 @@ function casesActivite(visibles, choisie, dehors, o) {
       'button.case-depart',
       { class: classe, 'data-nom': `depart-${nom}`, 'aria-pressed': String(oui), disabled: eteinte, on: { click: f } },
       signe,
-      h('span', lib),
-      oui && h('span.coche-act', { 'aria-hidden': 'true' }, '✓')
+      h('span', lib)
     );
   const p = (/** @type {string} */ d) => picto(d, { taille: 20, trait: 2.2 });
   const autre = () =>

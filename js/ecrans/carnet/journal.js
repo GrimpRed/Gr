@@ -18,7 +18,6 @@ import { activiteDe, affiche, nomAct } from '../commun/mesdonnees.js';
 import { couleurDe, court, nomDuBloc, tuile } from '../commun/tuile.js';
 import { zoneCote } from '../corps/jourcommun.js';
 import { carteDoigts } from '../corps/noterdoigts.js';
-import { boutonNouveau, peutEtreNouveau } from '../seance/nouveau.js';
 import { carteResultats } from '../data/resultatstests.js';
 import { choisirLigne } from '../lieux/choisirligne.js';
 import { ligneEssai, panneauEssai } from '../lieux/essai.js';
@@ -94,11 +93,6 @@ export function seancePassee(racine, id, retour, o = {}) {
           )
         )
       ),
-      peutEtreNouveau(p) &&
-        boutonNouveau(p, String(lire(p, 'discipline', act)), () => {
-          fermer();
-          ici();
-        }),
       act === 'voie' &&
         !falaise &&
         choixAssurage(String(lire(p, 'assurage', '')), async k => {
@@ -359,12 +353,7 @@ export function seancePassee(racine, id, retour, o = {}) {
                         { class: priseConfondue(c.fond), style: `background:${c.fond};color:${c.encre}` },
                         court(String(b ? lire(b, 'niveau', '') : lire(p, 'cote', '')))
                       ),
-                      h(
-                        'span',
-                        { style: 'flex:1;font-weight:600' },
-                        b ? nomDuBloc(b) : T.seance.sansBloc(String(lire(p, 'cote', ''))),
-                        peutEtreNouveau(p) && lire(p, 'nouveau', false) && ` · ${T.seance.nouveauMot}`
-                      ),
+                      h('span', { style: 'flex:1;font-weight:600' }, b ? nomDuBloc(b) : T.seance.sansBloc(String(lire(p, 'cote', '')))),
                       h('span.petit', heureCourte(Number(lire(p, 'heure', 0)))),
                       h(
                         'span.marque-ligne',

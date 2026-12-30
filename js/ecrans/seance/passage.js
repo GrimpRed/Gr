@@ -9,7 +9,6 @@ import { T } from '../../textes.js';
 import { h, message, panneau } from '../commun/dom.js';
 import { nomDuBloc } from '../commun/tuile.js';
 import { assurageDe, choixAssurage } from './assurage.js';
-import { puceNouveau } from './nouveau.js';
 
 /** @typedef {import('../../noyau/modele.js').Element} Element */
 
@@ -60,17 +59,7 @@ export function panneauResultat(q, apres) {
   // 1.7.2 (AC20) : une voie de salle garde son assurage ; celui de la séance du jour, sinon le dernier dans ce lieu
   const voie = q.discipline === 'voie',
     zone = h('div');
-  let choisi = '',
-    neuf = false;
-  const zoneNeuf = h('div');
-  const dessinerNeuf = () =>
-    zoneNeuf.replaceChildren(
-      puceNouveau(neuf, q.discipline, () => {
-        neuf = !neuf;
-        dessinerNeuf();
-      })
-    );
-  dessinerNeuf();
+  let choisi = '';
   const quand = () => {
     const [a, m, j] = jour.split('-').map(Number);
     return new Date(a, m - 1, j, 12).getTime();
@@ -93,8 +82,6 @@ export function panneauResultat(q, apres) {
   panneau(q.bloc ? nomDuBloc(q.bloc) : `${P.sansBloc} · ${q.cote ?? ''}`, fermer => [
     h('label.champ', P.quand, champ),
     voie && zone,
-    // 1.14 (Q543)
-    !q.bloc && zoneNeuf,
     h(
       'div.rangee',
       { style: 'flex-wrap:nowrap' },
@@ -120,10 +107,7 @@ export function panneauResultat(q, apres) {
                   ...(voie ? { assurage: assurage() } : {})
                 };
                 if (q.bloc) v.bloc = q.bloc.id;
-                else {
-                  v.cote = q.cote ?? '';
-                  if (neuf && k === 'ok') v.nouveau = true;
-                }
+                else v.cote = q.cote ?? '';
                 await ajouter('passage', v);
                 fermer();
                 message(s ? P.ajouteSeance : P.ajouteSeul);

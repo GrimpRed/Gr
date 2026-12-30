@@ -1,7 +1,7 @@
 // Les pièces du bilan : passages à préciser, effort, ce que j'ai appris, heures et activité à corriger.
 
 import { CAUSES } from '../../noyau/causes.js';
-import { activitesDesPassages, estGrimpe } from '../../noyau/activites.js';
+import { estGrimpe } from '../../noyau/activites.js';
 import { deplacerSeance, finDe, SEANCE_MAX_MS } from '../../noyau/calculs.js';
 import { depuisIso, iso, plusJours } from '../../noyau/dates.js';
 import { priseConfondue } from '../../noyau/echelles.js';
@@ -11,12 +11,11 @@ import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { lettreAct } from '../commun/activite.js';
 import { h, message, panneau, picto, PICTOS } from '../commun/dom.js';
-import { activitesProposees, mesSeances, nomAct } from '../commun/mesdonnees.js';
+import { activitesProposees, mesSeances } from '../commun/mesdonnees.js';
 import { couleurDe, court, nomDuBloc } from '../commun/tuile.js';
 import { disciplinesDe } from '../lieux/sallecommun.js';
 import { ecrans } from '../registre.js';
 import { assurageDe } from './assurage.js';
-import { boutonNouveau, peutEtreNouveau } from './nouveau.js';
 import { arreterComptes } from './programmeseance.js';
 
 /** @typedef {import('../../noyau/modele.js').Element} Element */
@@ -94,14 +93,11 @@ export const corrigerHeures = (/** @type {BilanOuvert} */ O) =>
   });
 
 /** Q411 : une séance rangée dans la mauvaise activité ; ce qui est déjà écrit dans le bilan est gardé. @param {BilanOuvert} O */
-export const changerActivite = O => {
-  // 1.14 (B49) : avec des passages, seulement ce qu'ils permettent, et l'app dit pourquoi
-  const permis = activitesDesPassages(O.ps, coffre.trouver);
+export const changerActivite = O =>
   panneau(T.activites.changer, fermer => [
-    permis.length > 0 && h('p.petit', { style: 'margin:0;font-size:calc(15px*var(--t))' }, T.activites.passagesDe(permis.map(nomAct))),
     h(
       'div.lignes',
-      ...activitesProposees([O.act]).filter(a => !permis.length || permis.includes(a.cle) || a.cle === O.act).map(a =>
+      ...activitesProposees([O.act]).map(a =>
         h(
           'button.ligne',
           {
@@ -120,9 +116,7 @@ export const changerActivite = O => {
                   ? undefined
                   : convient(O.salle)
                     ? O.salle
-                    : permis.length
-                      ? undefined // ses passages ont leurs cotes : l'app ne devine pas le lieu
-                      : dernier
+                    : dernier
                       ? coffre.trouver(String(lire(dernier, 'salle', '')))
                       : coffre.liste('salle').find(convient);
                 const dehors = lieu?.type === 'site';
@@ -144,7 +138,6 @@ export const changerActivite = O => {
       )
     )
   ]);
-};
 
 /** L'aisance d'un passage réussi : trois boutons. @param {BilanOuvert} O @param {string} id */
 function choixAisance(O, id) {
@@ -190,17 +183,6 @@ const choixCause = (O, id) =>
     ...CAUSES.map(k => h('option', { value: k, selected: O.etat.causes[id] === k }, B.causes[k]))
   );
 
-/** « Nouveau bloc », écrit tout de suite. @param {Element} p */
-function zoneNouveau(p) {
-  const zone = h('div.zone-nouveau');
-  const d = () => {
-    const x = coffre.trouver(p.id) ?? p;
-    zone.replaceChildren(boutonNouveau(x, String(lire(x, 'discipline', 'bloc')), d));
-  };
-  d();
-  return zone;
-}
-
 /** @param {BilanOuvert} O @param {Element} p */
 export const lignePassage = (O, p) => {
   const ok = lire(p, 'resultat') === 'ok';
@@ -222,8 +204,7 @@ export const lignePassage = (O, p) => {
       h('span', { style: 'flex:1;font-weight:600' }, b ? nomDuBloc(b) : T.seance.sansBloc(String(lire(p, 'cote', '')))),
       O.styleDe(p) && h('span.pilule-style', O.styleDe(p))
     ),
-    ok ? choixAisance(O, p.id) : choixCause(O, p.id),
-    peutEtreNouveau(p) && zoneNouveau(p)
+    ok ? choixAisance(O, p.id) : choixCause(O, p.id)
   );
 };
 

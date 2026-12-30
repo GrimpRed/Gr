@@ -36,7 +36,7 @@ export function ecranDosage(racine, b, seances, changer, retour) {
     let plus = null;
     const cartes = enParties
       .map(s => {
-        const lignes = PA.lignesDe(s.g.parties ?? []).filter(l => l.n.length && (l.type !== 'texte' || l.unite) && !(l.type === 'exercice' && l.sansSerie));
+        const lignes = PA.lignesDe(s.g.parties ?? []).filter(l => l.n.length && (l.type !== 'texte' || l.unite));
         for (const l of lignes)
           if (l.type === 'grimper' && l.mode === 'essais') {
             const x = PA.plusForteHausse(PA.etendre(l.n, n));

@@ -19,8 +19,7 @@ import { estSupprime, lire } from './modele.js';
  * texte : sans `unite`, un nombre dit seulement les semaines où la ligne est là (0 ou 1).
  * exercice : `dose` sans les séries quand `n` les compte (« 30 s, 30 s de repos »).
  * @typedef {{type: 'grimper', mode: 'reussir'|'essais'|'duree', discipline: Discipline, cote: string, jusqua: string, inclinaison: string, assurage: string, note: string, n: number[]}} Grimper
- * `sansSerie` (1.14) : `n` dit seulement les semaines où l'exercice est là (0 ou 1), pas des séries.
- * @typedef {{type: 'exercice', nom: string, dose: string, n: number[], sansSerie?: boolean}} Exercice
+ * @typedef {{type: 'exercice', nom: string, dose: string, n: number[]}} Exercice
  * @typedef {{type: 'routine'|'test', nom: string, n: number[]}} Nomme
  * @typedef {{type: 'texte', texte: string, unite: string, n: number[]}} Texte
  * @typedef {Grimper|Exercice|Nomme|Texte} Ligne
@@ -91,7 +90,7 @@ export const coteEcrite = l =>
  * @param {number} [w]
  */
 export function titreLigne(l, w) {
-  const k = w === undefined || (l.type === 'exercice' && l.sansSerie) ? null : nombreDe(l, w),
+  const k = w === undefined ? null : nombreDe(l, w),
     x = k === null ? '' : `${k} `;
   if (l.type === 'texte') return k === null || !l.unite ? l.texte : `${l.texte} : ${k} ${l.unite}`;
   if (l.type === 'exercice')
@@ -166,10 +165,7 @@ export function lireParties(x) {
         n: n.length ? n : [1]
       };
     }
-    if (l?.type === 'exercice') 
-      return txt(l.nom, 80)
-        ? { type: 'exercice', nom: txt(l.nom, 80), dose: txt(l.dose), n, ...(l.sansSerie && n.length ? { sansSerie: true } : {}) }
-        : null;
+    if (l?.type === 'exercice') return txt(l.nom, 80) ? { type: 'exercice', nom: txt(l.nom, 80), dose: txt(l.dose), n } : null;
     if (l?.type === 'routine' || l?.type === 'test') return txt(l.nom, 80) ? { type: l.type, nom: txt(l.nom, 80), n } : null;
     return txt(l?.texte, 200) ? { type: 'texte', texte: txt(l.texte, 200), unite: txt(l.unite, 12), n } : null;
   };

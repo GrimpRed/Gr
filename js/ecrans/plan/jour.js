@@ -97,7 +97,7 @@ export function pageJour(racine, nav) {
           'data-nom': 'prevoir-jour',
           on: {
             click: () =>
-              passe ? ecrans.nouvelleSeancePassee(racine, nav.revenir, { jour: etat.jour }) : ecrans.editeurPrevue(racine, nav.revenir, { jour: etat.jour })
+              passe ? ecrans.nouvelleSeancePassee(racine, nav.revenir) : ecrans.editeurPrevue(racine, nav.revenir, { jour: etat.jour })
           }
         },
         passe ? P.ajouterPasse : P.prevoirJour

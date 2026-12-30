@@ -1,22 +1,22 @@
-// Le calendrier du Journal : une semaine ou un vrai mois (1.14, R72) ; les jours où quelque chose est fait. Et le jour vide qu'on touche.
+// Le calendrier du Journal : une semaine, cinq, ou un mois entier ; les jours où quelque chose est fait. Et le jour vide qu'on touche.
 
-import { date, debutMois, decalageMois, ecartSemaines, minuit, moisMontre, plusJours } from '../../noyau/dates.js';
+import { date, minuit, moisAnnee, plusJours } from '../../noyau/dates.js';
 import { FORME } from '../../noyau/forme.js';
 import { lire } from '../../noyau/modele.js';
 import { T } from '../../textes.js';
-import { classeAct, nomCycle, pointsJour } from '../commun/activite.js';
+import { classeAct, majuscule, nomCycle, pointsJour } from '../commun/activite.js';
 import { h, panneau, picto, PICTOS } from '../commun/dom.js';
 import { mesSeances } from '../commun/mesdonnees.js';
 import { cleDuJour, jourDe, panneauForme } from '../corps/jourcommun.js';
 import { panneauNuit } from '../corps/monjour.js';
-import { phaseDeLaSemaine, signeSemaine, titreDeplie, titreMois, titreSemaineCal } from '../plan/calendrier.js';
+import { phaseDeLaSemaine, titreCal, titreDeplie } from '../plan/calendrier.js';
 import { vue } from './etatcarnet.js';
-import { auPresent, choisirSemaine } from './periode.js';
+import { auPresent, choisirSemaine, debutMois } from './periode.js';
 
 const C = T.carnet;
 
 /**
- * Les semaines dans l'ordre d'un calendrier ; les flèches vont de mois en mois (ou de semaine en semaine), jamais vers l'avenir.
+ * La semaine la plus récente en haut ; les flèches vont vers le passé, jamais vers l'avenir.
  * @param {number} l0
  * @param {number} l1
  * @param {number} n
@@ -28,8 +28,6 @@ export function calendrier(l0, l1, n, ici) {
       const t = Number(lire(s, 'debut', 0));
       return t >= l0 && t < l1;
     });
-  const parMois = vue.periode === 'mois',
-    montre = parMois ? debutMois(vue.ref) : vue.ouvert ? moisMontre(vue.decalage) : 0;
   const jour = (/** @type {number} */ jt) => {
     const f = l.filter(s => minuit(Number(lire(s, 'debut', 0))) === jt),
       pts = f.map(s => `${classeAct(String(lire(s, 'activite', '')))} fait`);
@@ -37,7 +35,7 @@ export function calendrier(l0, l1, n, ici) {
       'button.jour-mois',
       {
         class: [
-          montre && debutMois(jt) !== montre ? 'hors-mois' : '',
+          vue.periode === 'mois' && new Date(jt).getMonth() !== new Date(vue.ref).getMonth() ? 'hors-mois' : '',
           jt === auj ? 'aujourdhui' : '',
           jt === vue.jour ? 'choisi' : ''
         ]
@@ -61,13 +59,14 @@ export function calendrier(l0, l1, n, ici) {
       pointsJour(pts)
     );
   };
+  const mois = vue.periode === 'mois';
   const aller = (/** @type {number} */ d) => () => {
-    if (parMois) {
+    if (mois) {
       Object.assign(vue, { ref: debutMois(vue.ref, d), jour: 0 });
       ici();
       return;
     }
-    vue.decalage = Math.min(0, montre ? decalageMois(debutMois(montre, d)) : vue.decalage + d);
+    vue.decalage = Math.min(0, vue.decalage + d * n);
     vue.jour = 0;
     vue.sem = 0;
     ici();
@@ -77,29 +76,22 @@ export function calendrier(l0, l1, n, ici) {
     { 'data-nom': 'calendrier-carnet', class: vue.ouvert ? 'ouvert' : '' },
     h(
       'div.tete-mois',
-      h('button.fleche-nav', { 'aria-label': montre ? T.plan.moisAvant : C.semainePrecedente, on: { click: aller(-1) } }, '‹'),
-      parMois
-        ? h('b', titreMois(vue.ref))
-        : titreDeplie('deplier-carnet', montre ? titreMois(montre) : titreSemaineCal(l0), vue.ouvert, () => {
+      h('button.fleche-nav', { 'aria-label': C.semainePrecedente, on: { click: aller(-1) } }, '‹'),
+      mois
+        ? h('b', majuscule(moisAnnee(vue.ref)))
+        : titreDeplie('deplier-carnet', titreCal(l0, plusJours(l1, -1)), vue.ouvert, () => {
             vue.ouvert = !vue.ouvert;
-            // en dépliant, le mois du jour choisi ; en repliant, sa semaine
-            const la = vue.jour || (vue.periode === 'semaine' ? vue.sem : 0);
-            if (la) vue.decalage = Math.min(0, vue.ouvert && vue.jour ? decalageMois(la) : ecartSemaines(auj, la));
             ici();
           }),
       h(
         'button.fleche-nav',
-        {
-          'aria-label': montre ? T.plan.moisApres : C.semaineSuivante,
-          disabled: montre ? debutMois(montre, 1) > auj : vue.decalage >= 0,
-          on: { click: aller(1) }
-        },
+        { 'aria-label': C.semaineSuivante, disabled: mois ? debutMois(vue.ref, 1) > auj : vue.decalage >= 0, on: { click: aller(1) } },
         '›'
       )
     ),
     h('div.ligne-cal.entete-cal', { 'aria-hidden': 'true' }, h('span'), ...['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => h('span', x))),
     ...Array.from({ length: n }, (_, k) => {
-      const x = plusJours(l0, 7 * k),
+      const x = plusJours(l1, -7 * (k + 1)),
         ph = phaseDeLaSemaine(x);
       return h(
         'div.ligne-cal',
@@ -116,7 +108,7 @@ export function calendrier(l0, l1, n, ici) {
               }
             }
           },
-          !ph && signeSemaine(),
+          !ph && h('span.num-phase.hors', T.plan.semCourt),
           ph && h('span.num-phase', { class: ph.phase, 'aria-label': `${nomCycle(ph.cycle)}, S${ph.k + 1}` }, `S${ph.k + 1}`)
         ),
         ...Array.from({ length: 7 }, (_y, i) => jour(plusJours(x, i)))
@@ -125,12 +117,12 @@ export function calendrier(l0, l1, n, ici) {
   );
 }
 
-/** 1.5.1 : un jour vide n'a plus de ligne ; on choisit la date pour noter sa nuit ou sa forme. @param {() => void} apres @param {number} [jour] */
-export function choisirJour(apres, jour = 0) {
+/** 1.5.1 : un jour vide n'a plus de ligne ; on choisit la date pour noter sa nuit ou sa forme. @param {() => void} apres */
+export function choisirJour(apres) {
   const hier = new Date();
   hier.setDate(hier.getDate() - 1);
   panneau(C.unJour, fermer => {
-    const d = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: cleDuJour(jour || hier.getTime()), max: cleDuJour() }));
+    const d = /** @type {HTMLInputElement} */ (h('input.texte', { type: 'date', value: cleDuJour(hier.getTime()), max: cleDuJour() }));
     return [
       h('label.champ', C.quelJour, d),
       h(

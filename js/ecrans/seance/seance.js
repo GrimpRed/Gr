@@ -34,7 +34,6 @@ import { carteAuProgramme } from './auprogramme.js';
 import { arreterTic, bande } from './bande.js';
 import { CAUSES, troisCauses } from '../../noyau/causes.js';
 import { coteSansBloc, groupe, marque } from './blocsseance.js';
-import { boutonNouveau } from './nouveau.js';
 import { panneauDouleur } from './douleur.js';
 import { panneauEnGros } from './engros.js';
 import { tuilesDuFil } from './fil.js';
@@ -405,17 +404,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       'div.bas.panneau-noter',
       { role: 'region', 'aria-label': X.ressenti },
       b.repos,
-      h(
-        'div.tete-panneau',
-        h('b', X.commentCetait),
-        h('span.petit', X.facultatif),
-        // 1.14 (Q543) : noté par la cote, sans tuile ; sans y toucher, c'est un bloc refait
-        p &&
-          !lire(p, 'bloc', '') &&
-          boutonNouveau(p, act, () => {
-            ici({ ressenti: p.id });
-          })
-      ),
+      h('div.tete-panneau', h('b', X.commentCetait), h('span.petit', X.facultatif)),
       // Q154 : une seule rangée ; « À vue » s'ajoute quand c'est un flash (premier essai sur ce bloc)
       h(
         'div.rangee',

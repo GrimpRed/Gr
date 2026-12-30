@@ -10,7 +10,6 @@ import { etapesDe, gabaritDe } from '../../noyau/plan.js';
 import { T } from '../../textes.js';
 import { choixActivite, lettreAct, P } from '../commun/activite.js';
 import { afficher, h, message, panneau } from '../commun/dom.js';
-import { exemples } from '../commun/exemples.js';
 import { activitesProposees, nomAct } from '../commun/mesdonnees.js';
 import { nombres, roue } from '../commun/roue.js';
 
@@ -79,7 +78,7 @@ export function ecranGrille(racine, b, o) {
           h('input.texte', { type: 'text', maxlength: 80, value: g.titre ?? '', 'aria-label': X.titre })
         ),
         etapes = /** @type {HTMLTextAreaElement} */ (
-          h('textarea.texte', { rows: 5, maxlength: 4000, 'aria-label': X.etapes, })
+          h('textarea.texte', { rows: 5, maxlength: 4000, 'aria-label': X.etapes, placeholder: X.etapesAide })
         ),
         consigne = /** @type {HTMLInputElement} */ (
           h('input.texte', { type: 'text', maxlength: 600, value: g.consigne ?? '', 'aria-label': X.consigne })
@@ -126,7 +125,6 @@ export function ecranGrille(racine, b, o) {
         zone,
         h('label.champ', X.titre, titre),
         h('label.champ', X.etapes, etapes),
-        exemples(etapes, [{ titre: T.parties.exemple, l: [X.etapesAide] }]),
         h('label.champ', X.consigne, consigne),
         act &&
           h(

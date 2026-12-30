@@ -50,7 +50,7 @@ export const ALLEGE = 'Semaine allégée';
  * une cote peut se compter depuis le début du cycle, et seulement en tête.
  * @typedef {{type: 'cote', discipline: Discipline, cote: string, blocs: number, lieu?: 'salle'|'falaise', taux?: number, inclinaison?: string, assurage?: 'tete', depuis?: 'cycle', obligatoire?: boolean}
  *  |{type: 'texte', texte: string, fait?: boolean, obligatoire?: boolean}|{type: 'objectif', objectif: string, obligatoire?: boolean}
- * |{type: 'seances', n: number, quoi?: 'grimpe', obligatoire?: boolean}|{type: 'douleur', zone: string, max: number, semaines: number, obligatoire?:
+ * |{type: 'seances', n: number, obligatoire?: boolean}|{type: 'douleur', zone: string, max: number, semaines: number, obligatoire?:
  * boolean}
  *  |{type: 'test', test: string, cible: number, unite?: string, sens: 'haut'|'bas', obligatoire?: boolean}} Feu
  */
@@ -465,11 +465,7 @@ export function avancementCritere(c, passages, trouver, maintenant = Date.now(),
 export function etatFeu(f, passages, trouver, maintenant = Date.now(), cy) {
   if (f.type === 'seances') {
     const n = cy
-      ? vivants(cy.prevues).filter(p => {
-          const a = String(lire(p, 'activite', ''));
-          // 1.14 (Q539) : toutes, ou la grimpe seulement
-          return (f.quoi === 'grimpe' ? a === 'bloc' || a === 'voie' : a !== 'tests') && statut(p, cy.seances, maintenant) === 'faite';
-        }).length
+      ? vivants(cy.prevues).filter(p => String(lire(p, 'activite', '')) !== 'tests' && statut(p, cy.seances, maintenant) === 'faite').length
       : 0;
     return { atteint: n >= f.n, texte: '', compte: `${Math.min(n, f.n)}/${f.n}` };
   }
@@ -809,7 +805,7 @@ export function lireProgramme(texte) {
         ...(f.depuis === 'cycle' ? { depuis: 'cycle' } : {}),
         ...o
       };
-    if (f?.type === 'seances') return { type: 'seances', n: entier(f.n, 1, 400), ...(f.quoi === 'grimpe' ? { quoi: 'grimpe' } : {}), ...o };
+    if (f?.type === 'seances') return { type: 'seances', n: entier(f.n, 1, 400), ...o };
     if (f?.type === 'douleur')
       return { type: 'douleur', zone: txt(f.zone, 20), max: entier(f.max, 0, 10), semaines: entier(f.semaines, 1, 12), ...o };
     if (f?.type === 'test' && txt(f.test, 60) && Number.isFinite(Number(f.cible)))
