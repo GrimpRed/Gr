@@ -91,10 +91,10 @@ export function ecranStats(racine, retour) {
     ...(pratique.length ? cartesGrimpe(x, quoi, de, a, ici) : []),
     x.notes.length > 0 &&
       h(
-        'section.carte',
+        'div.lignes',
         { 'data-nom': 'vers-niveau' },
         h(
-          'button.ligne-signe',
+          'button.ligne',
           { on: { click: () => ecrans.ecranNiveau(racine, ici) } },
           h('span.lib', h('b', S.monNiveau), h('span.petit', T.data.versNiveauAide)),
           h('span.fleche', { 'aria-hidden': 'true' }, '›')

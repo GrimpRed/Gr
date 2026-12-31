@@ -89,7 +89,7 @@ export function cartesComparaison(l, ici) {
               }
             },
             h('span.lib', t.nom),
-            t.nom === test?.nom && h('span.val', '✓')
+            t.nom === test?.nom && h('span.val.choisie', '✓')
           )
         )
       )

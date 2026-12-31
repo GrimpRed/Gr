@@ -83,13 +83,6 @@ export function rangeePoint(l, choisi, f) {
       )
     )
   );
-  // la rangée s'ouvre près du dernier point haut
-  const b = bilanLigne(l, passagesLigne(l.id)).pointHaut;
-  const vers = choisi || (b === 'top' ? n : b);
-  requestAnimationFrame(() => {
-    const c = /** @type {HTMLElement|null} */ (el.querySelector(`[data-k="${vers}"]`));
-    if (c) el.scrollLeft = c.offsetLeft - el.offsetLeft - el.clientWidth / 2 + 20;
-  });
   return el;
 }
 

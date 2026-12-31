@@ -176,21 +176,20 @@ export function ficheCoach(racine, id, retour, vue = {}) {
       h(
         'header.entete',
         h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'),
-        h('div.titres', h('h1', C.coach), h('span.sous-titre', nomDe(id))),
+        h('h1', C.coach),
         h('button.icone', { 'aria-label': C.options, 'data-nom': 'options-coach', on: { click: options } }, '⋯')
       ),
       h(
         'div.contenu',
         h(
           'section.carte-coach',
-          { class: teinteDe(id) },
-          h('span.initiale-coach', { 'aria-hidden': 'true' }, nomDe(id).trim().slice(0, 1).toUpperCase()),
+          h('span.initiale-coach', { class: teinteDe(id), 'aria-hidden': 'true' }, nomDe(id).trim().slice(0, 1).toUpperCase()),
           h(
             'span.titres',
             h('b', nomDe(id)),
             h('span', tete ? `${C.cadres[/** @type {'club'} */ (tete.cadre)] ?? ''} · ${duAu(tete)}` : C.aPreciser)
           ),
-          enCours && h('span.mot', C.enCours)
+          enCours && h('span.mot.en-cours', C.enCours)
         ),
         h(
           'section.carte',

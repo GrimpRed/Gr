@@ -9,7 +9,7 @@ import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { entreesReliees } from '../carnet/entrees.js';
 import { nomCycle } from '../commun/activite.js';
-import { afficher, h, message, panneau, picto } from '../commun/dom.js';
+import { afficher, h, message, panneau, picto, PICTOS } from '../commun/dom.js';
 import { groupeDe, mesCycles, mesObjectifs, mesPrevues, mesSeances, nomAct } from '../commun/mesdonnees.js';
 import { ICO } from '../commun/tuiles.js';
 import { detailCompetition, nomCompetition } from '../competition/compcommun.js';
@@ -385,7 +385,7 @@ export function ficheObjectif(racine, id, retour) {
                   return h(
                     'button.ligne',
                     { on: { click: () => ecrans.ficheCycle(racine, c.id, ici) } },
-                    h('span.ico-ajout', '▦'),
+                    h('span.ico-ajout', { 'aria-hidden': 'true' }, picto(PICTOS.plan, { taille: 18 })),
                     h(
                       'span.lib',
                       `${K_.cycleServi} · ${nomCycle(c)}`,

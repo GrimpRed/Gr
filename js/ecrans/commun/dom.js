@@ -124,7 +124,7 @@ export function picto(chemin, o = {}) {
 export const PICTOS = {
   bloc: 'M4 19l3-9 5-4 6 3 2 10z',
   voie: 'M8 21c4-3-4-6 0-9s-4-6 0-9M16 4v17',
-  maison: 'M3 11l9-7 9 7M5 10v10h14V10',
+  maison: 'M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10', // 1.15 (RS58) : l'haltère, partout
   course: 'M5 20l4-6 3 2 3-5 4 3M14 5a1.5 1.5 0 1 0 0 .1',
   journal: 'M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM9 8h6M9 12h6',
   salles: 'M4 20V9l8-5 8 5v11M9 20v-6h6v6',
@@ -150,6 +150,9 @@ export const PICTOS = {
   chevron: 'M6 9l6 6 6-6',
   loupe: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.2 16.2L21 21',
   pause: 'M8 5v14M16 5v14',
+  semaines: 'M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4',
+  modele: 'M8 8h12v12H8zM4 16V4h12',
+  recevoir: 'M12 3v12M7 10l5 5 5-5M4 19h16',
   minuteur: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2 2M10 2h4'
 };
 

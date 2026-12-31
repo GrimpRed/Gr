@@ -201,35 +201,13 @@ export function panneauEnGros(seance, apres) {
   ]);
 }
 
-/**
- * Au bilan : une carte, ouverte d'office quand aucun passage n'est noté.
- * @param {ReturnType<typeof compteur>} c
- * @param {boolean} ouverte
- */
-export function carteEnGros(c, ouverte) {
-  const corps = h(
-      'div.corps-gros',
-      { hidden: !ouverte },
-      h('p.petit', { style: 'margin:0' }, E.aide),
-      c.zone,
-      h('p.petit', { style: 'margin:0' }, E.compte)
-    ),
-    fleche = h('span.fleche', { 'aria-hidden': 'true' }, ouverte ? '▾' : '›');
-  const tete = h(
-    'button.tete-ligne',
-    {
-      'aria-expanded': String(ouverte),
-      on: {
-        click: () => {
-          const o = corps.hidden;
-          corps.hidden = !o;
-          tete.setAttribute('aria-expanded', String(o));
-          fleche.textContent = o ? '▾' : '›';
-        }
-      }
-    },
-    h('b', E.titre),
-    fleche
+/** « En gros » au bilan d'une séance passée : une carte avec son titre (1.15, RS68), toujours ouverte. @param {{zone: HTMLElement}} c */
+export const carteEnGros = c =>
+  h(
+    'section.carte',
+    { 'data-nom': 'en-gros' },
+    h('h2', E.titre),
+    h('p.petit', { style: 'margin:0' }, E.aide),
+    c.zone,
+    h('p.petit', { style: 'margin:0' }, E.compte)
   );
-  return h('section.carte', { 'data-nom': 'en-gros', style: 'gap:8px' }, tete, corps);
-}

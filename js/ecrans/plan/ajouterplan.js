@@ -5,7 +5,7 @@ import { choisirFichier } from '../../adaptateurs/fichiers.js';
 import * as PL from '../../noyau/plan.js';
 import { T } from '../../textes.js';
 import { P } from '../commun/activite.js';
-import { h, message, panneau } from '../commun/dom.js';
+import { h, message, panneau, picto, PICTOS } from '../commun/dom.js';
 import { affiche } from '../commun/mesdonnees.js';
 import { panneauCompetition } from '../competition/creer.js';
 import { recevoirProgramme } from '../cycle/modeles.js';
@@ -16,7 +16,10 @@ import { envoyerSemaines, recevoirSemaines } from './semainecoach.js';
 const A = T.ajouterPlan;
 const S = T.semaineCoach;
 
-/** Une ligne de panneau : signe (ou rien), titre, une phrase, ce qu'elle ouvre. @typedef {[string, string, string, () => void, string?]} Choix */
+/** Une ligne de panneau : signe ou dessin (ou rien), titre, une phrase, ce qu'elle ouvre. @typedef {[string|Node, string, string, () => void, string?]} Choix */
+
+/** 1.15 (RS58) : un dessin de l'app, jamais un signe de l'iPhone. @param {string} d */
+const dessin = d => picto(d, { taille: 18 });
 
 /** Un panneau de choix : toucher une ligne le ferme, puis l'ouvre. @param {string} titre @param {Array<Choix|false>} choix */
 const panneauChoix = (titre, choix) =>
@@ -67,7 +70,7 @@ export function panneauAjouter(racine, revenir) {
     ['T', A.tests, A.testsAide, () => prevoirTests(revenir)],
     affiche('competition') && ['◆', T.competition.titre, T.competition.prevoirAide, () => panneauCompetition('prevoir', {}, revenir)],
     [
-      '⇄',
+      dessin(PICTOS.semaines),
       S.titre,
       S.titreAide,
       () =>
@@ -82,10 +85,10 @@ export function panneauAjouter(racine, revenir) {
 /** « Construire », dans Plan › Cycles. @param {HTMLElement} racine @param {() => void} revenir */
 export function panneauConstruire(racine, revenir) {
   panneauChoix(A.construire, [
-    ['▦', A.cycle, A.cycleAide, () => ecrans.assistant(racine, revenir)],
-    affiche('coachs') && ['C', A.coach, A.coachAide, () => ecrans.assistant(racine, revenir, { depart: 'coach' })],
-    ['◎', P.monProgramme, P.monProgrammeAide, () => ecrans.ecranProgramme(racine, revenir)],
-    ['◫', A.modele, A.modeleAide, () => ecrans.ecranModeles(racine, revenir)],
-    ['⇣', A.fichier, A.fichierAide, () => void ouvrirProgramme(racine, revenir)]
+    [dessin(PICTOS.plan), A.cycle, A.cycleAide, () => ecrans.assistant(racine, revenir)],
+    affiche('coachs') && [dessin(PICTOS.moi), A.coach, A.coachAide, () => ecrans.assistant(racine, revenir, { depart: 'coach' })],
+    [dessin(PICTOS.cap), P.monProgramme, P.monProgrammeAide, () => ecrans.ecranProgramme(racine, revenir)],
+    [dessin(PICTOS.modele), A.modele, A.modeleAide, () => ecrans.ecranModeles(racine, revenir)],
+    [dessin(PICTOS.recevoir), A.fichier, A.fichierAide, () => void ouvrirProgramme(racine, revenir)]
   ]);
 }

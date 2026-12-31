@@ -257,7 +257,7 @@ function cadre(racine, i, retour, passer, suivant, corps) {
       h(
         'header.entete',
         h('button.icone', { 'aria-label': T.retour, on: { click: retour } }, '‹'),
-        h('div.titres', h('span.chemin', `${T.cap.titre} › ${X.court} · ${X.etapeSur(i + 1)}`), h('h1', X.etapes[i][0]))
+        h('div.titres', h('span.chemin', `${X.cheminCourt} · ${X.etapeSur(i + 1)}`), h('h1', X.etapes[i][0]))
       ),
       h('div.contenu', ...corps),
       h(

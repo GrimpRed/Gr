@@ -150,7 +150,9 @@ export function ficheSaison(racine, nom, retour) {
             K_.construire
           ),
         h(
-          'div.lignes',
+          'section.carte',
+          { style: 'gap:6px' },
+          h('h2', K_.autresSaisons),
           h(
             'button.ligne',
             { on: { click: () => reglerDebutSaison(ici) } },

@@ -139,7 +139,7 @@ export const etapeRecap = (/** @type {Atelier} */ A) => {
             .map(x => String(lire(/** @type {Element} */ (x), 'titre', '')))
             .join(' · ')}`
         ),
-      A.b.feux.length > 0 && h('span', { style: 'font-size:calc(15px*var(--t))' }, P.feuxVerts(String(A.b.feux.length)))
+      A.b.feux.length > 0 && h('span', { style: 'font-size:calc(15px*var(--t))' }, P.nFeuxVerts(A.b.feux.length))
     ),
     h(
       'section.carte',
@@ -147,7 +147,7 @@ export const etapeRecap = (/** @type {Atelier} */ A) => {
       h('h2', C.alertesTitre),
       ...(alertes.length || chevauche.length
         ? [
-            ...alertes.map(a => h('span.alerte-ligne', picto('M12 3l10 18H2zM12 10v5M12 18v.5', { taille: 16 }), texteAlerte(a))),
+            ...alertesRegroupees(alertes),
             ...chevauche.map(c => h('span.petit', C.seChevauche(nomCycle(c))))
           ]
         : [h('span.petit', C.aucuneAlerte)])
@@ -175,6 +175,55 @@ export const etapeRecap = (/** @type {Atelier} */ A) => {
     h('p.petit', { style: 'margin:0' }, C.recapAide)
   ];
 };
+
+/** @typedef {{code: string, jour?: number, n?: number}} Alerte */
+
+const triangle = () => picto('M12 3l10 18H2zM12 10v5M12 18v.5', { taille: 16 });
+
+/**
+ * 1.15 (RS64) : une ligne par sorte d'alerte ; quand la même revient, la toucher ouvre ses dates dessous.
+ * @param {Alerte[]} alertes
+ */
+export function alertesRegroupees(alertes) {
+  const G = P.alertes,
+    jour = (/** @type {number|undefined} */ t) => date(t ?? 0, { day: 'numeric', month: 'short' });
+  // la ligne dit déjà de quelle alerte il s'agit : dessous, seulement les dates
+  const quand = (/** @type {Alerte} */ a) =>
+    a.code === 'colles' ? date(a.jour ?? 0, { weekday: 'short', day: 'numeric', month: 'short' }) : texteAlerte(a);
+  return [...new Set(alertes.map(a => a.code))].flatMap(code => {
+    const l = alertes.filter(a => a.code === code);
+    if (l.length === 1) return [h('span.alerte-ligne', triangle(), texteAlerte(l[0]))];
+    const dates = h('div.dates-alerte', { hidden: true }, ...l.map(a => h('span', quand(a)))),
+      fleche = h('span.fleche', { 'aria-hidden': 'true' }, '›');
+    const tete = h(
+      'button.ligne.alerte-groupe',
+      {
+        'aria-expanded': 'false',
+        'data-alerte': code,
+        on: {
+          click: () => {
+            dates.hidden = !dates.hidden;
+            tete.setAttribute('aria-expanded', String(!dates.hidden));
+            fleche.textContent = dates.hidden ? '›' : '▾';
+          }
+        }
+      },
+      triangle(),
+      h(
+        'span.lib',
+        G.groupes[/** @type {'colles'} */ (code)],
+        h(
+          'span.petit',
+          code === 'semaine'
+            ? G.foisSemaine(l.length, Math.max(...l.map(a => a.n ?? 0)))
+            : G.fois(l.length, jour(l[0].jour), jour(l[l.length - 1].jour))
+        )
+      ),
+      fleche
+    );
+    return [tete, dates];
+  });
+}
 
 /** Texte d'une alerte du plan. @param {{code: string, jour?: number, n?: number}} a */
 export function texteAlerte(a) {

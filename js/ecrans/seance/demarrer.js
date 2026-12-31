@@ -386,7 +386,7 @@ function casesActivite(visibles, choisie, dehors, o) {
             },
             lettreAct(a),
             h('span.lib', nomAct(a)),
-            h('span.val', a === choisie ? '✓' : '›')
+            h('span.val', { class: a === choisie ? 'choisie' : '' }, a === choisie ? '✓' : '›')
           )
         )
       )
@@ -400,11 +400,7 @@ function casesActivite(visibles, choisie, dehors, o) {
         case_(
           a,
           a,
-          p(
-            { bloc: PICTOS.bloc, voie: PICTOS.hausse, maison: 'M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10', course: PICTOS.minuteur }[
-              /** @type {'bloc'} */ (a)
-            ]
-          ),
+          p(PICTOS[/** @type {'bloc'} */ (a)]),
           nomAct(a),
           choisie === a && !dehors,
           () => o.choisir(a)

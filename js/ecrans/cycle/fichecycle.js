@@ -200,7 +200,9 @@ export function ficheCycle(racine, id, retour) {
               )
           ),
         h(
-          'div.lignes',
+          'section.carte',
+          { style: 'gap:6px' },
+          h('h2', C.gerer),
           h(
             'button.ligne',
             { on: { click: () => enregistrerModele(b, ici) } },

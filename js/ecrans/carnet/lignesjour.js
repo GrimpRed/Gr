@@ -43,6 +43,11 @@ export const estForte = s =>
     ? Boolean(lire(s, 'fin', 0)) && !estRetire(`competition:${s.id}`)
     : Boolean(lire(s, 'etoile', false));
 
+/** « Planche 1:06 ». @param {Element} m */
+const valeur = m => `${lire(m, 'test', '')} ${ecrire(Number(lire(m, 'valeur', 0)), String(lire(m, 'unite', '')))}`;
+/** Une seule valeur se dit en entier ; plusieurs se comptent (1.15, RS62). @param {Element[]} ms */
+const valeurs = ms => (ms.length === 1 ? valeur(ms[0]) : T.carnet.nValeurs(ms.length));
+
 /**
  * Tout ce qui est écrit de `debut` à `fin` (exclue), lu une fois.
  * @param {number} debut
@@ -122,7 +127,7 @@ export function lignesDuJour(racine, nav) {
       lire(s, 'falaise', false) ? T.falaise.falaise.toLowerCase() : '',
       (act === 'bloc' || act === 'voie') && r.passages ? C.essais(r.passages, r.ok) : '',
       r.meilleure ? C.meilleure(r.meilleure.eq) : '',
-      act === 'tests' ? C.nValeurs(mesuresDe(s.id).length) : '',
+      act === 'tests' ? valeurs(mesuresDe(s.id)) : '',
       ...detailsSeance(s, activiteDe(act)),
       lire(s, 'effort', 0) ? C.effort(Number(lire(s, 'effort', 0))) : ''
     ]
@@ -173,11 +178,8 @@ export function lignesDuJour(racine, nav) {
       h('span.lettre-act.tests', 'T'),
       h(
         'span.corps-fil',
-        h('b', C.nValeurs(ms.length)),
-        h(
-          'span.petit',
-          ms.map(m => `${lire(m, 'test', '')} ${ecrire(Number(lire(m, 'valeur', 0)), String(lire(m, 'unite', '')))}`).join(' · ')
-        )
+        h('b', valeurs(ms)),
+        ms.length > 1 && h('span.petit', ms.map(valeur).join(' · '))
       ),
       h('span.fleche', { 'aria-hidden': 'true' }, '›')
     );

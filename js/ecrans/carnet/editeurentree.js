@@ -234,6 +234,7 @@ export function editeurEntree(racine, sorte, retour, o = {}) {
         h('label.champ', X.texte[sorte], texte),
         zone,
         h('label.champ', X.photo, photo),
+        h('p.petit', { style: 'margin:0' }, X.photoReste),
         h('p.petit.prive', picto(PICTOS.cadenas, { taille: 12 }), X.prive)
       ),
       h(

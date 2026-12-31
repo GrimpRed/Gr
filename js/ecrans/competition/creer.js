@@ -5,7 +5,7 @@ import { etatObjectif } from '../../noyau/cap.js';
 import * as K from '../../noyau/competition.js';
 import { depuisIso, iso, minuit } from '../../noyau/dates.js';
 import { lire } from '../../noyau/modele.js';
-import { ajouter, changer } from '../../session.js';
+import { ajouter, changer, seanceEnCours } from '../../session.js';
 import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { contexte } from '../cap/capcommun.js';
@@ -243,6 +243,12 @@ export function panneauCompetition(mode, o, fini) {
 
 /** @param {Record<string, unknown>} base */
 async function creerCompetition(base) {
+  // 1.15 (trouvé par le robot) : une seule séance ouverte à la fois, comme pour les tests ; on revient à celle qui court
+  const ouverte = seanceEnCours();
+  if (ouverte) {
+    message(T.dejaEnCours);
+    return ouverte;
+  }
   preparerSon();
   const t = Date.now();
   return ajouter('seance', {

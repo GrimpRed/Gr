@@ -139,7 +139,7 @@ export const changerActivite = O => {
           },
           lettreAct(a.cle),
           h('span.lib', a.nom),
-          h('span.val', a.cle === O.act ? '✓' : '')
+          h('span.val', { class: a.cle === O.act ? 'choisie' : '' }, a.cle === O.act ? '✓' : '')
         )
       )
     )

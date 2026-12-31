@@ -37,7 +37,7 @@ export function choixImportance(choisi, f) {
           'button.ligne',
           { role: 'radio', 'aria-checked': String(v === k), 'data-importance': k, on: { click: () => f(k) } },
           h('span.lib', X.noms[k], h('span.petit', X.aides[k])),
-          h('span.val', v === k ? '✓' : '')
+          h('span.val', { class: v === k ? 'choisie' : '' }, v === k ? '✓' : '')
         )
       )
     ),

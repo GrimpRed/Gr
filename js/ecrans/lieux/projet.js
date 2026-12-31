@@ -220,10 +220,6 @@ export function rangeeMouvements(l, choisi, f, vers = 0) {
       )
     )
   );
-  requestAnimationFrame(() => {
-    const c = /** @type {HTMLElement|null} */ (el.querySelector(`[data-k="${choisi || vers}"]`));
-    if (c) el.scrollLeft = c.offsetLeft - el.offsetLeft - el.clientWidth / 2 + 20;
-  });
   return el;
 }
 

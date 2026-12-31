@@ -173,7 +173,7 @@ export const etapeDepart = (/** @type {Atelier} */ A) => {
                 }
               },
               h('span.lib', m.nom, h('span.petit', m.sous)),
-              h('span.val', A.b.modele === m.id ? '✓' : '›')
+              h('span.val', { class: A.b.modele === m.id ? 'choisie' : '' }, A.b.modele === m.id ? '✓' : '›')
             )
           )
         )

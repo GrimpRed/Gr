@@ -276,7 +276,7 @@ export function ecranBilan(racine, id, retour, o = {}) {
           h(
             'span.petit',
             [salle ? String(lire(salle, 'nom', '')) : '', prevue ? String(lire(prevue, 'titre', '')) || nomAct(act) : '']
-              .filter(Boolean)
+              .filter(x => x && !(comp && x === nomCompetition(seance)))
               .join(' · ')
           )
       ),
@@ -295,7 +295,7 @@ export function ecranBilan(racine, id, retour, o = {}) {
       ),
       cartePrevuFait(seance),
       carteForce(seance, garderEtRevenir),
-      gros && toutEnGros && carteEnGros(gros, true),
+      gros && toutEnGros && carteEnGros(gros),
       grimpe &&
         !ps.length &&
         o.unParUn &&

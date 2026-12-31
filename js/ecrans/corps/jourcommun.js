@@ -144,6 +144,8 @@ export function signesDuJour(cle, douleursDuJour) {
 export function zoneCote(d) {
   const zone = nomPrecis(String(lire(d, 'zone', 'autre')), String(lire(d, 'detail', '')));
   const c = String(lire(d, 'cote', ''));
-  const cote = c === 'deux' ? '' : (T.seance.cotes[/** @type {'gauche'} */ (c)] ?? '');
+  // 1.15 (RS62) : « genou droit », « épaule droite »
+  const masculin = ['poignet', 'avantbras', 'coude', 'genou'].includes(String(lire(d, 'zone', ''))),
+    cote = c === 'deux' ? '' : c === 'droite' && masculin ? T.seance.droit : (T.seance.cotes[/** @type {'gauche'} */ (c)] ?? '');
   return cote ? `${zone} ${cote.toLowerCase()}` : zone;
 }

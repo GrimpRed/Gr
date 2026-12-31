@@ -5,6 +5,7 @@
 
 import './ecrans/branchements.js';
 import './ecrans/outils/aide.js';
+import { suivreMisesAJour } from './adaptateurs/miseajour.js';
 import { poserRideau } from './adaptateurs/rideau.js';
 import * as theme from './adaptateurs/theme.js';
 import { fermerTout, message } from './ecrans/commun/dom.js';
@@ -172,16 +173,10 @@ window.addEventListener('gr-pas-enregistre', () => message(T.pasEnregistre, { lo
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', async () => theme.appliquer(await theme.lire()));
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  // 1.5.1 (AU10) : quand une nouvelle version a fini d'arriver, l'app le dit ; elle s'ouvre au prochain lancement
-  const dejaLa = Boolean(navigator.serviceWorker.controller);
-  navigator.serviceWorker.addEventListener(
-    'controllerchange',
-    () => {
-      if (dejaLa) message(T.nouvelleVersion, { long: true });
-    },
-    { once: true }
+  suivreMisesAJour(
+    () => message(T.nouvelleVersion, { long: true }),
+    x => message(T.majIncomplete(x.version, x.fichiers), { long: true })
   );
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
 lancer();

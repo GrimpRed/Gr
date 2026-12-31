@@ -32,7 +32,7 @@ const reponses = (choisi, f) =>
         'button.ligne',
         { 'aria-pressed': String(choisi === m), 'data-mode': m, on: { click: () => f(m) } },
         h('span.lib', X.modes[m][0], h('span.petit', X.modes[m][1])),
-        h('span.val', choisi === m ? '✓' : '›')
+        h('span.val', { class: choisi === m ? 'choisie' : '' }, choisi === m ? '✓' : '›')
       )
     )
   );
@@ -107,7 +107,7 @@ export function groupeEntrainement(ici) {
                         }
                       },
                       h('span.lib', X.ordres[k]),
-                      d.exercices === k && h('span.val', '✓')
+                      d.exercices === k && h('span.val.choisie', '✓')
                     )
                   )
                 )

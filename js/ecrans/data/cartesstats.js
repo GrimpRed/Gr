@@ -430,9 +430,10 @@ export function cartesGrimpe(x, quoi, de, a, ici) {
       : !c.lignes.length
         ? h('p.phrase-stat', S.sansIncl)
         : h('span.petit', S.autour(cotes[Math.max(0, niveau - 1)], cotes[Math.min(cotes.length - 1, niveau + 1)])),
-    ...c.lignes.map(y =>
-      ligneBarre(nomI(y.k), y.part, y.part === null ? '—' : pc(y.part), S.nEssais(y.essais), y.k === c.faible ? 'faible' : 'bonne')
-    ),
+    ...c.lignes.map(y => {
+      const classe = `incl ${dehors ? 'falaise' : voie ? 'voie' : 'bloc'}${y.k === c.faible ? ' faible' : ''}`;
+      return ligneBarre(nomI(y.k), y.part, y.part === null ? '—' : pc(y.part), S.nEssais(y.essais), classe);
+    }),
     floues.length > 0 && h('p.phrase-stat', S.pasAssezIncl(floues.join(', '), voie)),
     c.premier && h('p.phrase-stat', S.premierCoup(c.premier.ok, c.premier.sur))
   );

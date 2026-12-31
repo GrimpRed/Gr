@@ -135,7 +135,7 @@ export function construireSaison(racine, retour, idObjectif) {
                           },
                           h('span.losange', '◆'),
                           h('span.lib', titreDe(o), h('span.petit', sousObjectif(o))),
-                          h('span.val', o.id === cible.id ? '✓' : '›')
+                          h('span.val', { class: o.id === cible.id ? 'choisie' : '' }, o.id === cible.id ? '✓' : '›')
                         )
                       )
                     )

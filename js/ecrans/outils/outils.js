@@ -1,6 +1,7 @@
 // Profil (1.12 ; R42 et R49 avant) : qui je suis et ce que l'app sait faire pour moi. Deux pages. Général : ma carte, mon prochain but,
 // de quoi m'entraîner, mes données, les réglages. Corps : douleurs, blessures, état.
 
+import { majIncomplete } from '../../adaptateurs/miseajour.js';
 import { JOUR } from '../../noyau/dates.js';
 import { T } from '../../textes.js';
 import { VERSION } from '../../version.js';
@@ -125,6 +126,8 @@ function pageGeneral(racine, nav) {
       ligneSigne(PICTOS.lune, O.reglagesApp, '', () => ecrans.afficherReglages(racine, o, 'reglages'), { nom: 'reglages-app' }),
       ligneSigne(ICO.aide, O.aide, '', () => ecrans.ecranAide(racine, ici), { nom: 'aide' })
     ),
+    majIncomplete() &&
+      h('p.petit.version', { 'data-nom': 'maj-incomplete' }, T.majManque(majIncomplete()?.version ?? '', majIncomplete()?.fichiers ?? [])),
     h('p.petit.version', { 'data-nom': 'version' }, `${O.version(VERSION)} · ${derniereErreur() ? O.uneErreur : O.aucuneErreur}`)
   ];
 }

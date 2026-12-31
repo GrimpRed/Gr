@@ -5,6 +5,11 @@ export const T = {
   // 1.5.1
   pasEnregistre: "Pas enregistré : le téléphone a refusé d'écrire. Fais de la place, puis note-le encore une fois.",
   nouvelleVersion: "Nouvelle version prête : ferme l'app et rouvre-la.",
+  // 1.15 (B52)
+  majIncomplete: (/** @type {string} */ v, /** @type {string[]} */ l) =>
+    `Mise à jour ${v} incomplète : ${l[0]}${l.length > 1 ? ` et ${l.length - 1} autre${l.length > 2 ? 's' : ''}` : ''}. Rien n'est perdu.`,
+  majManque: (/** @type {string} */ v, /** @type {string[]} */ l) =>
+    `Mise à jour ${v} incomplète. Rouvre l'app dans dix minutes ; si ce message revient, remets sur le site : ${l.slice(0, 5).join(', ')}${l.length > 5 ? `, et ${l.length - 5} de plus` : ''}.`,
   /** « 1 h 45 », « 45 min ». @param {number} m minutes */
   dureeTexte: (/** @type {number} */ m) =>
     m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}` : `${m} min`,
@@ -377,12 +382,21 @@ export const T = {
       m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}` : `${m} min`,
     semaineDe: (/** @type {number} */ k, /** @type {number} */ n) => `S${k} de ${n}`,
     feuxVerts: (/** @type {string} */ x) => `feux verts ${x}`,
+    nFeuxVerts: (/** @type {number} */ n) => `${n} ${n > 1 ? 'feux verts' : 'feu vert'}`,
     autreAujourdhui: (/** @type {string} */ t) => `Aussi aujourd'hui : ${t}`,
     alertes: {
       colles: (/** @type {string} */ j) => `Deux jours de grimpe collés (${j})`,
       jour: (/** @type {string} */ j, /** @type {number} */ n) => `${n} séances le même jour (${j})`,
       semaine: (/** @type {string} */ j, /** @type {number} */ n) => `${n} séances la semaine du ${j}`,
       decharge: 'Plus de 6 semaines sans décharge',
+      // 1.15 (RS64) : plusieurs fois la même alerte, une seule ligne
+      groupes: {
+        colles: 'Deux jours de grimpe collés',
+        jour: 'Beaucoup de séances le même jour',
+        semaine: 'Des semaines chargées'
+      },
+      fois: (/** @type {number} */ n, /** @type {string} */ a, /** @type {string} */ b) => `${n} fois, du ${a} au ${b}`,
+      foisSemaine: (/** @type {number} */ n, /** @type {number} */ max) => `${n} semaines, jusqu'à ${max} séances`,
       aide: "Un conseil sur l'ensemble de tes plans, jamais un blocage : c'est toi qui décides."
     },
     // vue Mois
@@ -509,7 +523,7 @@ export const T = {
     objectif: 'Objectif du cycle',
     objectifAide: 'ex. Passer 3 blocs en 6C en dévers',
     filRouge: 'Fil rouge',
-    filRougeAide: 'un thème travaillé tout le cycle, ex. lecture des dévers',
+    filRougeAide: 'ex. lecture des dévers',
     pourquoiObjectif:
       'Un cycle sert un ou plusieurs objectifs : on voit alors, dans la fiche de chaque objectif, ce qui y travaille. Le texte libre reste pour le dire avec tes mots.',
     // 3 Jours
@@ -585,6 +599,7 @@ export const T = {
       `${p} par semaine · ${t} en tout · ${f} faite${f > 1 ? 's' : ''}`,
     feuxLigne: (/** @type {number} */ n, /** @type {number} */ v) =>
       n ? `${n} critère${n > 1 ? 's' : ''} · ${v} vert${v > 1 ? 's' : ''}` : 'aucun',
+    gerer: 'Gérer ce cycle',
     commeModele: 'Enregistrer comme modèle',
     partager: 'Partager en fichier',
     partagerAide: 'un modèle en clair (sans dates, sans santé), pour un autre athlète',
@@ -722,7 +737,7 @@ export const T = {
     pages: { jour: 'Ma journée', journal: 'Journal' },
     revenirBilans: 'Revenir au bilan',
     pagesTitre: 'Pages du Carnet',
-    noter: 'Mon jour +',
+    noter: 'Noter +',
     rienCeJour: 'Rien de noté ce jour-là.',
     ajouterPassee: '+ Ajouter une séance passée',
     ajouterCeJour: '+ Ajouter ce jour-là',
@@ -753,6 +768,7 @@ export const T = {
     nValeurs: (/** @type {number} */ n) => `${n} valeur${n > 1 ? 's' : ''}`,
     episode: (/** @type {string} */ t, /** @type {string} */ e) => `${t} · ${e}`,
     momentsForts: 'Moments forts',
+    fortsCourt: 'Forts',
     momentFort: 'moment fort',
     aujourdhui: "aujourd'hui",
     monJourDe: (/** @type {string} */ d) => `Mon jour du ${d}`,
@@ -915,7 +931,7 @@ export const T = {
     titreManque: 'Donne-lui quelques mots.',
     // critères
     c: {
-      typeCote: 'n blocs ou voies à une cote',
+      typeCote: 'Des blocs ou voies à une cote',
       coche: 'Un critère à cocher',
       classement: 'Un classement',
       test: 'Un test chiffré',
@@ -1013,6 +1029,7 @@ export const T = {
     bilanQuestions: 'Ce qui a fait progresser ? Ce qui a manqué ? Ce que tu gardes, ce que tu changes pour la saison suivante ?',
     bilanEnregistre: 'Bilan enregistré.',
     construire: 'Construire la saison',
+    autresSaisons: 'Mes saisons',
     debutSaison: 'Début de saison',
     debutSaisonAide: "Une saison va de ce mois au même mois l'année suivante.",
     reglerDebut: 'Mois de début de saison',
@@ -2310,6 +2327,7 @@ export const T = {
     avant: (/** @type {string} */ v) => `avant ${v}`,
     aucuneValeur: 'pas encore de valeur',
     travail: (/** @type {number} */ n) => `${n} exercice${n > 1 ? 's' : ''} fait${n > 1 ? 's' : ''} ces 3 derniers mois`,
+    mesTests: 'Faire mes tests',
     journee: 'Faire une journée de tests',
     journeeAide: 'guidée, avec le minuteur',
     prevoir: 'Prévoir une journée de tests',
@@ -2968,6 +2986,7 @@ export const T = {
   programme: {
     titre: 'Construire mon programme',
     court: 'Mon programme',
+    cheminCourt: 'Plan › Mon programme',
     intro: "Du plus loin au plus près. Passe, reviens, change : rien n'est obligatoire.",
     plusTard: 'Plus tard',
     continuer: 'Continuer ›',
@@ -3188,7 +3207,7 @@ export const T = {
       ['Pour commencer', ["L'app en bref", 'Noter une séance', 'Mon jour', 'Chrono et minuteur', 'Les exercices']],
       [
         'Préparer',
-        ['Le cap', 'Construire mon programme', 'Le plan', 'Une séance en parties', 'Reprendre après une pause', 'En compétition']
+        ['Tes objectifs', 'Construire mon programme', 'Le plan', 'Une séance en parties', 'Reprendre après une pause', 'En compétition']
       ],
       ['Dehors', ['En falaise', 'Une grande voie']],
       ['Comprendre', ['Progrès et Corps', 'Les recommandations', 'Les stats', 'Tes coachs', 'Le suivi des doigts']],
@@ -3261,11 +3280,11 @@ export const T = {
           "La barre du bandeau, en haut, change de page (Ma journée, Journal) ; celle où tu es est en vert. L'entonnoir, dans la page, filtre : il cache des éléments, et le dit. « Tout voir » les ramène.",
           "Dans une fiche, ‹ ramène à la page d'avant. « Auj. » suivi d'un nombre, en haut, te ramène à aujourd'hui.",
           "Chaque onglet a son rôle, et ce qui s'explique dans l'app a un ⓘ. Le numéro de version est en bas de Profil. Texte trop petit ? Profil › Apparence, séance, code › Taille du texte.",
-          'Les couleurs ont chacune un sens. Violet : ce qui compte pour toi (la séance du jour, tes objectifs, tes projets). Orange : agir. Vert pâle, cadre vert : ce que tu as choisi. Dans une carte, un fond beige se touche.'
+          'Les couleurs ont chacune un sens. Violet : ce qui compte pour toi (la séance du jour, tes objectifs, tes projets). Orange : agir. Vert plein : ce que tu as choisi (dans un graphique, vert clair avec un bord vert). Dans une carte, un fond beige se touche.'
         ]
       ],
       [
-        'Le cap',
+        'Tes objectifs',
         [
           "Une seule page, du plus loin au plus près : un jour, dans quelques années, cette saison, ce cycle. Un objectif se range tout seul d'après sa date ; tu peux aussi choisir son groupe. Les objectifs passés sont repliés en bas.",
           "Les durées se règlent : touche celle d'un groupe, à droite de son titre. Exemple : « Dans 3 à 5 ans » peut devenir « Dans 2 à 4 ans ».",
@@ -3757,7 +3776,8 @@ export const T = {
     garde: "Ce que j'en garde",
     gardeAide: 'une phrase (facultatif) : elle ressort dans tes résumés',
     photo: 'Photo ou vidéo (facultatif)',
-    photoAide: "son nom ou sa date dans Photos ; le fichier n'est jamais copié ici",
+    photoAide: 'son nom ou sa date dans Photos',
+    photoReste: "Le fichier n'est jamais copié ici.",
     manque: 'Écris au moins un titre ou un texte.',
     liens: 'Relié à',
     relier: '+ Relier',
@@ -4191,6 +4211,8 @@ export const T = {
       autre: 'Autre'
     },
     cotes: { gauche: 'Gauche', droite: 'Droite', deux: 'Les deux' },
+    /** 1.15 (RS62) : « genou droit », « épaule droite » */
+    droit: 'droit',
     douleurForte: 'Douleur forte.',
     douleurConseil: "Mieux vaut arrêter, ou passer à du facile. C'est toi qui décides.",
     douleurManque: 'Choisis où et combien.',

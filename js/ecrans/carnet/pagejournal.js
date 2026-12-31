@@ -254,7 +254,7 @@ export function pageJournal(racine, nav, ajouter) {
     if (vue.filtre === 'tout' ? aDesEntrees(x.j) : nLignes(x.j) || (vue.filtre === 'corps' && aDesSignes(x))) jours.push(x);
   }
   const blocs = vue.jour ? jours.map(x => jourEntier(racine, nav, x)) : listeContinue(racine, nav, jours, debut);
-  const noms = { tout: C.tout, etoile: `★ ${C.momentsForts}`, seances: C.seances, corps: C.corps, tests: C.tests, vie: C.vie };
+  const noms = { tout: C.tout, etoile: `★ ${C.fortsCourt}`, seances: C.seances, corps: C.corps, tests: C.tests, vie: C.vie };
   const filtrer = (/** @type {string} */ k) => {
     vue.filtre = /** @type {Filtre} */ (k);
     nav.revenir();

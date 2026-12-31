@@ -208,7 +208,9 @@ export function ecranCapacites(racine, retour, ouvrirSeance) {
         ),
         ...corps,
         h(
-          'div.lignes',
+          'section.carte',
+          { style: 'gap:6px' },
+          h('h2', C.mesTests),
           h(
             'button.ligne',
             {

@@ -33,7 +33,7 @@ export function choisirCoach(choisi, fini, avecMoi = false) {
               },
               h('span.rond-source.moi', 'M'),
               h('span.lib', T.prevue.moi),
-              choisi === 'moi' && h('span.val', '✓')
+              choisi === 'moi' && h('span.val.choisie', '✓')
             ),
           ...mesCoachs().map(c =>
             h(
@@ -54,7 +54,7 @@ export function choisirCoach(choisi, fini, avecMoi = false) {
                   .toUpperCase()
               ),
               h('span.lib', String(lire(c, 'nom', ''))),
-              choisi === c.id && h('span.val', '✓')
+              choisi === c.id && h('span.val.choisie', '✓')
             )
           ),
           h('button.ligne', { on: { click: nouveau } }, h('span.lib', C.nouveauCoach), h('span.fleche', { 'aria-hidden': 'true' }, '›'))
