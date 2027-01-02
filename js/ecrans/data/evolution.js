@@ -14,7 +14,9 @@ import { ecrans } from '../registre.js';
 import { analyse, maRegle, un } from './analyse.js';
 import { carteMesProjets } from './mesprojets.js';
 import { carteMesTests } from './mestests.js';
-import { carteMonNiveau, connues, principale, series } from './niveau.js';
+import { cartePaliers } from './parcote.js';
+import { carteMonNiveau, connues, principale, series, serieVue } from './niveau.js';
+import { phraseRegle } from './regleniveau.js';
 import { carteTravailler } from './travailler.js';
 
 /** @typedef {import('./data.js').Nav} Nav */
@@ -34,6 +36,7 @@ export function pageEvolution(racine, nav) {
     connus = connues(x);
   return [
     connus.length ? carteMonNiveau(racine, x, nav.revenir) : premierNiveau(x, series(x)),
+    connus.length > 0 && cartePaliers(x, serieVue(connus), nav.revenir),
     ceQuiAChange(x, connus, nav.revenir),
     maRegularite(x),
     carteTravailler(racine, x, connus, nav.revenir),
@@ -89,7 +92,7 @@ function ceQuiAChange(x, connus, ici) {
       .map(({ k, c }) => ({
         .../** @type {EV.Changement} */ (c),
         titre: D.niveauEn(k.lib.toLowerCase()),
-        sous: S.regleTexte(maRegle(k.d, k.lieu).n, maRegle(k.d, k.lieu).semaines, k.d === 'voie'),
+        sous: phraseRegle(maRegle(k.d, k.lieu), k.d === 'voie'),
         v: (/** @type {number} */ r) => COMMUNE[k.d][r]
       })),
     ...EV.changePratique(x.faits, N.essaisDe(x.notes, p, 'salle'), x.chrono(p, 'salle'), de, a).map(c => ({
@@ -118,7 +121,7 @@ function ceQuiAChange(x, connus, ici) {
   l.sort((m, n) => n.sens - m.sens);
   const mots = { 1: ['▲', 'mieux', D.mieux], 0: ['▼', 'neutre', D.moins], '-1': ['▼', 'moins', D.moinsBien] };
   return h(
-    'section.carte',
+    'section.carte.deuxieme',
     { 'data-nom': 'change' },
     h(
       'div.ligne-titre-carte',

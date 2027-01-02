@@ -1,20 +1,22 @@
 // Cap (Gᴿ 0.3, D15, D16, toile page 23) : où l'athlète va, sur des années.
-// 1.6 (Q469, Q474, toile page 32, W18) : une seule page, quatre groupes rangés d'après la date (Un jour, Dans 3 à 5 ans, Cette
-// saison, Ce cycle), chacun avec sa durée à régler, et « Construire mon programme ». La saison (W19) s'ouvre depuis Plan › Cycles.
+// 1.6 (Q469, Q474, toile page 32, W18) : une seule page, rangée d'après la date, chaque groupe avec sa durée à régler, et « Construire
+// mon programme ». 1.16 (R80) : « Mon chemin » dessine qui sert quoi, d'aujourd'hui (en haut) à un jour. La saison (W19) s'ouvre depuis Plan › Cycles.
 // Fiche d'un objectif (Cap2), Nouvel objectif (Cap3, critères selon la sorte, Q264),
 // Construire la saison (Cap5, Q265 : à rebours, cycles « à construire », Q267.2 et Q267.3).
 
 import * as K from '../../noyau/cap.js';
-import { date, JOUR, jourMois } from '../../noyau/dates.js';
+import { date, JOUR } from '../../noyau/dates.js';
 import { lire } from '../../noyau/modele.js';
 import { ajouter, changer } from '../../session.js';
 import { T } from '../../textes.js';
 import { sousObjectif } from '../commun/activite.js';
+import { appuiLong } from '../commun/appuilong.js';
 import { h, picto } from '../commun/dom.js';
 import { bornesCap, dureesCap, groupeDe, mesObjectifs, monProfil } from '../commun/mesdonnees.js';
 import { nombres, roue } from '../commun/roue.js';
 import { ecrans } from '../registre.js';
 import { barre, confirmerAtteint, contexte, majObjectifs, nomGroupe, servis, titreDe } from './capcommun.js';
+import { compteDe, dessinChemin } from './chemin.js';
 import { panneauRelier } from './relier.js';
 
 /** @typedef {import('../../noyau/modele.js').Element} Element */
@@ -23,7 +25,7 @@ import { panneauRelier } from './relier.js';
 const K_ = T.cap;
 
 /** Ce qui est déplié, gardé tant que l'app tourne. */
-const etat = { passes: false };
+const etat = { passes: false, choisi: '' };
 
 /**
  * La page Cap de Data (1.7, R42) : seulement son contenu, sous l'en-tête de Data.
@@ -40,31 +42,6 @@ export function ongletCap(racine, nav) {
 }
 
 /**
- * Toucher ouvre, appui long fait autre chose (relier).
- * @param {HTMLElement} el
- * @param {() => void} court
- * @param {() => void} long
- */
-function toucherOuAppuyer(el, court, long) {
-  let minuterie = 0,
-    longFait = false;
-  el.addEventListener('pointerdown', () => {
-    longFait = false;
-    minuterie = window.setTimeout(() => {
-      longFait = true;
-      long();
-    }, 550);
-  });
-  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => clearTimeout(minuterie));
-  el.addEventListener('contextmenu', e => e.preventDefault());
-  el.addEventListener('click', () => {
-    if (!longFait) court();
-    longFait = false;
-  });
-  return el;
-}
-
-/**
  * Une carte d'objectif.
  * @param {HTMLElement} racine
  * @param {Nav} nav
@@ -77,11 +54,7 @@ function carteObjectif(racine, nav, o, x) {
     sert = servis(o),
     fin = Number(lire(o, 'echeance', 0));
   // un seul critère : son compte (« 2 / 3 ») ; plusieurs : combien sont remplis
-  const compte = !a.evalue
-    ? ''
-    : a.criteres.length === 1
-      ? a.criteres[0].compte
-      : `${a.criteres.filter(c => c.atteint).length} / ${a.criteres.length}`;
+  const compte = compteDe(a);
   const quand = [
     fin
       ? date(fin, {
@@ -96,7 +69,12 @@ function carteObjectif(racine, nav, o, x) {
     .join(' · ');
   const b = h(
     'button.carte-obj',
-    { class: `${groupeDe(o)} ${e}`, 'data-nom': 'objectif', 'aria-label': `${titreDe(o)} · ${K_.etats[e]}` },
+    {
+      class: `${groupeDe(o)} ${e}`,
+      'data-nom': 'objectif',
+      'aria-label': `${titreDe(o)} · ${K_.etats[e]}`,
+      on: { click: () => ecrans.ficheObjectif(racine, o.id, nav.revenir) }
+    },
     h(
       'span.tete-obj',
       h('b.titre-obj', titreDe(o)),
@@ -108,11 +86,8 @@ function carteObjectif(racine, nav, o, x) {
     (quand || sert.length > 0) &&
       h('span.sous-obj', quand && h('span.quand-obj', quand), sert.length > 0 && h('span.sert-obj', K_.pour(sert.map(titreDe).join(' · '))))
   );
-  return toucherOuAppuyer(
-    b,
-    () => ecrans.ficheObjectif(racine, o.id, nav.revenir),
-    () => panneauRelier(o, nav.revenir)
-  );
+  appuiLong(b, () => panneauRelier(o, nav.revenir));
+  return b;
 }
 
 /**
@@ -121,25 +96,19 @@ function carteObjectif(racine, nav, o, x) {
  * @param {() => void} apres
  */
 function boutonDuree(g, apres) {
-  if (g === 'vision' || g === 'semaine') return h('span.petit', g === 'vision' ? K_.sansDate : '');
+  if (g === 'vision' || g === 'semaine') return h('span', g === 'vision' ? K_.chemin.unJour : K_.chemin.cetteSemaine);
   const b = bornesCap(),
-    t =
-      g === 'cycle'
-        ? K_.jusquA(jourMois(b.cycle - JOUR / 2))
-        : g === 'saison'
-          ? K_.jusquA(
-              date(b.saison - JOUR / 2, {
-                day: 'numeric',
-                month: 'short',
-                ...(new Date(b.saison - JOUR / 2).getFullYear() > new Date().getFullYear() + 1 ? { year: 'numeric' } : {})
-              })
-            )
-          : K_.jusquEn(new Date(b.annees).getFullYear());
+    jusque = (/** @type {number} */ x) =>
+      date(x - JOUR / 2, {
+        day: 'numeric',
+        month: 'short',
+        ...(new Date(x - JOUR / 2).getFullYear() > new Date().getFullYear() + 1 ? { year: 'numeric' } : {})
+      }),
+    t = g === 'annees' ? K_.chemin.en(new Date(b.annees).getFullYear()) : jusque(b[g]);
   return h(
     'button.btn-duree',
     { 'data-nom': `duree-${g}`, 'aria-label': `${K_.dureeDe(nomGroupe(g))} : ${t}`, on: { click: () => reglerDuree(g, apres) } },
-    t,
-    h('span', { 'aria-hidden': 'true' }, ' ›')
+    t
   );
 }
 
@@ -202,20 +171,34 @@ function vueObjectifs(racine, nav) {
   const vivants = tous.filter(o => ['aconfirmer', 'encours', 'avenir', 'nonevalue'].includes(K.etatObjectif(o, x)));
   const aConf = K.aConfirmer(tous, x),
     passes = tous.filter(o => !vivants.includes(o));
+  const choisi = vivants.find(o => o.id === etat.choisi);
   const ordre = (/** @type {Element} */ a, /** @type {Element} */ b) =>
     (Number(lire(a, 'echeance', 0)) || 9e15) - (Number(lire(b, 'echeance', 0)) || 9e15);
   return [
     aConf.length > 0 && blocAConfirmer(racine, nav, aConf),
-    ...K.HORIZONS.map(g => {
-      const l = vivants.filter(o => groupeDe(o) === g).sort(ordre);
-      if (!l.length) return null;
-      return h(
-        'section.carte.groupe-cap',
-        { class: g, 'data-horizon': g },
-        h('h2', nomGroupe(g), boutonDuree(g, nav.revenir)),
-        ...l.map(o => carteObjectif(racine, nav, o, x))
-      );
-    }).filter(y => y !== null),
+    vivants.length > 0 &&
+      h(
+        'section.carte',
+        { 'data-nom': 'mon-chemin' },
+        h('h2', K_.chemin.titre),
+        dessinChemin({
+          // 1.16 (R80) : aujourd'hui en haut, le plus lointain en bas
+          etapes: [...K.HORIZONS]
+            .reverse()
+            .map(g => ({ cle: g, quand: boutonDuree(g, nav.revenir), objectifs: vivants.filter(o => groupeDe(o) === g).sort(ordre) }))
+            .filter(e => e.objectifs.length),
+          x,
+          aujourdhui: 0,
+          choisi: etat.choisi,
+          choisir: id => {
+            etat.choisi = id;
+            nav.revenir();
+          },
+          appuyer: o => panneauRelier(o, nav.revenir)
+        }),
+        !choisi && h('span.petit', K_.chemin.aide)
+      ),
+    choisi !== undefined && h('section.carte.groupe-cap', { 'data-nom': 'objectif-choisi' }, carteObjectif(racine, nav, choisi, x)),
     vivants.length > 0 ? null : h('p.aide', K_.aucunVivant),
     construire,
     passes.length > 0 &&
@@ -238,8 +221,7 @@ function vueObjectifs(racine, nav) {
           h('span.resume', String(passes.length))
         ),
         etat.passes && h('div.corps-repli', ...groupesPasses(racine, nav, passes, x))
-      ),
-    vivants.length > 1 && h('p.petit', { style: 'margin:0' }, K_.aideCarte)
+      )
   ];
 }
 

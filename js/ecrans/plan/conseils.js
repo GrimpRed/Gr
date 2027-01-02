@@ -1,17 +1,21 @@
 // Les conseils sur la semaine (Gᴿ 1.9, PR4) : une seule ligne discrète par semaine, comparée à l'habitude de l'athlète, à part de
 // « à régler », qui garde ce qui attend une action. Les règles sont dans noyau/habitude.js.
 
-import { date, jourMois, lundi, minuit, plusJours } from '../../noyau/dates.js';
+import { date, lundi, minuit, plusJours } from '../../noyau/dates.js';
 import * as H from '../../noyau/habitude.js';
 import { lire } from '../../noyau/modele.js';
 import * as PL from '../../noyau/plan.js';
+import { ajouter } from '../../session.js';
 import { T } from '../../textes.js';
+import { lettreAct, titrePrevue } from '../commun/activite.js';
+import { ligneConseil } from '../commun/conseil.js';
 import { h, message, panneau } from '../commun/dom.js';
-import { affiche, mesPrevues, mesSeances, signaux } from '../commun/mesdonnees.js';
+import { affiche, mesPrevues, mesRecos, mesSeances, signaux } from '../commun/mesdonnees.js';
 import { mesReglages, panneauReglages } from '../commun/reglerici.js';
 import { changerAffiche } from '../corps/doigtscommun.js';
 import { conseilDoigts, detail } from '../corps/doigtsdurs.js';
 import { analyse } from '../data/analyse.js';
+import { ecrans } from '../registre.js';
 import { ligneAvantDate } from './rendezvous.js';
 
 const X = T.conseils;
@@ -55,82 +59,161 @@ export function phraseConseil(c, lim) {
   return X.suite(c.n, date(c.jours[0], { weekday: 'long' }), date(c.jours[1], { weekday: 'long' }), h_ ? h_.suite : 0);
 }
 
-/**
- * Les lignes de Plan : cette semaine et la suivante.
- * @param {() => void} apres
- * @returns {HTMLElement[]}
- */
-export function lignesConseils(apres) {
-  if (!affiche('conseils')) return [];
+const CODE = 'semaine';
+
+/** L'athlète a choisi de garder cette semaine telle quelle. @param {number} l */
+const gardee = l => mesRecos().some(r => String(lire(r, 'code', '')) === CODE && String(lire(r, 'cle', '')) === String(l));
+
+/** Ce qu'il y a à dire de cette semaine et de la suivante, une chose au plus par semaine. */
+function aDire() {
   const l0 = lundi(Date.now()),
     l1 = plusJours(l0, 7),
     lim = limitesDuMoment();
   // une semaine d'avance dans les données, pour voir une suite de jours qui a commencé plus tôt
-  const l = H.conseilsSemaines(seancesEntre(plusJours(l0, -14), plusJours(l0, 14)), lim, [l0, l1]);
+  return {
+    l0,
+    lim,
+    l: H.conseilsSemaines(seancesEntre(plusJours(l0, -14), plusJours(l0, 14)), lim, [l0, l1]).filter(c => !gardee(c.lundi))
+  };
+}
+
+/**
+ * Un conseil de semaine.
+ * @param {HTMLElement} racine @param {Pick<import('./etatplan.js').Nav, 'revenir'|'ouvrirSeance'>} nav
+ * @param {ReturnType<typeof H.conseilsSemaines>[number]} c @param {H.Limites} lim
+ */
+const ligneDe = (racine, nav, c, lim) =>
+  ligneConseil({
+    titre: X.titres[c.code],
+    texte: `${phraseConseil(c, lim)} ${X.choisir}`,
+    code: c.code,
+    toucher: () => expliquer(racine, nav, c, lim)
+  });
+
+/**
+ * Dans Ma journée : seulement la semaine en cours, et ce qui approche.
+ * @param {HTMLElement} racine @param {Pick<import('./etatplan.js').Nav, 'revenir'|'ouvrirSeance'>} nav
+ * @returns {HTMLElement[]}
+ */
+export function lignesConseils(racine, nav) {
+  if (!affiche('conseils')) return [];
+  const { l0, lim, l } = aDire(),
+    c = l.find(y => y.lundi === l0),
+    av = ligneAvantDate(nav.revenir);
   // 1.9 (PR11) : une ligne par semaine, jamais deux ; les doigts parlent si rien d'autre n'est à dire
-  const dg = l.some(c => c.lundi === l0) ? null : conseilDoigts();
-  const av = ligneAvantDate(apres);
+  const dg = c ? null : conseilDoigts();
   return [
     ...(av ? [av] : []),
-    ...(dg
-      ? [
-          h(
-            'button.ligne-conseil',
-            { 'data-nom': 'conseil', 'data-conseil': 'doigts', on: { click: () => detail(apres) } },
-            h('span.lib', h('b', X.cetteSemaine), ' ', dg.texte),
-            h('span.fleche', { 'aria-hidden': 'true' }, '›')
-          )
-        ]
-      : []),
-    ...l.map(c =>
-      h(
-        'button.ligne-conseil',
-        { 'data-nom': 'conseil', 'data-conseil': c.code, on: { click: () => expliquer(c, lim, apres) } },
-        h('span.lib', h('b', c.lundi === l0 ? X.cetteSemaine : X.semaineDu(jourMois(c.lundi))), ' ', phraseConseil(c, lim)),
-        h('span.fleche', { 'aria-hidden': 'true' }, '›')
-      )
-    )
+    ...(dg ? [ligneConseil({ titre: X.titres.doigts, texte: dg.texte, code: 'doigts', toucher: () => detail(nav.revenir) })] : []),
+    ...(c ? [ligneDe(racine, nav, c, lim)] : [])
   ];
 }
 
 /**
- * @param {ReturnType<typeof H.conseilsSemaines>[number]} c
- * @param {H.Limites} lim
- * @param {() => void} apres
+ * Dans Plan › Cycles : chaque conseil avec le lundi de sa semaine (1.16, R77).
+ * @param {HTMLElement} racine @param {Pick<import('./etatplan.js').Nav, 'revenir'|'ouvrirSeance'>} nav
+ * @returns {Array<{lundi: number, el: HTMLElement}>}
  */
-function expliquer(c, lim, apres) {
-  const r = mesReglages();
-  panneau(X.titre, fermer => [
+export function conseilsDesSemaines(racine, nav) {
+  if (!affiche('conseils')) return [];
+  const { lim, l } = aDire();
+  return l.map(c => ({ lundi: c.lundi, el: ligneDe(racine, nav, c, lim) }));
+}
+
+/**
+ * Pourquoi, les séances qui restent pour alléger, et « Garder ma semaine ».
+ * @param {HTMLElement} racine @param {Pick<import('./etatplan.js').Nav, 'revenir'|'ouvrirSeance'>} nav
+ * @param {ReturnType<typeof H.conseilsSemaines>[number]} c @param {H.Limites} lim
+ */
+function expliquer(racine, nav, c, lim) {
+  const r = mesReglages(),
+    seances = mesSeances(),
+    restent = PL.prevuesEntre(mesPrevues(), c.lundi, plusJours(c.lundi, 7)).filter(p =>
+      ['aujourdhui', 'avenir'].includes(PL.statut(p, seances))
+    );
+  panneau(X.titres[c.code], fermer => [
     h('p', { style: 'margin:0;line-height:1.5' }, h('b', phraseConseil(c, lim))),
     h('p', { style: 'margin:0;line-height:1.5' }, lim.habitude ? X.habitude(r.habSemaines, lim.habitude) : X.fixe(r.habSemaines)),
+    ...(restent.length
+      ? [
+          h('p.petit', { style: 'margin:0' }, X.allegerAide),
+          h(
+            'div.lignes.lignes-plates',
+            { 'data-nom': 'a-alleger' },
+            ...restent.map(p =>
+              h(
+                'button.ligne',
+                {
+                  on: {
+                    click: () => {
+                      fermer();
+                      ecrans.fichePrevue(racine, p.id, nav.revenir, nav.ouvrirSeance);
+                    }
+                  }
+                },
+                lettreAct(String(lire(p, 'activite', 'bloc'))),
+                h('span.lib', titrePrevue(p), h('span.petit', date(Number(lire(p, 'jour', 0)), { weekday: 'long', day: 'numeric' }))),
+                h('span.fleche', { 'aria-hidden': 'true' }, '›')
+              )
+            )
+          )
+        ]
+      : []),
     h('p.petit', { style: 'margin:0;line-height:1.45' }, X.aide),
     h(
-      'button.btn',
+      'button.btn.principal',
       {
-        'data-nom': 'regler-conseils',
-        on: {
-          click: () => {
-            fermer();
-            reglerConseils(apres);
-          }
-        }
-      },
-      X.regler
-    ),
-    h(
-      'button.btn',
-      {
-        'data-nom': 'eteindre-conseils',
+        'data-nom': 'garder-semaine',
         on: {
           click: async () => {
             fermer();
-            await changerAffiche({ conseils: false });
-            apres();
-            message(X.eteint);
+            await ajouter('reco', {
+              date: Date.now(),
+              code: CODE,
+              cle: String(c.lundi),
+              titre: X.titres[c.code],
+              raison: phraseConseil(c, lim),
+              choix: 'repoussee',
+              gravite: 1,
+              rouverte: false
+            });
+            nav.revenir();
+            message(X.garde);
           }
         }
       },
-      X.eteindre
+      X.garder
+    ),
+    h(
+      'div.rangee.deux',
+      h(
+        'button.btn',
+        {
+          'data-nom': 'regler-conseils',
+          on: {
+            click: () => {
+              fermer();
+              reglerConseils(nav.revenir);
+            }
+          }
+        },
+        X.regler
+      ),
+      h(
+        'button.btn',
+        {
+          'data-nom': 'eteindre-conseils',
+          on: {
+            click: async () => {
+              fermer();
+              await changerAffiche({ conseils: false });
+              nav.revenir();
+              message(X.eteint);
+            }
+          }
+        },
+        X.eteindre
+      )
     )
   ]);
 }

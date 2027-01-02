@@ -6,6 +6,7 @@ import { T } from '../../textes.js';
 import { afficher, h } from '../commun/dom.js';
 import { courbe } from '../commun/graphes.js';
 import { mesJours, touteLaCarriere } from '../commun/mesdonnees.js';
+import { barresMoyennes, calendrierBarres, moyenneDite } from './barresjour.js';
 import { debutDeCycle } from './jourcommun.js';
 import { optionsJour, panneauOptions } from './optionsjour.js';
 
@@ -30,7 +31,7 @@ const periode = { i: 0 };
 export function ecranEtat(racine, retour) {
   const ici = () => ecranEtat(racine, retour);
   touteLaCarriere('[data-nom="etat"]', ici);
-  const jours = [28, 91, 365][periode.i];
+  const jours = [28, 98, 370][periode.i];
   const de = Date.now() - jours * JOUR;
   const opts = optionsJour();
   /**
@@ -59,6 +60,16 @@ export function ecranEtat(racine, retour) {
           aria: `${titre} : ${E.notes(p.length)}`
         }),
       h('span.petit', [E.notes(p.length), p.length ? E.derniere(ec(v[v.length - 1])) : ''].filter(Boolean).join(' · '))
+    );
+  };
+  // 1.16 (N36) : les mêmes barres que Corps ; sur 3 mois une par semaine, sur un an une par mois
+  const barres = (/** @type {'forme'|'nuit'|'heures'} */ k, /** @type {string} */ titre) => {
+    const p = pointsJour(k, jours);
+    return h(
+      'section.carte',
+      { 'data-nom': `barres-${k}` },
+      h('div.ligne-titre-carte', h('b', titre), h('span.petit', moyenneDite(k, p))),
+      periode.i === 0 ? calendrierBarres(k, p, titre) : barresMoyennes(k, p, periode.i === 1 ? 'semaine' : 'mois', titre)
     );
   };
   const dec = (/** @type {string} */ u) => (/** @type {number} */ v) => `${String(Math.round(v * 10) / 10).replace('.', ',')}${u}`;
@@ -90,9 +101,9 @@ export function ecranEtat(racine, retour) {
             )
           )
         ),
-        carte('forme', E.forme, 'forme', [1, 5], dec(' / 5')),
-        carte('nuit', E.nuit, 'nuit', [1, 5], dec(' / 5')),
-        pointsJour('heures', jours).length > 0 && carte('heures', E.heures, 'nuit', null, dec(' h')),
+        barres('forme', E.forme),
+        barres('nuit', E.nuitQualite),
+        pointsJour('heures', jours).length > 0 && barres('heures', E.nuitHeures),
         opts.includes('fc') && carte('fc', T.jour.opts.fc[0], 'tests', null, dec(' bpm')),
         opts.includes('poids') && carte('poids', T.jour.opts.poids[0], 'tests', null, dec(' kg')),
         opts.includes('motivation') && carte('motivation', T.jour.opts.motivation[0], 'forme', [1, 5], dec(' / 5')),

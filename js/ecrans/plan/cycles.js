@@ -7,14 +7,16 @@ import * as PL from '../../noyau/plan.js';
 import { changer } from '../../session.js';
 import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
-import { butDeSaison, contexte as contexteCap, nomSaison } from '../cap/capcommun.js';
+import { butDeSaison, contexte as contexteCap, nomSaison, titreDe } from '../cap/capcommun.js';
 import { C, lettreAct, nomCycle, nomPhase, P, rondSource, sourceDe, titrePrevue } from '../commun/activite.js';
 import { h, message, panneau, picto, PICTOS } from '../commun/dom.js';
 import { mesBilans, mesCycles, mesSeances, moisSaison, prevuesDu } from '../commun/mesdonnees.js';
+import { un } from '../data/analyse.js';
 import { etatsFeux, texteFeu } from '../cycle/feux.js';
 import { rouvrir } from '../cycle/fincycle.js';
 import { ecrans } from '../registre.js';
 import { etat } from './etatplan.js';
+import { conseilsDesSemaines } from './conseils.js';
 import { panneauConstruire } from './ajouterplan.js';
 import { classeAct } from '../commun/activite.js';
 
@@ -23,7 +25,7 @@ import { classeAct } from '../commun/activite.js';
 
 /**
  * La saison, en haut de Cycles (W17, dessiné avec Red) : une case violette par cycle, « Fini ✓ », « En cours », « À venir » ou « À créer ».
- * 1.14 (R76) : le cycle choisi y est en grand, avec tout ce qui le concerne ; les autres, en petit dessous.
+ * 1.14 (R76) : le cycle choisi y est en grand, avec tout ce qui le concerne. 1.16 (R79) : les cases d'abord, son détail dessous.
  * @param {HTMLElement} racine @param {Nav} nav @param {Element|undefined} choisi @param {HTMLElement|null} [enGrand]
  */
 function carteSaison(racine, nav, choisi, enGrand = null) {
@@ -31,8 +33,8 @@ function carteSaison(racine, nav, choisi, enGrand = null) {
     s = saisonDe(choisi ? Math.max(Number(lire(choisi, 'debut', 0)), 0) : Date.now(), m),
     // 1.11 (RS33) : ce qui vient ; un cycle fini se montre seulement s'il est choisi
     l = cyclesDeSaison(mesCycles(), s).filter(c => PL.genreCycle(c) !== 'passe'),
-    but = butDeSaison(s);
-  const petits = l.filter(c => c.id !== choisi?.id);
+    but = butDeSaison(s),
+    cases = choisi && !l.includes(choisi) ? [choisi, ...l].sort((a, b) => Number(lire(a, 'debut', 0)) - Number(lire(b, 'debut', 0))) : l;
   const bilans =
     [...l, ...(choisi && !l.includes(choisi) ? [choisi] : [])].filter(c => String(lire(c, 'bilan', '')).trim()).length +
     mesBilans().filter(b => Number(lire(b, 'saison', 0)) === s.nom && String(lire(b, 'horizon', 'saison')) === 'saison').length;
@@ -66,34 +68,46 @@ function carteSaison(racine, nav, choisi, enGrand = null) {
         h('span.barre-obj.epaisse', { 'aria-hidden': 'true' }, h('span', { style: `width:${Math.round(Math.min(1, av.part) * 100)}%` })),
       bilans > 0 && h('span.petit', P.nBilans(bilans))
     ),
-    enGrand,
-    petits.length || mesCycles().length
-      ? h(
-          'div.cases-saison',
-          ...petits.map(c => {
-            const g = PL.genreCycle(c),
-              vide = Boolean(lire(c, 'aConstruire', false)),
-              mot = motDuCycle(c);
-            return h(
-              'button.case-cycle',
-              {
-                class: vide ? 'acreer' : g,
-                'aria-label': `${nomCycle(c)}, ${mot}, ${mois(c)}`,
-                on: {
-                  click: () => {
-                    etat.cycle = c.id;
-                    nav.revenir();
-                  }
-                }
-              },
-              h('span.etat', mot),
-              h('b', nomCycle(c)),
-              h('span.mois', mois(c))
-            );
-          }),
-          caseConstruire(racine, nav)
+    mesCycles().length ? frise(racine, nav, cases, choisi, mois) : h('p.petit', { style: 'margin:0' }, P.saisonVide),
+    enGrand
+  );
+}
+
+/**
+ * Les cycles dans l'ordre du temps (1.16, R79) : ils ne changent jamais de place. Le cadre ocre est celui en cours, le vert celui qu'on
+ * regarde ; une petite pointe le relie à son détail, dessous.
+ * @param {HTMLElement} racine @param {Nav} nav @param {Element[]} l @param {Element|undefined} choisi
+ * @param {(c: Element) => string} mois
+ */
+function frise(racine, nav, l, choisi, mois) {
+  const i = l.findIndex(c => c.id === choisi?.id),
+    derniere = Math.floor(l.length / 3); // la rangée de « + Construire », la dernière
+  return h(
+    'div.frise-cycles',
+    h(
+      'div.cases-saison',
+      ...l.map(c =>
+        h(
+          'button.case-saison',
+          {
+            class: `${PL.genreCycle(c)}${lire(c, 'aConstruire', false) ? ' acreer' : ''}`,
+            'aria-pressed': String(c.id === choisi?.id),
+            'aria-label': `${nomCycle(c)}, ${motDuCycle(c)}, ${mois(c)}`,
+            on: {
+              click: () => {
+                etat.cycle = c.id;
+                nav.revenir();
+              }
+            }
+          },
+          h('b', nomCycle(c)),
+          h('span', motDuCycle(c)),
+          h('span', mois(c))
         )
-      : h('p.petit', { style: 'margin:0' }, P.saisonVide)
+      ),
+      caseConstruire(racine, nav)
+    ),
+    i >= 0 && Math.floor(i / 3) === derniere && h('i.pointe-cycle', { 'aria-hidden': 'true', class: `p${i % 3}` })
   );
 }
 
@@ -147,10 +161,19 @@ export function pageCycles(racine, nav) {
     autres = cycles.filter(y => !saison.includes(y) && PL.genreCycle(y) !== 'passe'),
     finis = cycles.filter(y => PL.genreCycle(y) === 'passe' && y.id !== c.id),
     restent = genre === 'passe' ? PL.quiPartent(ps, seances).length : 0;
+  const avenir = genre === 'avenir',
+    dans = Math.max(0, Math.round((lundi(debut) - lundi(Date.now())) / (7 * JOUR))),
+    sert =
+      String(lire(c, 'objectif', '')) ||
+      /** @type {string[]} */ (lire(c, 'objectifs', []))
+        .map(id => coffre.trouver(id))
+        .filter(o => o && !lire(o, 'supprime', false))
+        .map(o => titreDe(/** @type {Element} */ (o)))
+        .join(', ');
   const enGrand = h(
     'div.cycle-choisi',
     { 'data-nom': 'cycle', class: vide ? 'acreer' : genre },
-    h('span.rang-cours', h('b.nom-cycle', nomCycle(c)), h('span.etat', motDuCycle(c))),
+    h('span.rang-cours', h('b.nom-cycle', nomCycle(c)), h('span.etat', avenir && !vide ? P.dansSemaines(dans) : motDuCycle(c))),
     h(
       'span.rang-cours.quand-cycle',
       h('span', genre === 'encours' && !vide ? P.semaineSur(e.semaine + 1, e.semaines) : P.nSemaines(e.semaines)),
@@ -163,13 +186,21 @@ export function pageCycles(racine, nav) {
         { role: 'img', 'aria-label': e.phases.map((p, i) => `S${i + 1} ${nomPhase(p)}`).join(', ') },
         ...e.phases.map((p, i) => h('span', { class: `${p}${genre === 'encours' && i === e.semaine ? ' actuelle' : ''}` }))
       ),
-    lire(c, 'objectif', '') && h('span.sert', h('b', P.sert), ` ${String(lire(c, 'objectif', ''))}`),
+    sert && h('span.sert', h('b', P.sert), ` ${sert}`),
     !vide &&
       h(
         'span.stats-bloc',
-        h('span', h('b', `${e.faites} / ${e.total}`), h('span.petit', P.seances)),
-        h('span', h('b', x.feux.length ? `${x.verts} / ${x.feux.length}` : '—'), h('span.petit', P.feux)),
-        h('span', h('b', effort), h('span.petit', P.effortMoyen))
+        ...(avenir
+          ? [
+              h('span', h('b', String(e.total)), h('span.petit', P.seancesPrevues)),
+              h('span', h('b', un(e.total / Math.max(1, e.semaines))), h('span.petit', P.parSemaine)),
+              h('span', h('b', String(x.feux.length)), h('span.petit', P.feuxAAllumer(x.feux.length)))
+            ]
+          : [
+              h('span', h('b', `${e.faites} / ${e.total}`), h('span.petit', P.seances)),
+              h('span', h('b', x.feux.length ? `${x.verts} / ${x.feux.length}` : '—'), h('span.petit', P.feux)),
+              h('span', h('b', effort), h('span.petit', P.effortMoyen))
+            ])
       ),
     vide
       ? h(
@@ -179,6 +210,13 @@ export function pageCycles(racine, nav) {
         )
       : h('button.btn', { 'data-nom': 'fiche-cycle', on: { click: () => ecrans.ficheCycle(racine, c.id, ici) } }, P.ficheEtReglages, ' ›')
   );
+  // 1.16 (R77) : un conseil de semaine se lit sur sa semaine ; si aucun cycle ne la contient, il passe devant
+  const conseils = conseilsDesSemaines(racine, nav),
+    couvertes = new Set(
+      conseils
+        .map(y => y.lundi)
+        .filter(l => cycles.some(y => !lire(y, 'aConstruire', false) && lundi(Number(lire(y, 'debut', 0))) <= l && l < PL.finCycle(y)))
+    );
   return [
     carteSaison(racine, nav, c, enGrand),
     // 1.11 (RS43) : fini, mais encore des séances prévues : l'app le dit et propose de le rouvrir
@@ -202,7 +240,8 @@ export function pageCycles(racine, nav) {
           C.rouvrir
         )
       ),
-    !vide && semaineParSemaine(racine, nav, c, e, ps, seances),
+    ...conseils.filter(y => !couvertes.has(y.lundi)).map(y => y.el),
+    !vide && semaineParSemaine(racine, nav, c, e, ps, seances, conseils),
     x.feux.length > 0 &&
       h(
         'section.carte',
@@ -342,8 +381,9 @@ function panneauFinis(l, ici) {
  * @param {ReturnType<typeof PL.etatCycle>} e
  * @param {Element[]} ps
  * @param {Element[]} seances
+ * @param {ReturnType<typeof conseilsDesSemaines>} conseils
  */
-function semaineParSemaine(racine, nav, c, e, ps, seances) {
+function semaineParSemaine(racine, nav, c, e, ps, seances, conseils) {
   const debut = Number(lire(c, 'debut', 0)),
     l0 = lundi(Date.now());
   if (etat.semaineDe !== c.id) {
@@ -456,14 +496,15 @@ function semaineParSemaine(racine, nav, c, e, ps, seances) {
                     )
                   )
                 : h('span.petit', P.rienCetteSemaine)
-            )
+            ),
+          ...conseils.filter(y => y.lundi === l).map(y => y.el)
         );
       }).filter(x => x !== null)
     );
   dessiner();
   return h(
-    'section.carte.semaine-par-semaine',
-    h('h2', P.semaines),
+    'section.carte.semaine-par-semaine.deuxieme',
+    h('h2', P.semainesDe(nomCycle(c))),
     zone,
     h('div.legende-points', ...Object.entries(P.legendePoints).map(([k, t]) => h('span', h('i', { class: k }), t)))
   );
@@ -472,8 +513,8 @@ function semaineParSemaine(racine, nav, c, e, ps, seances) {
 /** Construire, là où viendra le cycle suivant (1.12). @param {HTMLElement} racine @param {Nav} nav */
 const caseConstruire = (racine, nav) =>
   h(
-    'button.case-cycle.case-plus',
+    'button.case-saison.case-plus',
     { 'data-nom': 'construire', on: { click: () => panneauConstruire(racine, nav.revenir) } },
-    h('b.signe-plus', { 'aria-hidden': 'true' }, '+'),
-    h('b', P.construire)
+    h('b', { 'aria-hidden': 'true' }, '+'),
+    h('span', P.construire)
   );

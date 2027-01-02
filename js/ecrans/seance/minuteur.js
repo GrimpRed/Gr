@@ -1,8 +1,7 @@
-// Chrono, minuteur et intervalles (Q258, toile page 21, S3 ; 1.5.1, page 30) : on règle avec une roue (heures,
-// minutes, secondes) ; en marche, un grand anneau de lumières en plein écran, et le chiffre géant téléphone couché. Intervalles :
-// travail, pause, séries
-// (« 3 min de pan, 3 min de pause, × 3 »), son à la fin, enregistrables sous un nom ; « Mes minuteurs »
-// se relancent d'un toucher. Ouvert par ⏲ dans la bande de la séance (Q259.2) : il garde aussi le
+// Chrono, minuteur et séries (Q258, toile page 21, S3 ; 1.5.1, page 30) : on règle avec une roue (heures,
+// minutes, secondes) ; en marche, un grand anneau de lumières en plein écran, et le chiffre géant téléphone couché.
+// Séries (« intervalles » avant la 1.16, et dans les données) : travail, pause, nombre de séries (« 3 min de pan,
+// 3 min de pause, × 3 »), son à la fin, enregistrables sous un nom ; « Mes minuteurs » se relancent d'un toucher. Ouvert par ⏲ dans la bande de la séance (Q259.2) : il garde aussi le
 // réglage du repos entre les passages. Il continue quand on revient à la séance (la bande montre ⏲ et
 // le temps qui reste). Son et vibration : adaptateurs (Safari ne fait pas vibrer l'iPhone).
 
@@ -74,10 +73,23 @@ export function ecranMinuteur(racine, retour, o = {}) {
     garder();
     ici();
   };
+  /** ↺ (1.16, R85) : revenir au début, à l'arrêt, sans quitter le grand écran. */
+  const remettre = () => {
+    const t = Date.now(),
+      prete = { debut: t, arrets: [{ debut: t }] };
+    if (mode === 'chrono') S.chrono = prete;
+    else {
+      S.actif = cle;
+      S.marche = prete;
+      S.dernier = etatA(reglageActif(), prete, t);
+    }
+    garder();
+    ici();
+  };
 
   // en marche, ou en pause : plein écran, pour lire de loin (toile page 30, N12 à N14)
   if (actifIci) {
-    ecrans.ecranEnMarche(racine, { mode, quitter, demarrer, annuler, ici, activite: o.activite });
+    ecrans.ecranEnMarche(racine, { mode, quitter, demarrer, annuler, remettre, ici, activite: o.activite });
     return;
   }
 

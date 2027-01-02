@@ -16,7 +16,7 @@ import { courbeNiveau } from '../commun/graphes.js';
 import { affiche, mesObjectifs, monProfil, touteLaCarriere } from '../commun/mesdonnees.js';
 import { analyse, info, maRegle } from './analyse.js';
 import { coachLe, zonesCoachs } from './coachcommun.js';
-import { panneauRegle } from './regleniveau.js';
+import { panneauRegle, phraseManque, phraseRegle } from './regleniveau.js';
 
 /** @typedef {{lib: string, classe: string, d: 'bloc'|'voie', lieu: 'salle'|'falaise'}} Serie */
 
@@ -62,6 +62,9 @@ export function series(x) {
 
 /** 1.9 (PR1) : les séries où quelque chose est réussi ; le niveau tenu peut encore manquer. @param {ReturnType<typeof analyse>} x */
 export const connues = x => series(x).filter(k => N.plusDur(x.notes, k.d, k.lieu) !== null);
+
+/** La discipline choisie en haut de Progrès. @param {Serie[]} l */
+export const serieVue = l => l.find(y => y.classe + y.d === etat.quoi) ?? l[0];
 
 /** Où et quand le plus dur a été réussi : « Ligne Neuve · 2 mai 2026 ». @param {NonNullable<ReturnType<typeof N.plusDur>>} p */
 export function ouPlusDur(p) {
@@ -113,8 +116,8 @@ const texteRegle = () => {
     rv = maRegle('voie'),
     rf = maRegle('voie', 'falaise');
   return S.niveauAide(
-    `${S.bloc.toLowerCase()}, ${S.regleTexte(rb.n, rb.semaines, false)}${T.auTaux(rb.taux)}`,
-    `${S.voie.toLowerCase()}, ${S.regleTexte(rv.n, rv.semaines, true)}${T.auTaux(rv.taux)} ; ${S.falaise.toLowerCase()}, ${S.regleTexte(rf.n, rf.semaines, true)}${T.auTaux(rf.taux)}`,
+    `${S.bloc} : ${phraseRegle(rb, false)}`,
+    `${S.voie.toLowerCase()} : ${phraseRegle(rv, true)} ; ${S.falaise.toLowerCase()} : ${phraseRegle(rf, true)}`,
     N.plateauDe(monProfil())
   );
 };
@@ -146,7 +149,7 @@ const depuisDebut = (p, x) => ({ de: Math.min(p.a - 56 * JOUR, Math.max(p.de, (x
 /** @param {HTMLElement} racine @param {ReturnType<typeof analyse>} x @param {() => void} retour */
 export function carteMonNiveau(racine, x, retour) {
   const l = connues(x),
-    k = l.find(y => y.classe + y.d === etat.quoi) ?? l[0],
+    k = serieVue(l),
     c = x.chrono(k.d, k.lieu),
     { de, a } = depuisDebut(N.periodeDe(etat.sorte, c.pas[0]?.t ?? 0), x),
     e = N.etatNiveau(c, de, a, N.plateauDe(monProfil())),
@@ -351,13 +354,13 @@ export function ecranNiveau(racine, retour) {
                     { 'aria-hidden': 'true' },
                     h('span', { class: k.classe, style: `width:${Math.round((e.vers.n / e.vers.sur) * 100)}%` })
                   ),
-                  e.vers.taux && e.vers.pct !== null ? h('span.petit', S.versTaux(e.vers.pct, e.vers.taux).replace(/^ · /, '')) : null
+                  h('span.petit', phraseManque(e, maRegle(k.d, k.lieu), k.d === 'voie').replace(/^En \S+ : /, ''))
                 )
               : null
           ),
           ...l.map(k => {
             const g = maRegle(k.d, k.lieu);
-            return h('span', `${k.lib} : ${S.regleTexte(g.n, g.semaines, k.d === 'voie')}.`);
+            return h('span', `${k.lib} : ${phraseRegle(g, k.d === 'voie')}.`);
           }),
           h('button.btn', { 'data-nom': 'ma-regle', on: { click: () => panneauRegle(x, a, ici) } }, D.reglerRegle)
         )

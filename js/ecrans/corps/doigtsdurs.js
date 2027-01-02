@@ -1,7 +1,7 @@
 // Les jours durs pour les doigts (Gᴿ 1.9, PR11) : une carte dans Profil › Corps, son détail semaine par semaine, et une phrase dans
 // Plan quand c'est nettement plus que d'habitude. Rien à saisir. Le suivi des suspensions reste à part (ecrans/doigts.js).
 
-import { date, jourMois, lundi } from '../../noyau/dates.js';
+import { date, jourMois, lundi, plusJours } from '../../noyau/dates.js';
 import * as DD from '../../noyau/doigtsdurs.js';
 import { semainesNotees } from '../../noyau/habitude.js';
 import { rangTenu } from '../../noyau/stats.js';
@@ -44,16 +44,25 @@ export function doigtsDurs() {
 export function carteDoigtsDurs(ici) {
   const x = doigtsDurs();
   if (!x.jours.length) return null;
+  const l0 = lundi(Date.now());
   return h(
     'button.carte.carte-sujet',
     { 'data-nom': 'doigts-durs', on: { click: () => detail(ici) } },
     h(
       'span.ligne-titre-carte',
-      h('b', X.titre),
+      h('b', X.semaine),
       x.beaucoup && pastilleMot('surveiller'),
       h('span.petit-lien', h('span.fleche', { 'aria-hidden': 'true' }, '›'))
     ),
-    h('span', `${X.cette(x.cette)}, ${X.habitude(x.habitude)}`)
+    h(
+      'span.sept-jours',
+      ...Array.from({ length: 7 }, (_, i) => {
+        const t = plusJours(l0, i),
+          dur = x.jours.some(y => y.jour === t);
+        return h('span', date(t, { weekday: 'short' }), h('i', { class: dur ? 'dur' : '' }, dur ? X.dur : t <= Date.now() ? '✓' : ''));
+      })
+    ),
+    h('span', `${X.cette(x.cette)}, ${X.habitude(x.habitude)}. ${X.calme}`)
   );
 }
 

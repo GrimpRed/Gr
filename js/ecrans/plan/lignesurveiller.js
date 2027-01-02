@@ -14,7 +14,7 @@ export function ligneSurveiller(versCorps, versConseils) {
     n = corps || combienDe('entrainement');
   if (!n) return null;
   return h(
-    corps ? 'button.ligne-surveiller' : 'button.ligne-semaine-passee.ligne-conseil',
+    corps ? 'button.ligne-surveiller' : 'button.ligne-surveiller.conseil-court',
     { 'data-nom': corps ? 'n-surveiller' : 'n-conseils', on: { click: corps ? versCorps : versConseils } },
     picto(corps ? PICTOS.alerte : PICTOS.cap, { taille: 18, trait: 2.2 }),
     h('span.lib', h('b', corps ? T.data.aSurveiller : T.data.conseils(n)), ` ${sujetsDe(corps ? 'corps' : 'entrainement')}`),

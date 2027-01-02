@@ -115,6 +115,12 @@ export const minutesParEssai = () => {
 
 export const mesDouleurs = () => miens('douleur');
 
+/** Mes douleurs qui font mal, en clair : quand, où, de quel côté. */
+export const douleursDites = () =>
+  mesDouleurs()
+    .filter(d => Number(lire(d, 'intensite', 0)) > 0)
+    .map(d => ({ t: Number(lire(d, 'heure', 0)), zone: String(lire(d, 'zone', 'autre')), cote: String(lire(d, 'cote', '')) }));
+
 export const mesJours = () => miens('jour');
 
 /** La phase du cycle en cours à un instant (le premier qui la couvre). @param {number} t */

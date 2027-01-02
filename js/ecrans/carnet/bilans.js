@@ -317,7 +317,7 @@ export function pageBilans(racine, nav) {
       carte,
       carteAnPasse(m, s, r),
       h(
-        'section.carte',
+        'section.carte.deuxieme',
         { 'data-nom': 'mois-par-mois' },
         h('h2', X.moisParMois),
         colonnes(

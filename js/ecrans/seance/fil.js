@@ -1,11 +1,10 @@
 // Le fil d'une séance, en salle et en falaise : les derniers passages en petites tuiles, et ce qui est noté « En gros » (1.12, R54).
 
 import { lire } from '../../noyau/modele.js';
-import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { h } from '../commun/dom.js';
 import { court } from '../commun/tuile.js';
-import { panneauEnGros } from './engros.js';
+import { pageEssaisGros } from './pageessai.js';
 
 /** @typedef {import('../../noyau/modele.js').Element} Element */
 /** Une cote et un résultat, comptés ensemble. @typedef {{cote: string, resultat: string, n: number}} Gros */
@@ -46,7 +45,7 @@ function dansLOrdre(ps) {
 }
 
 /**
- * Les petites tuiles du fil ; un compte « En gros » n'a pas de couleur (aucun bloc précis) et ouvre le compteur.
+ * Les petites tuiles du fil ; un compte « En gros » n'a pas de couleur (aucun bloc précis) et ouvre ses essais à cette cote.
  * @param {Element[]} ps les passages de la séance
  * @param {string} seance
  * @param {(p: Element) => HTMLElement} tuile un passage noté un par un
@@ -62,7 +61,7 @@ export const tuilesDuFil = (ps, seance, tuile, apres) =>
       {
         'data-nom': 'fil-gros',
         'aria-label': T.seance.enGrosDit(cote, n, ok),
-        on: { click: () => panneauEnGros(/** @type {Element} */ (coffre.trouver(seance)), apres) }
+        on: { click: () => pageEssaisGros(seance, cote, apres) }
       },
       court(cote),
       h('span.point', { class: resultat }, `${ok ? '✓' : '✗'}${n > 1 ? n : ''}`)

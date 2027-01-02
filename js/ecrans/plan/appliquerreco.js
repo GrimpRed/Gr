@@ -135,7 +135,7 @@ export function ecranAppliquer(racine, retour, r) {
       ...[
         h(
           'section.carte.bloc-prop',
-          h('span.tete-reco.gauche', h('span.mot.prop', X.proposition), h('span', t.fait)),
+          h('span.tete-reco.gauche', h('span.mot.prop', X.propositionMot), h('span', t.fait)),
           src?.coach && h('span.petit', X.parlezEnLong(src.nom))
         ),
         ...etats.flatMap((x, k) => [

@@ -157,6 +157,27 @@ function reperes(de, a, large) {
 }
 
 /**
+ * La marche d'un niveau, en petit (1.16, R78) : du début à aujourd'hui, sans repère ni chiffre.
+ * @param {Array<{t: number, r: number}>} pts
+ */
+export function petiteMarche(pts) {
+  const s = el('svg', { viewBox: '0 0 88 50', class: 'petite-marche', 'aria-hidden': 'true' });
+  if (pts.length < 2) return s;
+  const [de, a] = [pts[0].t, /** @type {{t: number}} */ (pts.at(-1)).t],
+    min = Math.min(...pts.map(p => p.r)),
+    max = Math.max(...pts.map(p => p.r), min + 1);
+  const x = (/** @type {number} */ t) => (4 + ((t - de) / Math.max(1, a - de)) * 79).toFixed(1),
+    y = (/** @type {number} */ r) => (42 - ((r - min) / (max - min)) * 35).toFixed(1);
+  const d = pts.map((p, i) => (i ? `H${x(p.t)}V${y(p.r)}` : `M${x(p.t)} ${y(p.r)}`)).join('');
+  s.append(
+    el('path', { d: `${d}V48H4Z`, class: 'fond' }),
+    el('path', { d }),
+    el('circle', { cx: x(a), cy: y(/** @type {{r: number}} */ (pts.at(-1)).r), r: 3.5 })
+  );
+  return s;
+}
+
+/**
  * Le niveau dans le temps (1.7, Y1 et Y3) : un escalier par discipline, les cotes à gauche ; un objectif daté se rejoint en pointillés.
  * @param {Array<{classe: string, pts: Array<{t: number, r: number}>, lib?: string}>} series r : le rang de la cote ; lib : ce qu'on écrit
  * au record

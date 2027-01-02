@@ -386,8 +386,9 @@ export const fermerRond = f =>
  * Panneau flottant par-dessus l'écran (avec voile). Renvoie de quoi le fermer.
  * @param {string} titre
  * @param {(fermer: () => void) => Enfant[]} contenu
+ * @param {{signe?: Node, sous?: string}} [o] un dessin devant le titre, une ligne dessous
  */
-export function panneau(titre, contenu) {
+export function panneau(titre, contenu, o = {}) {
   const voile = h('div.voile', {
     on: {
       click: (/** @type {Event} */ e) => {
@@ -408,7 +409,8 @@ export function panneau(titre, contenu) {
     { role: 'dialog', 'aria-modal': 'true', 'aria-label': titre },
     h(
       'div.tete-panneau',
-      h('b', titre),
+      o.signe,
+      h('b', titre, o.sous && h('span.petit', o.sous)),
       fermerRond(() => fermer())
     ),
     ...contenu(fermer)

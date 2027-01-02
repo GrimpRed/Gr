@@ -29,6 +29,7 @@ const NOMBRES = [
   ['semaine', ['habSemaines', 'habPct', 'habPlus', 'habSuite', 'fixeSemaine', 'fixeSuite']],
   ['doigts', ['essaisDoigts']],
   ['projets', ['essaisProjet']],
+  ['niveau', ['pauseNiveau']],
   ['charge', ['chargeVoie', 'chargeBloc']],
   ['saison', ['semainesGrand', 'joursImportant', 'ecartGrands']]
 ];

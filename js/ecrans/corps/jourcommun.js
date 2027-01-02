@@ -141,11 +141,18 @@ export function signesDuJour(cle, douleursDuJour) {
  * et « les deux » ne se dit pas dans une liste.
  * @param {Element} d une douleur
  */
-export function zoneCote(d) {
-  const zone = nomPrecis(String(lire(d, 'zone', 'autre')), String(lire(d, 'detail', '')));
-  const c = String(lire(d, 'cote', ''));
-  // 1.15 (RS62) : « genou droit », « épaule droite »
-  const masculin = ['poignet', 'avantbras', 'coude', 'genou'].includes(String(lire(d, 'zone', ''))),
-    cote = c === 'deux' ? '' : c === 'droite' && masculin ? T.seance.droit : (T.seance.cotes[/** @type {'gauche'} */ (c)] ?? '');
-  return cote ? `${zone} ${cote.toLowerCase()}` : zone;
-}
+export const zoneCote = d => zoneDite(String(lire(d, 'zone', 'autre')), String(lire(d, 'cote', '')), String(lire(d, 'detail', '')));
+
+/**
+ * « droit », « droite », « droits » d'après la zone (1.15, RS62 ; les doigts, 1.16) ; vide sans côté, ou pour les deux.
+ * @param {string} zone @param {string} c @param {string} [detail] un doigt précis
+ */
+export const coteDit = (zone, c, detail = '') => {
+  const X = T.seance;
+  if (c !== 'gauche' && c !== 'droite') return '';
+  if (zone === 'doigts' && !detail) return X.doigtsCotes[c];
+  return c === 'droite' && ['doigts', 'poignet', 'avantbras', 'coude', 'genou'].includes(zone) ? X.droit : X.cotes[c].toLowerCase();
+};
+
+/** @param {string} zone @param {string} cote @param {string} [detail] */
+export const zoneDite = (zone, cote, detail = '') => [nomPrecis(zone, detail), coteDit(zone, cote, detail)].filter(Boolean).join(' ');

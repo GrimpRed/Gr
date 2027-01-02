@@ -26,6 +26,8 @@ export const REGLAGES = /** @type {const} */ ({
   chargeBloc: { d: 8, min: 1, max: 60 },
   // la compétition (PR8) : 1 = le repos part tout seul
   reposComp: { d: 0, min: 0, max: 1 },
+  // une longue pause (R81) : tant de semaines sans grimper, et l'app propose de compter le niveau depuis la reprise
+  pauseNiveau: { d: 6, min: 2, max: 52 },
   // la saison (PR9) : jours allégés avant une date importante, semaines allégées avant un grand rendez-vous, écart minimum entre deux
   joursImportant: { d: 3, min: 1, max: 14 },
   semainesGrand: { d: 1, min: 1, max: 3 },

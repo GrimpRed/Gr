@@ -8,6 +8,7 @@ import * as N from '../../noyau/stats.js';
 import { T } from '../../textes.js';
 import { butDeSaison, contexte } from '../cap/capcommun.js';
 import { h, picto } from '../commun/dom.js';
+import { petiteMarche } from '../commun/graphes.js';
 import { affiche, groupeDe, mesObjectifs, moisSaison, monProfil } from '../commun/mesdonnees.js';
 import { crayon, ICO } from '../commun/tuiles.js';
 import { ecrans } from '../registre.js';
@@ -21,6 +22,7 @@ import { connues } from './niveau.js';
 
 const D = T.data;
 const M = T.moi;
+const S = T.stats;
 
 /** La cloche de « n à régler ». */
 const CLOCHE = 'M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4';
@@ -93,18 +95,22 @@ export function carteAthlete(racine, nav) {
           const c = x.chrono(k.d, k.lieu),
             r = N.connuA(c, Date.now()),
             g = N.crans(c, de, Date.now()) ?? 0,
-            dur = N.plusDur(x.notes, k.d, k.lieu);
+            dur = N.plusDur(x.notes, k.d, k.lieu),
+            lib = dehors && k.lieu === 'salle' ? D.enSalle(k.lib) : k.lib,
+            tenu = r >= 0 ? `${D.tenuCourt(COMMUNE[k.d][r])} · ${D.crans3mois(g)}` : D.pasTenu;
+          // 1.16 (R78) : à la couleur de l'activité, avec la marche du niveau tenu depuis le début
           return h(
-            'span.niveau-athlete',
-            { 'data-niveau': `${k.d}-${k.lieu}` },
-            h('span.quoi', h('span.rond-act', { class: k.classe }), dehors && k.lieu === 'salle' ? D.enSalle(k.lib) : k.lib),
-            h('span.combien', h('b', dur?.cote ?? '')),
-            r >= 0 &&
-              h(
-                'span.tenu',
-                D.tenuCourt(COMMUNE[k.d][r]),
-                h('span.sens', { class: g > 0 ? 'hausse' : g < 0 ? 'baisse' : '' }, g > 0 ? ` ▲ +${g}` : g < 0 ? ` ▼ −${-g}` : '')
-              )
+            'button.niveau-moi',
+            {
+              class: k.classe,
+              'data-niveau': `${k.d}-${k.lieu}`,
+              'aria-label': `${S.monNiveau}, ${lib} : ${dur?.cote ?? ''}, ${tenu}`,
+              on: { click: () => ecrans.ecranNiveau(racine, nav.revenir) }
+            },
+            h('span', lib),
+            h('b', dur?.cote ?? ''),
+            h('span', tenu),
+            c.pas.length > 0 && petiteMarche(N.etatNiveau(c, c.pas[0].t, Date.now()).courbe)
           );
         })
       )

@@ -5,7 +5,7 @@ import { duree as dureeSeance, hm } from '../../noyau/calculs.js';
 import { ecouleMs, mmss } from '../../noyau/minuteur.js';
 import { seanceEnCours } from '../../session.js';
 import { T } from '../../textes.js';
-import { afficher, h } from '../commun/dom.js';
+import { afficher, h, picto } from '../commun/dom.js';
 import { anneau, rangee } from '../commun/lumieres.js';
 import { nomAct } from '../commun/mesdonnees.js';
 import { enArret, S, ticMinuteur } from './intervalles.js';
@@ -18,7 +18,7 @@ const M = T.minuteur;
  * En marche : l'anneau de lumières, et le chiffre seul, géant, quand le téléphone est couché. Sans calcul à faire :
  * travail ou pause, quelle série, ce qui vient ensuite.
  * @param {HTMLElement} racine
- * @param {{mode: Mode, quitter: () => void, demarrer: () => void, annuler: () => void, ici: () => void, activite?: string}} o
+ * @param {{mode: Mode, quitter: () => void, demarrer: () => void, annuler: () => void, remettre: () => void, ici: () => void, activite?: string}} o
  */
 export function ecranEnMarche(racine, o) {
   const chronoIci = o.mode === 'chrono',
@@ -36,8 +36,16 @@ export function ecranEnMarche(racine, o) {
       inter && nbSeries <= 12
         ? h('span.traits-series', { 'aria-hidden': 'true' }, ...Array.from({ length: nbSeries }, () => h('i')))
         : null;
-  const gauche = h('button.btn.arreter-marche', { on: { click: o.annuler } }, chronoIci ? M.remettre : M.arreter),
-    droite = h('button.btn.principal', { on: { click: o.demarrer } }, pause ? M.reprendre : M.pause);
+  const ecoule = (chronoIci ? S.chrono : S.marche) ? ecouleMs(/** @type {any} */ (chronoIci ? S.chrono : S.marche), Date.now()) : 0,
+    pret = pause && ecoule === 0;
+  // 1.16 (R85) : toujours les trois mêmes boutons, à la même place ; ↺ est grisé quand il n'y a rien à remettre
+  const gauche = h('button.btn.arreter-marche', { on: { click: o.annuler } }, M.arreter),
+    zero = h(
+      'button.btn.zero-marche',
+      { 'aria-label': M.remettre, disabled: pret, on: { click: o.remettre } },
+      picto('M4 5v5h5M4.600 10a8 8 0 1 1-.4 4.500', { taille: 23, trait: 2.4 })
+    ),
+    droite = h('button.btn.principal', { on: { click: o.demarrer } }, pret ? `▶ ${M.demarrer}` : pause ? M.reprendre : M.pause);
   const nom = chronoIci ? M.modes.chrono : inter ? S.inter.nom || M.modes.intervalles : S.nomMin || M.modes.minuteur;
   const ecrireTemps = (/** @type {string} */ t) => {
     if (chiffres.textContent === t) return;
@@ -56,7 +64,7 @@ export function ecranEnMarche(racine, o) {
     a.verte();
     l.verte();
     gauche.textContent = T.fermer;
-    droite.textContent = M.recommencer;
+    droite.textContent = M.relancer;
   };
   const maj = () => {
     if (!chiffres.isConnected) {
@@ -69,8 +77,8 @@ export function ecranEnMarche(racine, o) {
       ecrireTemps(mmss(sec));
       a.fait(sec % 60);
       l.fait((sec % 60) / 60);
-      mot.textContent = pause ? T.seance.enPauseLib : '';
-      sous.textContent = pause ? `${mmss(sec)},${Math.floor(ms / 100) % 10}` : '';
+      mot.textContent = pret ? M.pret : pause ? T.seance.enPauseLib : '';
+      sous.textContent = pause && !pret ? `${mmss(sec)},${Math.floor(ms / 100) % 10}` : '';
       return;
     }
     ticMinuteur();
@@ -83,9 +91,10 @@ export function ecranEnMarche(racine, o) {
     const p = e.duree ? e.reste / e.duree : 0;
     a.reste(p);
     l.reste(p);
-    mot.textContent = pause ? T.seance.enPauseLib : inter ? (e.phase === 'pause' ? M.pauseLib : M.travail) : '';
+    mot.textContent = pret ? M.pret : pause ? T.seance.enPauseLib : inter ? (e.phase === 'pause' ? M.pauseLib : M.travail) : '';
     mot.className = `mot-marche ${e.phase === 'pause' ? 'pause' : ''}`;
-    if (inter) {
+    if (pret && inter) sous.textContent = M.reglage(nbSeries, mmss(S.inter.travail), S.inter.pause ? mmss(S.inter.pause) : '');
+    else if (inter) {
       sous.textContent = M.ensuite(
         e.serie,
         nbSeries,
@@ -126,7 +135,7 @@ export function ecranEnMarche(racine, o) {
       h('div.phase-marche', mot, traits, inter && sous),
       h('div.cadran-marche', a.el, chiffres, !inter && sous),
       l.el,
-      h('div.boutons-marche', gauche, droite)
+      h('div.boutons-marche', gauche, zero, droite)
     )
   );
   maj();

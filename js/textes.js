@@ -69,21 +69,37 @@ export const T = {
     terminer: 'Terminer et faire le bilan',
     aide: "Tant que tu n'as pas répondu, l'app garde la séance ouverte et n'invente pas d'heure."
   },
+  // 1.16 (R84) : la page d'un essai
+  pageEssai: {
+    resultat: 'Résultat',
+    sorte: { bloc: 'Bloc', voie: 'Voie' },
+    resultats: { ok: 'Réussi', sec: 'Sec', echec: 'Raté' },
+    essaiDe: (/** @type {string} */ h) => `essai de ${h}`,
+    supprimer: 'Supprimer cet essai',
+    enGros: (/** @type {string} */ c) => `Tes essais en ${c}`,
+    enGrosAide: 'notés en gros, sans bloc précis',
+    phraseGros: 'Une phrase sur ces essais',
+    toutes: 'Toutes les cotes ›'
+  },
   enGros: {
     titre: 'En gros',
     enPlus: 'compter par cote ce qui manque',
     aide: "Tu n'as pas noté bloc par bloc ? Compte par cote. Ça s'ajoute à ce qui est déjà noté.",
-    cote: 'cote',
-    ok: 'réussis',
-    essais: 'essayés',
-    neufs: 'dont nouveaux',
+    // 1.16 (R83) : trois nombres par cote
+    refaits: 'refaits',
+    nouveaux: 'nouveaux',
+    rates: 'ratés',
+    reussis: 'réussis',
+    retirer: 'Retirer le dernier essai ajouté',
+    corriger: (/** @type {string} */ c) => `Corriger les nombres en ${c}`,
+    ajouter: (/** @type {string} */ k, /** @type {string} */ c, /** @type {number} */ n) => `${k} en ${c} : ${n}, en ajouter un`,
+    total: (/** @type {number} */ ok, /** @type {number} */ n) =>
+      n ? `${ok} réussi${ok > 1 ? 's' : ''} sur ${n} essai${n > 1 ? 's' : ''}.` : '',
+    mode: 'Un toucher ajoute un essai ; ↶ retire le dernier ; toucher la cote corrige les nombres.',
     autre: 'Une autre cote',
     plusAutre: '+ Une autre cote',
     compte:
-      "Tout compte dans tes statistiques. Pour ton niveau, tes objectifs et tes feux verts, seuls les « nouveaux » comptent, ceux que tu n'avais jamais réussis. Laisse 0 si tu les as tous déjà faits.",
-    moins: (/** @type {string} */ k, /** @type {string} */ c) => `Un de moins, ${k} en ${c}`,
-    plus: (/** @type {string} */ k, /** @type {string} */ c) => `Un de plus, ${k} en ${c}`,
-    changer: (/** @type {string} */ k, /** @type {string} */ c, /** @type {number} */ n) => `${n} ${k} en ${c}, changer`,
+      "Tout compte dans tes statistiques. Pour ton niveau, tes objectifs et tes feux verts, seuls les « nouveaux » comptent, ceux que tu n'avais jamais réussis.",
     unParUn: 'Noter bloc par bloc',
     unParUnAide: 'choisir chaque bloc, ou chaque voie'
   },
@@ -199,6 +215,7 @@ export const T = {
     forme: 'Forme',
     douleur: 'Douleur',
     aucune: 'aucune',
+    aucuneMaj: 'Aucune',
     pasNotee: 'pas notée',
     noterNuit: 'Noter la nuit',
     noterForme: 'Noter la forme',
@@ -215,7 +232,7 @@ export const T = {
     qualitesCourt: ['très mauv.', 'mauvaise', 'moyenne', 'bonne', 'très bonne'],
     heures: 'Heures de sommeil',
     heuresFacultatif: 'Heures de sommeil (facultatif)',
-    heuresFausses: "Un nombre d'heures entre 0 et 24, par exemple 7,5.",
+    sansHeures: 'pas noté',
     signes: (/** @type {number} */ n, /** @type {number} */ f, /** @type {number} */ d) =>
       [n ? `nuit ${n} sur 5` : '', f ? `forme ${f} sur 5` : '', d ? `${d} douleur${d > 1 ? 's' : ''}` : ''].filter(Boolean).join(', '),
     encoreMal: (/** @type {string} */ z) =>
@@ -223,6 +240,7 @@ export const T = {
     encoreMalCourt: 'Encore mal ?',
     autreDouleur: 'Noter une autre douleur',
     surDix: (/** @type {number} */ n) => `${n}/10`,
+    surCinq: (/** @type {number} */ n) => `${n}/5`,
     nHeures: (/** @type {number} */ n) => `${String(n).replace('.', ',')} h`,
     douleurDite: (/** @type {string} */ n) => `Douleur : ${n} sur 10`,
     formeDite: (/** @type {string} */ f) => `Forme : ${f}`,
@@ -364,7 +382,7 @@ export const T = {
       coachLong: (/** @type {string} */ n) => `plan de ${n} (coach)`
     },
     sansNomCoach: 'mon coach',
-    sert: 'But :',
+    sert: 'Sert à :',
     dejaFaite: 'Déjà faite',
     pages: { cycles: 'Cycles', cap: 'Objectifs' },
     pagesTitre: 'Pages de Plan',
@@ -421,6 +439,12 @@ export const T = {
     seances: 'séances',
     feux: 'feux verts',
     effortMoyen: 'effort moyen',
+    // 1.16 (R79) : un cycle à venir
+    dansSemaines: (/** @type {number} */ n) => (n < 1 ? 'Bientôt' : n === 1 ? 'La semaine prochaine' : `Dans ${n} semaines`),
+    seancesPrevues: 'séances prévues',
+    parSemaine: 'par semaine',
+    feuxAAllumer: (/** @type {number} */ n) => (n > 1 ? 'feux à allumer' : 'feu à allumer'),
+    semainesDe: (/** @type {string} */ c) => `Semaines · ${c}`,
     autresCycles: 'Autres cycles',
     du: (/** @type {string} */ a, /** @type {string} */ b) => `${a} → ${b}`,
     nSemaines: (/** @type {number} */ n) => `${n} semaine${n > 1 ? 's' : ''}`,
@@ -692,7 +716,7 @@ export const T = {
   },
   minuteur: {
     titre: 'Minuteur',
-    modes: { chrono: 'Chrono', minuteur: 'Minuteur', intervalles: 'Intervalles' },
+    modes: { chrono: 'Chrono', minuteur: 'Minuteur', intervalles: 'Séries' },
     annuler: 'Annuler',
     demarrer: 'Démarrer',
     pause: 'Pause',
@@ -701,7 +725,7 @@ export const T = {
     fini: 'Fini',
     travail: 'Travail',
     pauseLib: 'Pause',
-    series: 'Séries',
+    series: 'Nombre de séries',
     son: 'Son à la fin',
     sons: { bip: 'Bip court', aucun: 'Aucun' },
     enregistrerComme: (/** @type {string} */ n) => `Enregistrer comme « ${n} »`,
@@ -720,8 +744,11 @@ export const T = {
     aide: 'Le minuteur continue si tu reviens à la séance : ⏲ montre le temps qui reste.',
     // 1.5.1 : en marche, plein écran
     arreter: 'Arrêter',
-    remettre: 'Remettre à 0',
-    recommencer: 'Recommencer',
+    remettre: 'Revenir au début',
+    relancer: 'Relancer',
+    pret: 'Prêt',
+    reglage: (/** @type {number} */ n, /** @type {string} */ t, /** @type {string} */ p) =>
+      `${n} série${n > 1 ? 's' : ''} de ${t}${p ? ` · ${p} de pause` : ''}`,
     enregistrerSous: 'Enregistrer sous un nom',
     lancerRepos: 'Lancer le repos maintenant',
     seance: 'séance',
@@ -836,7 +863,18 @@ export const T = {
     videTitre: 'Où vas-tu ?',
     vide: 'Fixe ta vision (sur des années) puis les objectifs qui y mènent : une saison, un cycle, une habitude, un savoir-faire.',
     premier: 'Fixer un premier objectif',
-    aideCarte: 'Toucher un objectif ouvre sa fiche ; appui long pour le relier à un autre.',
+    // « Mon chemin » (1.16, R80)
+    chemin: {
+      titre: 'Mon chemin',
+      saison: 'Le chemin de la saison',
+      aujourdhui: (/** @type {string} */ d) => `aujourd'hui, ${d}`,
+      unJour: 'un jour',
+      cetteSemaine: 'cette sem.',
+      en: (/** @type {number} */ a) => `d'ici ${a}`,
+      aide: 'Touche un objectif pour voir ce qu\'il sert ; appuie longtemps pour le relier à un autre.',
+      aideSaison: 'Touche un objectif pour voir ce qu\'il sert.',
+      sertA: (/** @type {string} */ t) => `sert à ${t}`
+    },
     aucunVivant: 'Aucun objectif en cours : touche + pour en fixer un.',
     passes: 'Objectifs passés',
     sert: 'sert',
@@ -1016,7 +1054,6 @@ export const T = {
     bilans: 'Bilans',
     ficheSaison: (/** @type {string} */ n) => `Saison ${n}`,
     monBut: 'Mon but',
-    objectifsDates: 'Objectifs datés',
     aucunDate: 'Aucun objectif daté dans cette saison.',
     encoreSemaines: (/** @type {number} */ n) => `encore ${n} semaine${n > 1 ? 's' : ''}`,
     saisonAvant: "Saison d'avant",
@@ -1140,7 +1177,9 @@ export const T = {
     plusDur: 'Le plus dur réussi',
     plusDurEtTenu: 'Le plus dur réussi, et ton niveau tenu',
     niveauTenu: 'Niveau tenu',
-    tenuCourt: (/** @type {string} */ c) => `tenu : ${c}`,
+    tenuCourt: (/** @type {string} */ c) => `tenu ${c}`,
+    pasTenu: 'pas encore tenu',
+    crans3mois: (/** @type {number} */ n) => (n ? `${n > 0 ? '+' : '−'}${Math.abs(n)} en 3 mois` : 'stable'),
     tenuEn: (/** @type {string} */ c, /** @type {string} */ x) => `Niveau tenu : ${c}, ${x}`,
     tenuManque: (/** @type {number} */ n, /** @type {boolean} */ voie) =>
       `encore ${n} ${voie ? 'voie' : 'bloc'}${n > 1 ? 's' : ''} pour l'afficher`,
@@ -1195,11 +1234,13 @@ export const T = {
     toutesStatsAide: 'pyramide, intensité, charge, plan suivi',
     // Corps
     monEtat: 'Forme et nuit',
+    aujourdhuiMaj: "Aujourd'hui",
+    douleursAn: 'Douleurs sur un an',
+    douleursAnAide: 'Case pleine : mal au moins un jour ce mois-là.',
+    autresZones: (/** @type {number} */ n) => `et ${n} autre${n > 1 ? 's' : ''} endroit${n > 1 ? 's' : ''}`,
+    aNoter: 'à noter',
     pasNote: 'pas noté',
     surCinq: (/** @type {string} */ v) => `${v} sur 5`,
-    unPeuPlus: 'un peu mieux',
-    unPeuMoins: 'un peu moins',
-    commeAvant: 'comme avant',
     aujourdhui: "aujourd'hui",
     maSante: 'Douleurs et blessures',
     depuisLe: (/** @type {string} */ d) => `depuis le ${d}`,
@@ -1250,23 +1291,91 @@ export const T = {
     mots: { hausse: 'en hausse', baisse: 'en baisse', retrouve: 'retrouvé', plateau: 'plateau', stable: 'stable', ancien: '', gris: '' },
     niveauAide: (/** @type {string} */ b, /** @type {string} */ v, /** @type {number} */ p) => [
       'Le plus dur réussi : la cote la plus dure, réussie une fois. Un bloc compté « En gros » et un top de compétition avec sa cote comptent aussi.',
-      `Ton niveau tenu est la cote la plus dure où tu as réussi assez de blocs ou de voies différents, assez récemment. Ta règle : ${b} ; ${v}.`,
+      `Ton niveau tenu est la cote la plus dure où tu as réussi assez de blocs ou de voies différents, assez récemment. Ta règle. ${b} ; ${v}.`,
       `En hausse : un cran ou plus gagné pendant la période. Retrouvé : revenu là où tu étais. Plateau : le même niveau depuis ${p} semaines ou plus, et rien de réussi au-dessus en ce moment.`,
       'Après une pause, le dernier niveau connu reste, en gris, avec la date de ta dernière réussite.',
       "Un « sec » n'est pas une réussite. En falaise, seules les voies réussies en tête comptent."
     ],
-    regleTexte: (/** @type {number} */ n, /** @type {number} */ s, /** @type {boolean} */ voie) =>
-      `${n} ${voie ? 'voies différentes' : 'blocs différents'} en ${s} semaine${s > 1 ? 's' : ''}`,
-    // Ma règle (St3)
+    // Ma règle (St3 ; refaite en 1.16, R81)
     regleTitre: 'Ma règle du niveau',
-    regleAide:
-      'Ton niveau tenu est la cote la plus dure où tu as réussi assez de blocs ou de voies différents, assez récemment. En falaise, on y va moins souvent : elle a sa propre règle.',
+    regle: {
+      jeTiens: "Je tiens une cote quand j'ai réussi :",
+      part: (/** @type {number} */ p, /** @type {boolean} */ voie) => {
+        const b = voie ? 'voies' : 'blocs';
+        return p === 50 ? `La moitié des ${b} en place` : p === 100 ? `${voie ? 'Toutes les' : 'Tous les'} ${b} en place` : p ? `${p} % des ${b} en place` : `Une part des ${b} en place`;
+      },
+      partTitre: (/** @type {boolean} */ voie) => `Part des ${voie ? 'voies' : 'blocs'} en place`,
+      partAide: 'par exemple 6 sur 12 pour la moitié',
+      partSans: 'rien de demandé',
+      partExplique:
+        "Ce qui est en ce moment sur les murs, à cette cote, dans une de tes salles. Cette part sert à gagner une cote, jamais à la perdre : quand la salle change ses blocs, ton niveau ne bouge pas. Une salle où rien n'est encodé à cette cote ne demande rien.",
+      minimum: (/** @type {number} */ n, /** @type {boolean} */ voie, /** @type {boolean} */ et) =>
+        `${et ? 'Et au' : 'Au'} moins ${n} ${voie ? 'voie' : 'bloc'}${n > 1 ? 's' : ''} différent${voie ? 'e' : ''}${n > 1 ? 's' : ''}`,
+      minimumAide: 'même si la part fait moins',
+      minimumSeul: 'à cette cote ou plus dur',
+      dernieres: (/** @type {number} */ n) => (n > 1 ? `Sur les ${n} dernières semaines` : 'Sur la dernière semaine'),
+      depuisLe: (/** @type {string} */ d, /** @type {boolean} */ debut = false) => `${debut ? 'D' : 'd'}epuis le ${d}`,
+      toujours: 'depuis le début',
+      en: (/** @type {number} */ s) => `en ${s} semaine${s > 1 ? 's' : ''}`,
+      demontes: (/** @type {boolean} */ voie) => (voie ? 'voies démontées comprises' : 'blocs démontés compris'),
+      periodeAide: 'toucher pour changer',
+      exigeant: 'Si tu veux être plus exigeant',
+      taux: (/** @type {boolean} */ voie) => `Réussite sur les ${voie ? 'voies déjà réussies' : 'blocs déjà réussis'}`,
+      tauxAide: (/** @type {number} */ t) => `${t} % = ${String(t / 10).replace('.', ',')} essais sur 10 passent`,
+      tauxSans: 'rien de demandé',
+      tauxExplique:
+        "Seuls comptent les essais sur ce que tu as déjà réussi au moins une fois : un projet pas encore réussi ne fait pas baisser ton niveau. « sans » : la réussite ne compte pas.",
+      phrase: (/** @type {number} */ p, /** @type {number} */ n, /** @type {boolean} */ voie, /** @type {string} */ quand) => {
+        const b = voie ? 'voies' : 'blocs',
+          d = voie ? 'différentes' : 'différents';
+        return p
+          ? `${p === 50 ? 'la moitié' : `${p} %`} des ${b} en place, au moins ${n} ${d}, ${quand}`
+          : `${n} ${n > 1 ? `${b} ${d}` : voie ? 'voie' : 'bloc'} ${quand}`;
+      },
+      avecTaux: (/** @type {number} */ t) => `, avec ${t} % de réussite sur ce que tu as déjà réussi`,
+      avec: 'Avec cette règle : ',
+      avecChoix: 'Avec ce choix : ',
+      cote: (/** @type {string} */ a, /** @type {string} */ c) => `${a} ${c || 'sans niveau pour le moment'}`,
+      enAttendant: (/** @type {string} */ c) => `${c}, l'ancien niveau, en attendant`,
+      pour: (/** @type {string} */ c) => `En ${c} :`,
+      partFaite: (/** @type {number} */ n, /** @type {number} */ sur, /** @type {boolean} */ ok, /** @type {number} */ p) =>
+        `${n} sur ${sur} en place, ${ok ? (p === 50 ? 'la moitié y est' : 'la part y est') : `il en faut ${Math.ceil((sur * p) / 100)}`}.`,
+      manque: (/** @type {number} */ n, /** @type {number} */ min, /** @type {boolean} */ voie) =>
+        `il manque ${n} ${voie ? 'voie' : 'bloc'}${n > 1 ? 's' : ''} pour en avoir ${min}.`,
+      assez: (/** @type {number} */ n, /** @type {boolean} */ voie) => `${n} ${voie ? 'voies' : 'blocs'} y sont.`,
+      tauxManque: (/** @type {number} */ p, /** @type {number} */ t) => `réussite ${p} %, il faut ${t} %.`,
+      // Compter depuis quand ? (Q557)
+      quand: 'Compter depuis quand ?',
+      glisse: 'Les dernières semaines',
+      glisseAide: 'le niveau suit ta forme du moment',
+      date: 'Depuis une date',
+      dateAide: 'après une pause, un changement de salle…',
+      debut: 'Depuis le début',
+      debutAide: 'le niveau ne baisse plus jamais',
+      choisir: 'Garder ce choix',
+      // après une longue pause
+      reprise: (/** @type {number} */ s) => `Conseil : tu reprends après ${s} semaines`,
+      repriseTenu: (/** @type {string} */ c) => `Avant la pause, tu tenais : ${c}. Ce niveau reste dans ta courbe.`,
+      repriseQuestion: 'Compter ton niveau depuis ta reprise ?',
+      repriseGarde: "D'accord, la règle ne change pas.",
+      non: (/** @type {number} */ s) => `Non, ${s} sem.`,
+      nonGarder: 'Non, garder',
+      oui: (/** @type {string} */ d) => `Oui, depuis ${d}`
+    },
+    // cote par cote (1.16)
+    titreCotes: (/** @type {string} */ x) => `${x}, cote par cote`,
+    mur: (/** @type {number} */ n, /** @type {number} */ sur) => `${n} sur ${sur} en place`,
+    sansMur: (/** @type {number} */ n, /** @type {boolean} */ voie) => `${n} réussi${voie ? 'e' : ''}${n > 1 ? 's' : ''}`,
+    encoreN: (/** @type {number} */ n) => `encore ${n}`,
+    estTenu: '✓ tenu',
+    tousEssais: (/** @type {number} */ p) => `tous : ${p} %`,
+    essaisN: (/** @type {number} */ n) => `${n} essai${n > 1 ? 's' : ''}`,
+    cotesAide: (/** @type {boolean} */ voie) =>
+      `En gras : réussite sur ${voie ? 'les voies que tu as déjà réussies' : 'les blocs que tu as déjà réussis'}. Dessous : sur tous tes essais, projets compris.`,
     differents: 'Réussis différents',
     surLes: 'Sur les dernières',
     semaines: (/** @type {number} */ n) => `${n} semaine${n > 1 ? 's' : ''}`,
-    avecRegle: (/** @type {string} */ x) => `Avec cette règle : ${x}`,
     avantRegle: (/** @type {string} */ x) => `Avant : ${x}.`,
-    niveauDe: (/** @type {string} */ a, /** @type {string} */ c) => `${a.toLowerCase()} ${c || 'pas encore de niveau'}`,
     regleRecalcul: 'La courbe est recalculée avec la nouvelle règle. Tes séances ne changent pas.',
     semCourt: (/** @type {number} */ n) => `${n} sem.`,
     plateauApres: 'Dire « plateau » après',
@@ -1599,7 +1708,9 @@ export const T = {
   // 1.5 (Q425 à Q427, Q432, toile page 29) : recommandations, point du lundi, fin de cycle
   recos: {
     titre: 'Recommandations',
-    proposition: 'proposition',
+    proposition: 'Conseil : entraînement',
+    propositionMot: 'proposition',
+    conseilDe: (/** @type {string} */ x) => `Conseil : ${x}`,
     appliquer: 'Appliquer…',
     pasMaintenant: 'Pas maintenant',
     pourquoi: 'Pourquoi ?',
@@ -1843,12 +1954,23 @@ export const T = {
   conseils: {
     titre: 'Un conseil sur ta semaine',
     cetteSemaine: 'Cette semaine :',
-    semaineDu: (/** @type {string} */ d) => `${d} :`,
+    // 1.16 (R77) : un titre qui dit de quoi il s'agit, puis une phrase entière
+    titres: {
+      semaine: 'Conseil : semaine chargée',
+      suite: 'Conseil : peu de repos',
+      jour: 'Conseil : journée chargée',
+      doigts: 'Conseil : ménage tes doigts',
+      date: 'Conseil : arriver reposé'
+    },
+    choisir: 'Alléger ou garder',
     semaine: (/** @type {number} */ n, /** @type {number} */ h, /** @type {number} */ max) =>
-      h ? `${n} séances au lieu de ${h}` : `${n} séances, plus de ${max}`,
+      h ? `${n} séances prévues, tu en fais ${h} d'habitude.` : `${n} séances prévues, ta limite est ${max}.`,
+    allegerAide: "Pour alléger : touche une séance, puis déplace-la, raccourcis-la ou saute-la.",
+    garder: 'Garder ma semaine',
+    garde: 'Semaine gardée.',
     suite: (/** @type {number} */ n, /** @type {string} */ a, /** @type {string} */ b, /** @type {number} */ h) =>
-      `${n} jours de grimpe de suite, de ${a} à ${b}${h ? `, ${h} d'habitude` : ''}`,
-    jour: (/** @type {number} */ n, /** @type {string} */ j) => `${n} séances le même jour, ${j}`,
+      `${n} jours de grimpe de suite, de ${a} à ${b}${h ? `, ${h} d'habitude` : ''}.`,
+    jour: (/** @type {number} */ n, /** @type {string} */ j) => `${n} séances le même jour, ${j}.`,
     habitude: (/** @type {number} */ n, /** @type {{seances: number, jours: number, suite: number}} */ h) =>
       `D'habitude, sur tes ${n} dernières semaines notées : ${h.seances} séance${h.seances > 1 ? 's' : ''} par semaine, ${h.jours} jour${h.jours > 1 ? 's' : ''} de grimpe, ${h.suite || 'aucun'} de suite.`,
     fixe: (/** @type {number} */ n) =>
@@ -1910,7 +2032,6 @@ export const T = {
     facultatif: 'facultatif',
     phrase: 'Une phrase sur cet essai',
     phraseAide: 'Ce qui a coincé, ce qui a marché.',
-    phraseDernier: 'Une phrase sur le dernier essai',
     courbe: 'Mon point haut',
     pointHaut: (/** @type {string} */ t) => `point haut : ${t}`,
     top: 'en haut, avec du repos',
@@ -1954,6 +2075,9 @@ export const T = {
   // 1.9 (PR11) : les jours durs pour les doigts
   doigtsDurs: {
     titre: 'Jours durs pour les doigts',
+    semaine: 'Doigts, cette semaine',
+    dur: 'dur',
+    calme: '✓ : jour sans rien de dur.',
     cette: (/** @type {number} */ n) => (n > 1 ? `${n} jours durs cette semaine` : n ? '1 jour dur cette semaine' : 'aucun cette semaine'),
     habitude: (/** @type {number|null} */ h) =>
       h === null ? "ton habitude n'est pas encore connue" : h ? `${h} d'habitude` : "aucun d'habitude",
@@ -1967,7 +2091,7 @@ export const T = {
     aucun: 'Aucun jour dur ces 8 dernières semaines.',
     parSemaine: 'Semaine par semaine',
     aria: (/** @type {string} */ v) => `Jours durs par semaine : ${v}`,
-    conseil: (/** @type {number} */ n, /** @type {number} */ h) => `${n} jours durs pour les doigts, ${h} d'habitude`
+    conseil: (/** @type {number} */ n, /** @type {number} */ h) => `${n} jours durs cette semaine, ${h} d'habitude.`
   },
   // 1.9 (PR9) : les dates qui comptent
   rendezvous: {
@@ -2170,6 +2294,7 @@ export const T = {
       reposComp: ['Repos automatique en compétition', n => (n ? 'oui' : 'non')],
       joursImportant: ['Avant une date importante', n => `${n} jour${n > 1 ? 's' : ''} plus léger${n > 1 ? 's' : ''}`],
       semainesGrand: ['Avant un grand rendez-vous', n => `${n} semaine${n > 1 ? 's' : ''} allégée${n > 1 ? 's' : ''}`],
+      pauseNiveau: ['Proposer de compter depuis la reprise après', n => `${n} semaines sans grimper`],
       ecartGrands: ['Deux grands rendez-vous sont trop proches à moins de', n => `${n} semaines`]
     })
   },
@@ -2288,7 +2413,16 @@ export const T = {
     rien: "Rien n'est gardé avant « Enregistrer »."
   },
   etat: {
-    titre: 'État',
+    titre: 'Forme et nuit',
+    lettres: ['L', 'M', 'M', 'J', 'V', 'S', 'D'],
+    nuitQualite: 'Nuit, qualité',
+    nuitHeures: 'Nuit, heures',
+    parSemaine: 'Une barre par semaine, à sa moyenne.',
+    parMois: 'Une barre par mois, à sa moyenne.',
+    rien: 'rien de noté',
+    moyenneSur: (/** @type {string} */ m) => `${m} sur 5 en moyenne`,
+    moyenneHeures: (/** @type {string} */ m) => `${m} en moyenne`,
+    echelleForme: '1 très fatigué, 5 très en forme',
     semaines: ['4 sem.', '3 mois', '1 an'],
     forme: 'Forme',
     nuit: 'Nuit',
@@ -2797,7 +2931,7 @@ export const T = {
     nActivites: (/** @type {number} */ n) => (n ? `4 et ${n} à moi` : 'les 4 de base'),
     mesTests: 'Mes tests',
     nCoachs: (/** @type {number} */ n) => (n ? `${n} coach${n > 1 ? 's' : ''}` : 'à ajouter'),
-    minuteursAide: 'chrono, intervalles, repos, son',
+    minuteursAide: 'chrono, séries, repos, son',
     aucuneSauvegarde: 'Aucune sauvegarde',
     derniereSauvegarde: (/** @type {number} */ j) =>
       `Dernière sauvegarde : ${j <= 0 ? "aujourd'hui" : `il y a ${j} jour${j > 1 ? 's' : ''}`}`,
@@ -2810,7 +2944,7 @@ export const T = {
     exercices: 'Exercices',
     essayes: (/** @type {number} */ n, /** @type {number} */ t) => `${n} essayé${n > 1 ? 's' : ''} sur ${t}`,
     minuteurs: 'Minuteurs',
-    aMoi: (/** @type {number} */ n) => (n ? `${n} à moi` : 'chrono, intervalles'),
+    aMoi: (/** @type {number} */ n) => (n ? `${n} à moi` : 'chrono, séries'),
     modeles: 'Modèles',
     tests: 'Tests',
     choisis: (/** @type {number} */ n) => `${n} choisi${n > 1 ? 's' : ''}`,
@@ -3265,7 +3399,7 @@ export const T = {
       niveau: {
         titre: 'Ton niveau',
         texte: [
-          'Deux chiffres. Le plus dur réussi : ta cote la plus dure, réussie une fois. Ton niveau tenu : la cote la plus dure où tu as réussi assez de blocs (ou de voies) différents, assez récemment. Au départ, 3 en 4 semaines en salle, 3 en 52 semaines en falaise ; « Ma règle », dans Progrès › Mon niveau, change ces nombres, et peut demander un taux de réussite.',
+          'Deux chiffres. Le plus dur réussi : ta cote la plus dure, réussie une fois. Ton niveau tenu : la cote la plus dure où tu as réussi assez de blocs (ou de voies) différents, assez récemment. Au départ, en salle : la moitié des blocs en place, au moins 5 blocs (ou 3 voies) différents, en 12 semaines, démontés compris. En falaise : 3 en 52 semaines. La moitié sert à gagner une cote, jamais à la perdre. « Ma règle », dans Progrès › Mon niveau, change tout cela, et peut demander un taux de réussite.',
           "Les cotes des salles sont traduites dans l'échelle commune (Fontainebleau pour le bloc, française pour la voie), grâce à l'échelle de chaque salle.",
           "La salle et la falaise ont chacune leur niveau, leur règle et leurs propres voies : une même cote est souvent plus dure dehors. En falaise, c'est la cote du topo qui compte (5b+ compte comme 5b), et seulement les voies réussies en tête.",
           'Un « sec » ne compte pas comme une réussite.'
@@ -3286,7 +3420,7 @@ export const T = {
       [
         'Tes objectifs',
         [
-          "Une seule page, du plus loin au plus près : un jour, dans quelques années, cette saison, ce cycle. Un objectif se range tout seul d'après sa date ; tu peux aussi choisir son groupe. Les objectifs passés sont repliés en bas.",
+          "« Mon chemin » part d'aujourd'hui, en haut, et descend vers le plus lointain : ce cycle, cette saison, dans quelques années, un jour. Un trait dit ce qui sert à quoi. Touche un objectif : sa chaîne s'allume, et sa carte s'ouvre dessous. Touche une date, à gauche, pour changer jusqu'où va ce groupe. Un objectif se range tout seul d'après sa date ; tu peux aussi choisir son groupe. Les objectifs passés sont repliés en bas.",
           "Les durées se règlent : touche celle d'un groupe, à droite de son titre. Exemple : « Dans 3 à 5 ans » peut devenir « Dans 2 à 4 ans ».",
           "Un appui long relie un objectif à un autre. Quand tous ses critères sont remplis, Gᴿ te demande de confirmer : rien n'est marqué atteint sans toi.",
           "Un objectif a deux dates : « Du » (rien ne compte avant ce jour) et « Au » (l'échéance, facultative). Avec une échéance, un critère de cote compte depuis le début de l'objectif ; sans, sur les 4 dernières semaines. Tu peux changer. Exemple : 3 blocs 6A entre le 12 janvier et le 21 février. Une date se corrige dans la fiche, avec « Corriger ».",
@@ -3303,7 +3437,7 @@ export const T = {
           "Touche le titre pour passer d'une semaine au mois entier ; les jours des autres mois sont plus pâles. ‹ et › changent de semaine, ou de mois. Touche un jour pour voir ce qu'il contient, ou pour prévoir quelque chose. La carte du jour montre les parties de la séance, sa durée et l'heure de fin si tu commences maintenant. À gauche, S1, S2… sont les semaines du cycle, dans la couleur de leur phase, du bleu (décharge) au rouge (réalisation) : plus elle est chaude, plus la semaine est dure. L'effort du bilan a les mêmes couleurs.",
           "Une semaine choisie montre toutes ses séances et le temps en tout. « Déplacer » les change de semaine, chacune garde son jour. « Copier » les ajoute à une autre semaine : rien n'y est remplacé, et la copie ne fait partie d'aucun cycle. « Annuler » revient en arrière. « Voir le cycle » ouvre le cycle sur cette semaine ; ‹, en haut, te ramène au même endroit.",
           'Un appui long sur un jour prévu prend sa séance ; touche ensuite le nouveau jour. En pointillés : les jours conseillés, avec un jour de repos à côté. Tous les autres restent permis.',
-          "Dans Cycles, la saison est en haut : le cycle en cours en grand, avec la semaine où tu en es, puis une case par cycle. « Construire » ajoute un cycle : le tien, celui d'un coach, un modèle, un fichier reçu. Sous le cycle choisi, une bande montre les phases, et chaque semaine un point par séance : plein, faite ; vide, prévue ; gris, pas faite.",
+          "Dans Cycles, la saison est en haut, une case par cycle dans l'ordre du temps : cadre ocre, celui en cours ; vert, celui que tu regardes, avec son détail dessous. Un cycle à venir dit dans combien de semaines il commence et à quoi il sert. « Construire » ajoute un cycle : le tien, celui d'un coach, un modèle, un fichier reçu. Sous le cycle choisi, une bande montre les phases, et chaque semaine un point par séance : plein, faite ; vide, prévue ; gris, pas faite.",
           '« Fiche et réglages », dans la carte du cycle, montre tout ce que tu as réglé ; ✎ change une étape.',
           "L'assistant garde ce que tu fais : si tu t'arrêtes ou si l'app se verrouille, « Reprendre » t'attend.",
           "Un cycle arrêté trop tôt ? L'app te dit quelles séances partent avant de les retirer. « Rouvrir le cycle », dans sa fiche, les ramène.",
@@ -3312,7 +3446,7 @@ export const T = {
           "Une séance prévue peut dire l'effort visé, de 1 à 10 : tu le compares ensuite à celui que tu as senti.",
           "Malade, en voyage ? Dans la fiche du cycle, « Décaler la suite » recule toutes les séances à venir. Exemple : 2 semaines à partir de lundi ; le cycle finit 2 semaines plus tard, et le suivant recule s'il le faut. Les dates de tes objectifs ne changent pas toutes seules.",
           '« Semaine passée », au-dessus du calendrier, du lundi au mercredi : combien de séances faites. Touche la ligne pour le détail.',
-          "Un conseil apparaît quand une semaine dépasse nettement ton habitude, ou qu'une date importante approche. Exemple : 9 séances au lieu de 6. Touche-le pour savoir pourquoi, le régler ou l'éteindre. Tant que l'app ne connaît pas ton habitude, elle se sert de limites simples.",
+          "Un conseil apparaît quand une semaine dépasse nettement ton habitude, ou qu'une date importante approche. Il est toujours en jaune clair, avec une boussole. Ma journée parle de la semaine en cours ; dans Plan › Cycles, il est posé sur sa semaine. Exemple : 9 séances prévues, 6 d'habitude. Touche-le pour alléger, garder ta semaine, le régler ou l'éteindre. Tant que l'app ne connaît pas ton habitude, elle se sert de limites simples.",
           "Deux séances de la même activité le même jour ? Dans l'étape Jours de l'assistant, « + Deux fois le même jour », ou dans la grille. Dis si tu veux : matin, après-midi, soir.",
           "Tu as fait la séance sans l'app ? « Déjà faite », sur la carte du jour, la relie au plan et ouvre son bilan. Et si tu lances une séance libre alors qu'elle était prévue, le bilan te demande si c'était elle.",
           "Une séance que tu changes à part garde tes changements, même si tu modifies ensuite le cycle. L'app te dit lesquelles à la dernière étape. Si le cycle n'a plus de séance ce jour-là, elle part, et l'app te prévient aussi."
@@ -3354,8 +3488,8 @@ export const T = {
       [
         'Chrono et minuteur',
         [
-          "⏲, en haut de la séance, ouvre le chrono, le minuteur (heures, minutes, secondes) et les intervalles (travail, pause, séries, par exemple 3 min de pan, 3 min de pause, × 3). Hors d'une séance : Profil › Réglages › Minuteurs.",
-          "En marche, il prend tout l'écran. Les lumières s'éteignent une à une, les rouges d'abord : quand il ne reste que du vert, c'est bientôt fini. Au chrono, une lumière par seconde, un tour par minute.",
+          "⏲, en haut de la séance, ouvre le chrono, le minuteur (heures, minutes, secondes) et les séries (travail, pause, nombre de séries, par exemple 3 min de pan, 3 min de pause, × 3). Hors d'une séance : Profil › Réglages › Minuteurs.",
+          "En marche, il prend tout l'écran, avec trois boutons : « Arrêter », la flèche ronde pour revenir au début sans quitter, et « Pause ». Les lumières s'éteignent une à une, les rouges d'abord : quand il ne reste que du vert, c'est bientôt fini. Au chrono, une lumière par seconde, un tour par minute.",
           "Téléphone couché, il ne reste que le chiffre, géant : pose-le à l'autre bout de la salle.",
           "Enregistre un réglage sous un nom pour le relancer d'un toucher. Le minuteur continue quand tu reviens à la séance : ⏲ montre le temps qui reste.",
           'Un appui long sur ⏲ lance le repos tout de suite. Si tu quittes la séance, le repos qui reste se lit dans le rond ▶, et le bip sonne sur toutes les pages.',
@@ -3366,7 +3500,7 @@ export const T = {
       [
         'Mon jour',
         [
-          'En haut de Carnet › Ma journée, trois cases : ta nuit (1 à 5, heures si tu veux), ta forme (5 niveaux) et une douleur. ⋯ garde ce que tu suis en plus. Une fois par jour, tout est facultatif.',
+          'En haut de Carnet › Ma journée, trois cases : ta nuit (1 à 5, heures si tu veux), ta forme (5 niveaux) et une douleur. ⋯ garde ce que tu suis en plus. Une fois par jour, tout est facultatif. La forme ne se demande qu\'une fois : notée le matin ou au départ d\'une séance, le bilan la reprend.',
           "Une douleur reste « en cours » jusqu'à ce que tu dises qu'elle est passée (la question revient le lendemain), ou 14 jours.",
           'Profil › Corps › Forme et nuit › « Ce que je suis dans Mon jour » ajoute au choix : fréquence cardiaque au repos, poids, motivation, stress, cycle menstruel.',
           "« Coller depuis Santé » : une web app ne peut pas lire l'app Santé de l'iPhone. Un raccourci peut copier ta nuit, puis tu la colles ici. Dans l'app Raccourcis : cherche les échantillons « Analyse du sommeil » de la nuit, calcule leur durée, puis copie un texte de cette forme : Sommeil 7:30:00. Le jour peut suivre : Sommeil 7:30:00 2027-01-11.",
@@ -3380,10 +3514,10 @@ export const T = {
           '« Ce qui a changé » compare deux périodes de même durée. Vert : mieux. Bordeaux : une vraie baisse. Gris : une quantité qui a baissé, ni bien ni mal.',
           "« À surveiller », dans Ma journée, nomme le sujet (douleur, forme, charge…), jamais la partie du corps. Il mène à Profil › Corps : des repères, jamais un diagnostic. « Conseils » mène à ce que l'app propose pour ton entraînement, dans Progrès.",
           "Mes tests, dans Progrès : « Refaire mes tests… » dit d'abord ce qui va se passer, puis tu commences ou tu choisis un autre jour. Ton profil te compare à toi-même. Les tests se choisissent dans Profil › Mes tests.",
-          "Profil › Corps commence par tes douleurs et tes blessures. Une douleur notée se suit ici ; un épisode garde l'histoire d'une blessure, du début au retour. « Mois par mois » (dans l'historique, dès que tu as noté des douleurs sur deux mois) met tes douleurs au-dessus de ton temps d'entraînement : tu compares toi-même, l'app ne conclut rien.",
+          "Profil › Corps commence par aujourd'hui : forme, nuit, douleur. Dessous, quatre semaines de forme et de nuit, une barre par jour ; puis un an de douleurs, une case par mois. Une douleur notée se suit ici ; un épisode garde l'histoire d'une blessure, du début au retour. « Mois par mois » (dans l'historique, dès que tu as noté des douleurs sur deux mois) met tes douleurs au-dessus de ton temps d'entraînement : tu compares toi-même, l'app ne conclut rien.",
           '✎ ouvre « Ma carte » : ta couleur, une photo et une phrase, facultatives. Tout reste chiffré sur ce téléphone ; la photo ne part jamais dans un partage.',
           "Un test peut se faire un côté après l'autre, et se lire en % de ton poids. Ton poids est demandé seulement ce jour-là ; l'app n'en fait ni courbe ni but. Si tu changes la prise ou la durée, l'app propose un nouveau test, pour ne pas mélanger.",
-          "Une douleur peut dire quel doigt, ou quel côté du coude. Il manque une zone ? « + Une zone » l'ajoute."
+          "Une douleur peut dire quel doigt, ou quel côté du coude. Les endroits que tu notes le plus souvent sont proposés d'abord ; « Autre » ouvre la liste. Il manque une zone ? « + Une zone » l'ajoute."
         ]
       ],
       [
@@ -3413,7 +3547,7 @@ export const T = {
         [
           'Progrès › Évolution › « Toutes mes stats » explique ta grimpe sur une période : 4 semaines, 3 mois, 1 an, toute ta carrière, ou « Choisir les dates… » (un cycle, une saison, deux dates). Tout est comparé à la période de même durée juste avant.',
           "D'abord tes séances, ton temps et ta charge, ton plan ; ensuite, au choix, le bloc, la voie ou la falaise : pyramide, intensité, inclinaisons, causes d'échec.",
-          "« Mon niveau », dans Progrès, montre ta courbe, tes étapes et ce qu'il manque pour la suite. « Ma règle » y dit ce qu'il faut pour un niveau. Exemple : 3 blocs différents en 4 semaines. Avec 2 en 4 semaines, le niveau monte plus vite, mais il tient à moins de preuves. Tu peux aussi demander un taux de réussite : avec 50 %, une cote où tu réussis 3 essais sur 10 ne compte pas encore. Au départ, il est sur « sans ». La règle change aussi la courbe passée, jamais tes séances. Tu y règles aussi au bout de combien de semaines l'app dit « plateau ».",
+          "« Mon niveau », dans Progrès, montre ta courbe, tes étapes et ce qu'il manque pour la suite. « Ma règle » y dit ce qu'il faut pour un niveau : une part des blocs en place, un nombre minimum, et depuis quand compter (les dernières semaines, une date, ou le début). Après une longue pause, compter depuis la reprise évite un niveau qui n'est plus le tien. Tu peux aussi demander un taux de réussite sur ce que tu as déjà réussi. La règle change aussi la courbe passée, jamais tes séances. Tu y règles aussi au bout de combien de semaines l'app dit « plateau ».",
           'Le chiffre « réussite » parle de ce que tu choisis plus bas : bloc, voie ou falaise.',
           'Un chiffre en gris dit « pas assez de données » : mieux vaut attendre que conclure trop vite.',
           "Un an plus tard, compare : la fiche d'un test montre ta valeur à la même période l'an dernier, et Progrès › Bilans met ta saison à côté de la précédente, jusqu'au même jour."
@@ -3436,7 +3570,8 @@ export const T = {
           "Touche une tuile puis ✓ (réussi) ou ✗ ; en voie, aussi « sec » (arrivé en haut avec du repos sur la corde). Pendant 5 s, l'app propose : après ✓, « Facile · Correct · Arraché » (et « À vue » au premier essai) ; après ✗, pourquoi, avec tes 3 causes les plus fréquentes, puis « Plus ». C'est facultatif.",
           "En haut : la durée de ta séance, ⏸ pour la mettre en pause, ⏲ pour le minuteur. Le repos part seul après chaque passage noté : une ligne en bas, qui dit « À toi » à la fin. Touche sa durée pour la changer : ce repos seulement, ou tous. ✕ l'arrête.",
           'Deux listes : à gauche, ce que tu vois (Tout, Ma cote, Projets, Jamais essayés, À retenter) ; à droite, comment les blocs sont rangés (secteur, ligne, couleur, du plus facile au plus dur). Chaque groupe se replie.',
-          "« En gros » : tu grimpes à deux et tu n'as pas noté bloc par bloc ? Compte par cote. Exemple : en 5, 6 réussis sur 7 essayés. Ces comptes se voient dans la ligne des petites tuiles, sans couleur. Ils comptent dans tes statistiques. Pour ton niveau, tes objectifs et tes feux verts, seuls les « nouveaux » comptent : écris combien, ou laisse 0 si tu les avais tous déjà réussis.",
+          "« En gros » : tu grimpes à deux et tu n'as pas noté bloc par bloc ? Compte par cote. Une ligne par cote, trois nombres : refaits, nouveaux, ratés. Un toucher ajoute un essai, ↶ retire le dernier, toucher la cote corrige. Exemple : en 5, 4 refaits, 2 nouveaux, 1 raté. Ces comptes se voient dans la ligne des petites tuiles, sans couleur. Ils comptent dans tes statistiques. Pour ton niveau, tes objectifs et tes feux verts, seuls les « nouveaux » comptent.",
+          "Une petite tuile, en haut de la séance, est un essai. Touche-la pour le corriger, dire comment c'était, écrire une phrase ou le supprimer. ↶ retire le dernier essai noté.",
           "« + cote sans bloc » : la même règle. Une réussite est un bloc refait, sauf si tu touches « Nouveau bloc ». Choisis plutôt la tuile pour un bloc que tu travailles, ou en dévers : l'app connaît alors son inclinaison et tes essais.",
           "Un mauvais lieu, une mauvaise activité ? Ouvre la séance, « Bilan », puis « Lieu » ou « Changer l'activité ». Sans lieu, l'app ne sait pas lire les cotes et ces passages ne comptent pas.",
           "Une séance oubliée ? Avec des passages notés, elle s'arrête seule après 3 h, à l'heure du dernier. Sans passage (vélo, prépa), l'app te demande à quelle heure elle a fini.",
@@ -3926,6 +4061,7 @@ export const T = {
     appris: 'Appris : ',
     prochaine: 'Pour la prochaine fois : ',
     passages: 'Passages',
+    surDixLong: (/** @type {number} */ n) => `${n} / 10`,
     passage: 'Passage',
     supprimerPassage: 'Supprimer ce passage',
     passageOublie: 'Passage oublié',
@@ -4095,6 +4231,7 @@ export const T = {
     consigne: 'Consigne',
     minuteurPour: (/** @type {string} */ e) => `Minuteur : ${e}`,
     reposRond: 'repos',
+    essaiDit: (/** @type {string} */ n, /** @type {string} */ r) => `${n}, ${r === 'ok' ? 'réussi' : r === 'sec' ? 'sec' : 'raté'}, ouvrir cet essai`,
     enGrosDit: (/** @type {string} */ c, /** @type {number} */ n, /** @type {boolean} */ ok) =>
       `En gros, ${c} : ${n} ${ok ? 'réussi' : 'raté'}${n > 1 ? 's' : ''}`,
     nSurN: (/** @type {number} */ f, /** @type {number} */ n) => `${f} sur ${n}`,
@@ -4108,9 +4245,7 @@ export const T = {
     testsCourt: 'Tests',
     competCourt: 'Compét.',
     autre: 'Autre',
-    maForme: 'Ma forme',
-    dejaDouleur: 'Déjà une douleur ?',
-    sinonAuBilan: 'sinon, au bilan',
+    departFacultatif: 'Facultatif : tu peux commencer sans rien choisir.',
     aucune: 'Aucune',
     rangements: { secteur: 'Par secteur', ligne: 'Par ligne', couleur: 'Par couleur', niveau: 'Du plus facile' },
     sansSecteur: 'Sans secteur',
@@ -4213,6 +4348,7 @@ export const T = {
     cotes: { gauche: 'Gauche', droite: 'Droite', deux: 'Les deux' },
     /** 1.15 (RS62) : « genou droit », « épaule droite » */
     droit: 'droit',
+    doigtsCotes: { gauche: 'gauches', droite: 'droits' },
     douleurForte: 'Douleur forte.',
     douleurConseil: "Mieux vaut arrêter, ou passer à du facile. C'est toi qui décides.",
     douleurManque: 'Choisis où et combien.',
@@ -4327,6 +4463,19 @@ export const T = {
     heuresFausses: 'La fin doit venir après le début, 16 h plus tard au plus, et pas dans le futur.',
     finAuto: "Séance arrêtée d'office à l'heure du dernier passage (3 h sans rien noter). Corrige les heures si besoin.",
     effort: 'Effort de la séance',
+    // 1.16 (R87) : effort, forme et douleur ensemble, une seule fois
+    comment: "Comment c'était ?",
+    effortMot: 'Effort',
+    formeDeja: 'déjà notée ce jour-là',
+    changer: 'Changer ›',
+    noterAutre: 'Ajouter ›',
+    aucune: 'Aucune',
+    douleurPoints: 'Douleur…',
+    reussiSur: (/** @type {number} */ ok, /** @type {number} */ n) => `${ok} réussi${ok > 1 ? 's' : ''} sur ${n}`,
+    meilleureA: (/** @type {string} */ c) => `meilleure ${c}`,
+    modifier: 'Modifier le bilan ›',
+    ecrire: 'Écrire le bilan ›',
+    pasNote: 'pas noté',
     effortN: (/** @type {number} */ n) => `Effort ${n} sur 10`,
     facultatif: 'facultatif',
     tresFacile: 'très facile',
@@ -4479,6 +4628,7 @@ export const T = {
       doigts: 'Jours durs pour les doigts',
       projets: 'Proposer un projet',
       charge: 'Charge en falaise',
+      niveau: 'Mon niveau après une pause',
       saison: 'Avant mes dates importantes'
     },
     reposComp: 'Repos automatique en compétition',

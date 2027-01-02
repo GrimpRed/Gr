@@ -2,15 +2,14 @@
 // noyau/programme.js.
 
 import { seul } from '../../noyau/memejour.js';
-import { niveauConsolide } from '../../noyau/calculs.js';
 import { minuit } from '../../noyau/dates.js';
 import { ficheAdaptee, rangGrimpeur } from '../../noyau/entrainement.js';
 import { gabaritParDefaut } from '../../noyau/modeles.js';
 import { rolesDe, seanceProposee } from '../../noyau/programme.js';
-import { regleDe } from '../../noyau/stats.js';
 import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
-import { mesExercices, mesReussites, monProfil } from '../commun/mesdonnees.js';
+import { mesExercices } from '../commun/mesdonnees.js';
+import { maCote } from '../data/analyse.js';
 import { testsDuJour } from '../data/journeetests.js';
 
 /** @typedef {import('../../noyau/plan.js').Gabarit} Gabarit */
@@ -21,9 +20,7 @@ import { testsDuJour } from '../data/journeetests.js';
 export function mesNiveaux() {
   const jour = minuit(Date.now()); // 1.9.1 : la règle glisse chaque jour
   if (gardeN.rev !== coffre.revision() || gardeN.jour !== jour) {
-    const ps = mesReussites(),
-      n = (/** @type {'bloc'|'voie'} */ d) => niveauConsolide(d, ps, coffre.trouver, Date.now(), 'salle', regleDe(monProfil(), d));
-    gardeN = { rev: coffre.revision(), jour, v: { bloc: n('bloc'), voie: n('voie') } };
+    gardeN = { rev: coffre.revision(), jour, v: { bloc: maCote('bloc'), voie: maCote('voie') } };
   }
   return gardeN.v;
 }

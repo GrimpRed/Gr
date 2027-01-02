@@ -1,6 +1,7 @@
 // La séance en falaise : secteur, projets en tête, ✓ · sec · ✗, voie ajoutée sur place.
 
 import { tuilesDuFil } from '../seance/fil.js';
+import { pageEssai } from '../seance/pageessai.js';
 import { garderEveille } from '../../adaptateurs/eveil.js';
 import { preparerSon } from '../../adaptateurs/son.js';
 import { auPremierEssai, bilanLigne, estGrandeVoie, longueursDe, numeroDe } from '../../noyau/falaise.js';
@@ -32,7 +33,6 @@ import {
   sorteDe
 } from './falaisecommun.js';
 import { editeurSecteur } from './modifiersite.js';
-import { ecrirePhrase } from './projet.js';
 
 /** @typedef {import('../../noyau/modele.js').Element} Element */
 /** @typedef {import('./falaisecommun.js').Sorte} Sorte */
@@ -219,8 +219,12 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
               const l = coffre.trouver(String(lire(p, 'bloc', ''))),
                 r = String(lire(p, 'resultat', ''));
               return h(
-                'span.mini.falaise',
-                { title: l ? nomLigne(l) : '' },
+                'button.mini.falaise',
+                {
+                  'data-nom': 'fil-essai',
+                  'aria-label': X.essaiDit(l ? nomLigne(l) : '', r),
+                  on: { click: () => pageEssai(p.id, () => ici({})) }
+                },
                 String(l ? (longueursDe(l)[numeroDe(p) - 1]?.cote ?? lire(l, 'niveau', '')) : '') || '?',
                 h('span.point', { class: r }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗')
               );
@@ -228,16 +232,6 @@ export function ecranSeanceFalaise(racine, id, nav, vue = {}) {
             () => ici({})
           ),
           unParUn.length > 0 && h('span', { style: 'flex:1' }),
-          unParUn.length > 0 &&
-            h(
-              'button.btn.petit-btn',
-              {
-                'aria-label': T.projet.phraseDernier,
-                'data-nom': 'phrase-dernier',
-                on: { click: () => ecrirePhrase(unParUn[unParUn.length - 1].id, () => ici({})) }
-              },
-              '✎'
-            ),
           unParUn.length > 0 && h('button.btn.petit-btn', { 'aria-label': X.annulerDernier, on: { click: annulerDernier } }, '↶')
         ),
         // 1.11 (RS40) : les secteurs d'un site dans une liste, quel que soit leur nombre

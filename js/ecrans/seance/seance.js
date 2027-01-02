@@ -8,26 +8,26 @@
 
 import { garderEveille } from '../../adaptateurs/eveil.js';
 import { preparerSon } from '../../adaptateurs/son.js';
-import { finDe, niveauConsolide } from '../../noyau/calculs.js';
+import { finDe } from '../../noyau/calculs.js';
 import { COMMUNE, priseConfondue, teinte } from '../../noyau/echelles.js';
 import { lire } from '../../noyau/modele.js';
 import { angleDe, ANGLES, estPan } from '../../noyau/pan.js';
 import { etapesDe } from '../../noyau/plan.js';
 import { totalDe } from '../../noyau/projet.js';
-import { regleDe } from '../../noyau/stats.js';
 import { ajouter, changer, monCarnet, supprimer } from '../../session.js';
 import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { afficher, fermerRond, h, message, picto, PICTOS } from '../commun/dom.js';
 import { barreFiltres, rienQue } from '../commun/filtres.js';
-import { activiteDe, affiche, mesReussites, nomAct } from '../commun/mesdonnees.js';
+import { activiteDe, affiche, nomAct } from '../commun/mesdonnees.js';
 import { listeRanger, rangementVoulu } from '../commun/rangement.js';
 import { roue } from '../commun/roue.js';
 import { court, nomDuBloc, tuile } from '../commun/tuile.js';
 import { ICO } from '../commun/tuiles.js';
 import { carteDoigts } from '../corps/noterdoigts.js';
+import { maCote } from '../data/analyse.js';
 import { panneauBloc } from '../lieux/editeurbloc.js';
-import { ecrirePhrase, methodeEnSeance, rangeeMouvements } from '../lieux/projet.js';
+import { methodeEnSeance, rangeeMouvements } from '../lieux/projet.js';
 import { blocsDe, echelleDe } from '../lieux/sallecommun.js';
 import { ecrans } from '../registre.js';
 import { carteAuProgramme } from './auprogramme.js';
@@ -39,6 +39,7 @@ import { panneauDouleur } from './douleur.js';
 import { panneauEnGros } from './engros.js';
 import { tuilesDuFil } from './fil.js';
 import { menuSeance, plus } from './menuseance.js';
+import { pageEssai } from './pageessai.js';
 import { grouper, passagesDe, passagesDuBloc } from './passages.js';
 import { arreterComptes } from './programmeseance.js';
 import { reposAuto, reposParDefaut } from './repos.js';
@@ -186,19 +187,7 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       else parBloc.set(b, [p]);
     }
   }
-  const niveau = grimpe
-    ? niveauConsolide(
-        /** @type {any} */ (act),
-        mesReussites(),
-        coffre.trouver,
-        Date.now(),
-        'salle',
-        regleDe(
-          coffre.liste('profil').find(p => p.carnet === monCarnet()),
-          /** @type {any} */ (act)
-        )
-      )
-    : null;
+  const niveau = grimpe ? maCote(/** @type {'bloc'|'voie'} */ (act)) : null;
   const commune = grimpe ? COMMUNE[/** @type {'bloc'|'voie'} */ (act)] : [];
   const iNiveau = niveau ? commune.indexOf(niveau) : -1;
   /** @param {Element} b */
@@ -260,11 +249,13 @@ export function ecranSeance(racine, id, nav, vue = {}) {
         const c = teinte(String(b ? lire(b, 'couleur', 'blanc') : 'blanc'), String(b ? lire(b, 'nuance', '') : ''));
         const r = String(lire(p, 'resultat', ''));
         return h(
-          'span.mini',
+          'button.mini',
           {
             class: priseConfondue(c.fond),
             style: `background:${c.fond};color:${c.encre}`,
-            title: b ? nomDuBloc(b) : String(lire(p, 'cote', ''))
+            'data-nom': 'fil-essai',
+            'aria-label': X.essaiDit(b ? nomDuBloc(b) : String(lire(p, 'cote', '')), r),
+            on: { click: () => pageEssai(p.id, () => ici({})) }
           },
           court(String(b ? lire(b, 'niveau', '') : lire(p, 'cote', ''))),
           h('span.point', { class: r }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗')
@@ -273,16 +264,6 @@ export function ecranSeance(racine, id, nav, vue = {}) {
       () => ici({})
     ),
     h('span', { style: 'flex:1' }),
-    unParUn.length > 0 &&
-      h(
-        'button.btn.petit-btn',
-        {
-          'aria-label': T.projet.phraseDernier,
-          'data-nom': 'phrase-dernier',
-          on: { click: () => ecrirePhrase(unParUn[unParUn.length - 1].id, () => ici({})) }
-        },
-        '✎'
-      ),
     unParUn.length > 0 && h('button.btn.petit-btn', { 'aria-label': X.annulerDernier, on: { click: annulerDernier } }, '↶')
   );
 

@@ -15,6 +15,7 @@ import { mesCycles, mesPrevues, mesSeances, nomAct, prevuesDu } from '../commun/
 import { heureCentree } from '../commun/heure.js';
 import { nomSurUneLigne } from '../commun/moments.js';
 import { carteMonJour } from '../corps/monjour.js';
+import { carteNiveauReprise } from '../data/regleniveau.js';
 import { ecrans } from '../registre.js';
 import { deplacer, sauter } from './bougerprevue.js';
 import { carteLundi } from './cartelundi.js';
@@ -49,6 +50,7 @@ export function pageAujourdhui(racine, nav) {
   return [
     carteReprise(racine, nav.revenir), // avant la séance du jour : elle peut l'alléger
     carteDuJour(racine, nav),
+    carteNiveauReprise(nav.revenir),
     !dansLaCarte(point) && point,
     pause > 0 &&
       h(
@@ -58,7 +60,7 @@ export function pageAujourdhui(racine, nav) {
         h('span.petit', T.recos.fin.pauseAide)
       ),
 
-    ...lignesConseils(nav.revenir),
+    ...lignesConseils(racine, nav),
     salles.length === 0 &&
       seances.length === 0 &&
       mesPrevues().length === 0 &&
@@ -288,7 +290,7 @@ export function carteJourEtSemaines(racine, nav, semaines) {
   const point = carteLundi(racine, nav.revenir);
   semaines.classList.add('dans-carte');
   return h(
-    'section.carte.jour-et-semaines',
+    'section.carte.deuxieme.jour-et-semaines',
     { 'data-nom': 'jour-et-semaines' },
     h('h2', { 'data-nom': 'jour-choisi' }, P.aujourdhuiJour(date(minuit(Date.now()), { weekday: 'long', day: 'numeric' }))),
     carteMonJour(nav.revenir),

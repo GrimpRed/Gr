@@ -60,6 +60,30 @@ export function regler(l, k, n) {
 }
 
 /**
+ * Les trois nombres d'une cote (1.16, Q554) : blocs refaits, nouveaux, ratés. Les données ne changent pas.
+ * @param {Ligne} l
+ */
+export const trois = l => ({
+  refaits: l.ok - Math.min(l.ok, l.neufs ?? 0),
+  nouveaux: Math.min(l.ok, l.neufs ?? 0),
+  rates: l.essais - l.ok
+});
+
+/** @typedef {keyof ReturnType<typeof trois>} Nombre */
+
+/**
+ * La ligne d'une cote d'après ses trois nombres.
+ * @param {string} cote
+ * @param {{refaits: number, nouveaux: number, rates: number}} t
+ * @returns {Ligne}
+ */
+export const ligneDe = (cote, t) => {
+  const n = (/** @type {number} */ x) => Math.max(0, Math.min(MAX_GROS, Math.round(x))),
+    ok = n(t.refaits) + n(t.nouveaux);
+  return { cote, ok, essais: ok + n(t.rates), neufs: n(t.nouveaux) };
+};
+
+/**
  * Ce qu'il faut écrire pour passer de ce qui est noté à ce qui est compté : on ne touche qu'à la différence.
  * @param {Element[]} passages ceux de la séance @param {Ligne[]} voulu
  * @returns {{ajouter: Array<{cote: string, resultat: 'ok'|'echec', nouveau?: boolean}>, retirer: Element[]}}
@@ -79,12 +103,16 @@ export function difference(passages, voulu) {
       ['ok', false, l.ok - neufs],
       ['echec', false, l.essais - l.ok]
     ])) {
-      const ici = gros.filter(
-        p =>
-          String(lire(p, 'cote', '')) === cote &&
-          (lire(p, 'resultat') === 'ok') === (resultat === 'ok') &&
-          (resultat !== 'ok' || Boolean(lire(p, 'nouveau', false)) === nouveau)
-      );
+      // celui qui porte une phrase part en dernier
+      const phrase = (/** @type {Element} */ p) => (lire(p, 'phrase', '') ? 0 : 1);
+      const ici = gros
+        .filter(
+          p =>
+            String(lire(p, 'cote', '')) === cote &&
+            (lire(p, 'resultat') === 'ok') === (resultat === 'ok') &&
+            (resultat !== 'ok' || Boolean(lire(p, 'nouveau', false)) === nouveau)
+        )
+        .sort((a, b) => phrase(a) - phrase(b));
       for (let i = ici.length; i < n; i++) plus.push({ cote, resultat, ...(nouveau ? { nouveau } : {}) });
       moins.push(...ici.slice(n));
     }

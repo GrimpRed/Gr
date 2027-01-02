@@ -12,8 +12,10 @@ import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { h, panneau, picto, PICTOS } from '../commun/dom.js';
 import { affiche } from '../commun/mesdonnees.js';
+import { roueEnLigne } from '../commun/roue.js';
 import { ICO } from '../commun/tuiles.js';
 import { panneauDouleur } from '../seance/douleur.js';
+import { enHeures } from './barresjour.js';
 import { panneauEncoreMal } from './encoremal.js';
 import { batterie, cleDuJour, jourDe, noterJour, panneauForme, rondForme, zoneCote } from './jourcommun.js';
 import { ligneOption, optionsJour, panneauOptions } from './optionsjour.js';
@@ -28,28 +30,34 @@ const J = T.jour;
 export function panneauNuit(cle, apres) {
   const j = jourDe(cle);
   let q = j ? Number(lire(j, 'nuit', 0)) : 0;
-  const heures = /** @type {HTMLInputElement} */ (
-    h('input.texte', {
-      type: 'text',
-      inputmode: 'decimal',
-      maxlength: 5,
-      placeholder: '7,5',
-      value: j && lire(j, 'heures', '') ? String(lire(j, 'heures', '')).replace('.', ',') : '',
-      'aria-label': J.heures
-    })
-  );
-  const boites = h('div.boites', { role: 'radiogroup', 'aria-label': J.qualite, style: 'grid-template-columns:repeat(5,1fr)' });
+  let heures = j ? Number(lire(j, 'heures', 0)) : 0;
+  // 1.16 (N35) : les heures à la roue, par demi-heure ; une valeur lue dans Santé garde sa place
+  const roue = h('div');
+  const poserRoue = () => {
+    const l = [...new Set([...Array.from({ length: 27 }, (_, i) => 1 + i / 2), ...(heures ? [heures] : [])])].sort((a, b) => a - b);
+    roue.replaceChildren(
+      roueEnLigne(
+        J.heures,
+        [{ valeurs: [{ v: 0, t: J.sansHeures }, ...l.map(v => ({ v, t: enHeures(v) }))], choix: heures }],
+        ([v]) => {
+          heures = Number(v);
+        },
+        { nom: 'heures-nuit' }
+      )
+    );
+  };
+  poserRoue();
+  const boites = h('div.boites.nuits5', { role: 'radiogroup', 'aria-label': J.qualite });
   const dessiner = () =>
     boites.replaceChildren(
       ...[1, 2, 3, 4, 5].map(n =>
         h(
-          'button.boite',
+          `button.boite.n${n}`,
           {
             role: 'radio',
             'aria-checked': String(q === n),
             'aria-pressed': String(q === n),
             'aria-label': J.qualites[n - 1],
-            style: 'flex-direction:column;min-height:56px;gap:2px',
             on: {
               click: () => {
                 q = q === n ? 0 : n;
@@ -57,14 +65,13 @@ export function panneauNuit(cle, apres) {
               }
             }
           },
-          h('b', { style: 'font-size:calc(18px*var(--t))' }, String(n)),
-          h('span', { style: 'font-size:calc(13px*var(--t));font-weight:600' }, J.qualitesCourt[n - 1])
+          h('b', String(n)),
+          h('span', J.qualitesCourt[n - 1])
         )
       )
     );
   dessiner();
-  const err = h('p.erreur', { role: 'alert' }),
-    suite = h('div', { role: 'status', style: 'display:flex;flex-direction:column;gap:8px' });
+  const suite = h('div', { role: 'status', style: 'display:flex;flex-direction:column;gap:8px' });
   // 1.5 (Q431) : le sommeil copié par le raccourci « Sommeil » ; il remplit la case, rien n'est gardé avant « Enregistrer »
   const poser = (/** @type {string} */ texte) => {
     const s = lireSommeil(texte);
@@ -72,8 +79,8 @@ export function panneauNuit(cle, apres) {
       suite.replaceChildren(h('p.petit', { style: 'margin:0' }, T.coller.pasSommeil));
       return;
     }
-    heures.value = String(s.heures).replace('.', ',');
-    err.textContent = '';
+    heures = s.heures;
+    poserRoue();
     suite.replaceChildren(
       h('p.petit', { style: 'margin:0' }, T.coller.lu(s.texte)),
       ...(s.date && s.date !== cle
@@ -109,22 +116,16 @@ export function panneauNuit(cle, apres) {
   panneau(J.nuit, fermer => [
     h('span.etiquette', J.qualite),
     boites,
-    h('label.champ', J.heuresFacultatif, heures),
-    affiche('sante') && h('button.btn.moyen', { 'data-nom': 'coller-sante', on: { click: coller } }, T.coller.bouton),
+    h('span.etiquette', J.heuresFacultatif),
+    roue,
+    affiche('sante') && h('button.btn', { 'data-nom': 'coller-sante', on: { click: coller } }, T.coller.bouton),
     suite,
-    err,
     h(
       'button.btn.principal',
       {
         on: {
           click: async () => {
-            const t = heures.value.trim().replace(',', '.');
-            const n = t ? Number(t) : 0;
-            if (t && (!Number.isFinite(n) || n < 0 || n > 24)) {
-              err.textContent = J.heuresFausses;
-              return;
-            }
-            await noterJour(cle, { nuit: q, heures: n || 0 });
+            await noterJour(cle, { nuit: q, heures });
             fermer();
             apres();
           }
@@ -162,7 +163,12 @@ export function carteMonJour(redessiner) {
   const une = (nom, aria, signe, lib, val, f) =>
     h(
       'button.case-jour.deux-lignes',
-      { class: nom === 'douleur-case' && mal.length ? 'a-mal' : '', 'data-nom': nom, 'aria-label': aria, on: { click: f } },
+      {
+        class: nom === 'douleur-case' ? `mal-plein${mal.length ? ' a-mal' : ''}` : '',
+        'data-nom': nom,
+        'aria-label': aria,
+        on: { click: f }
+      },
       h('span.haut-case', signe, lib),
       h('b', val || '+')
     );
@@ -183,14 +189,20 @@ export function carteMonJour(redessiner) {
     une(
       'douleur-case',
       mal.length ? J.douleurDite(String(max)) : T.seance.noterDouleur,
-      picto(ICO.eclair, { taille: 15 }),
+      picto(ICO.eclair, { taille: 15, plein: true, trait: 1.5 }),
       J.douleur,
       mal.length ? J.surDix(max) + (mal.length > 1 ? ` · ${mal.length}` : '') : '',
-      () => (mal.length ? panneauMesDouleurs(redessiner) : panneauDouleur('', redessiner))
+      () => toucherDouleur(redessiner)
     ),
     h('button.case-jour.plus', { 'aria-label': J.plus, 'data-nom': 'plus-jour', on: { click: () => panneauPlus(redessiner) } }, '⋯')
   );
 }
+
+/** Les douleurs en cours s'il y en a, sinon en noter une. @param {() => void} redessiner */
+export const toucherDouleur = redessiner => (enCours().length ? panneauMesDouleurs(redessiner) : panneauDouleur('', redessiner));
+
+/** La plus forte des douleurs en cours, 0 s'il n'y en a pas. */
+export const douleurMax = () => Math.max(0, ...enCours().map(d => Number(lire(d, 'intensite', 0))));
 
 /** Le ⋯ de Mon jour : les options allumées. @param {() => void} redessiner */
 function panneauPlus(redessiner) {

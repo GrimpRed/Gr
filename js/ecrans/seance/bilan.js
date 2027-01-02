@@ -1,6 +1,6 @@
 // Bilan de séance (8/12/2026, repris dans Gᴿ) : résumé calculé, effort 1 à 10 en
-// jauge vert → rouge (A'), demandé en tête (K3) ; la forme vient de Mon jour
-// (5 niveaux, D3 modifiée du 20/12) et se change d'un toucher ; compléter les
+// jauge du froid au chaud, demandé en tête (K3) avec la forme et la douleur
+// (1.16, R87 : commentcetait.js) ; compléter les
 // passages, projets à retenter, ce que j'ai appris (santé), pour la prochaine fois,
 // ce que l'activité note en plus (1.4.1 : distance, dénivelé, un nombre à soi), changer l'activité. Tout est facultatif.
 
@@ -17,13 +17,11 @@ import { afficher, h, panneau, PICTOS } from '../commun/dom.js';
 import { activiteDe, nomAct } from '../commun/mesdonnees.js';
 import { nomDuBloc } from '../commun/tuile.js';
 import { carteResultatsComp, ligneClassement, nomCompetition } from '../competition/compcommun.js';
-import { cleDuJour, jourDe, panneauForme } from '../corps/jourcommun.js';
-import { nomPrecis } from '../corps/zones.js';
 import { carteResultats } from '../data/resultatstests.js';
 import { carteJournee, carteStyles, journeeDe } from '../lieux/journeefalaise.js';
 import { carteProposition } from '../lieux/projet.js';
 import { questionBilan } from './rattacher.js';
-import { panneauDouleur } from './douleur.js';
+import { carteComment } from './commentcetait.js';
 import { carteEnGros, compteur } from './engros.js';
 import { carteForce } from './force.js';
 import { ligneLieu } from './lieubilan.js';
@@ -142,10 +140,6 @@ export function ecranBilan(racine, id, retour, o = {}) {
   };
   dessinerJauge(O);
 
-  // forme : celle de Mon jour, le jour de la séance ; un toucher la change
-  const jour = jourDe(cleDuJour(Number(lire(seance, 'debut', Date.now()))));
-  const forme = jour ? Number(lire(jour, 'forme', 0)) : 0;
-
   // compléter les passages
   // Q31 : le plus récent en haut
   const aPreciser = [...ps]
@@ -225,7 +219,6 @@ export function ecranBilan(racine, id, retour, o = {}) {
         /** @type {number[]} */ (lire(seance, 'etapesFaites', [])).filter(i => i >= av.l.length && i < etapes.length).length
       : /** @type {number[]} */ (lire(seance, 'etapesFaites', [])).filter(i => i < etapes.length).length;
   const prevue = coffre.trouver(String(lire(seance, 'prevue', '')));
-  const douleurs = coffre.liste('douleur').filter(d => lire(d, 'seance') === id);
 
   const chiffre = (/** @type {string} */ v, /** @type {string} */ l) => h('span.chiffre-act', h('b', v), h('span', l));
   const ecran = h(
@@ -242,9 +235,9 @@ export function ecranBilan(racine, id, retour, o = {}) {
         peutReprendre(seance) &&
         !seanceEnCours() &&
         h(
-          'button.ligne-rappels',
-          { on: { click: () => reprendre(O) } },
-          h('b', { style: 'flex:1' }, B.reprendre),
+          'button.ligne-seule',
+          { 'data-nom': 'reprendre-seance', on: { click: () => reprendre(O) } },
+          h('b.lib', B.reprendre),
           h('span.fleche', { 'aria-hidden': 'true' }, '›')
         ),
       // 1.7 (C6) : l'en-tête aubergine, l'activité dans sa pastille
@@ -286,13 +279,7 @@ export function ecranBilan(racine, id, retour, o = {}) {
       lire(seance, 'finAuto', false) &&
         h('div.rappel', { style: 'padding:10px 12px' }, h('span', comp ? T.competition.finAuto : falaise ? T.falaise.finAuto : B.finAuto)),
       questionBilan(coffre.trouver(id), garderEtRevenir),
-      // K3 : l'effort en tête du bilan ; la forme est celle de Mon jour
-      h(
-        'section.carte',
-        h('h2', B.effort),
-        jauge,
-        h('div', { style: 'display:flex;justify-content:space-between', class: 'petit' }, h('span', B.tresFacile), h('span', B.maximal))
-      ),
+      carteComment(O, garderEtRevenir),
       cartePrevuFait(seance),
       carteForce(seance, garderEtRevenir),
       gros && toutEnGros && carteEnGros(gros),
@@ -424,32 +411,6 @@ export function ecranBilan(racine, id, retour, o = {}) {
           nomAppris,
           () => etat.appris.trim() || B.prive,
           x => ecrireAppris(O, x)
-        ),
-        ligneFin(
-          O,
-          'douleur',
-          PICTOS.douleur,
-          T.seance.douleur,
-          () =>
-            douleurs.length
-              ? douleurs
-                  .map(
-                    d =>
-                      `${nomPrecis(String(lire(d, 'zone', 'autre')), String(lire(d, 'detail', ''))).toLowerCase()} ${lire(d, 'intensite', 0)}/10`
-                  )
-                  .join(', ')
-              : String(lire(seance, 'douleurDepart', '')) === 'aucune'
-                ? B.aucuneAuDepart
-                : B.aNoter,
-          () => panneauDouleur(id, garderEtRevenir, finT || debut)
-        ),
-        ligneFin(
-          O,
-          'forme',
-          'M3 12h4l2-6 4 12 2.500-6H21',
-          B.forme,
-          () => (forme ? T.jour.formes[/** @type {'1'} */ (String(forme))] : T.jour.pasNotee),
-          () => panneauForme(cleDuJour(debut), garderEtRevenir)
         ),
         grimpe && salle && finT > 0 && ligneLieu(O),
         changeable(seance) &&

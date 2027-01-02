@@ -55,7 +55,9 @@ function panneauLieu(O) {
     const zone = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
     const d = () => {
       const la = choisi,
-        changees = la ? [...new Set(ps.filter(p => coteLa(p, la) !== lire(p, 'cote', '')).map(p => `${lire(p, 'cote', '')} → ${coteLa(p, la)}`))] : [];
+        changees = la
+          ? [...new Set(ps.filter(p => coteLa(p, la) !== lire(p, 'cote', '')).map(p => `${lire(p, 'cote', '')} → ${coteLa(p, la)}`))]
+          : [];
       zone.replaceChildren(
         h(
           'div.lignes',

@@ -7,6 +7,7 @@ import { lire } from '../../noyau/modele.js';
 import * as PL from '../../noyau/plan.js';
 import { T } from '../../textes.js';
 import { pastilleMot } from '../commun/activite.js';
+import { boussole } from '../commun/conseil.js';
 import { h, message, panneau } from '../commun/dom.js';
 import { mesCycles, mesRecos, signaux } from '../commun/mesdonnees.js';
 import { ligneSignal, raisons } from '../corps/signal.js';
@@ -162,10 +163,16 @@ export function sujetsDe(cote) {
  */
 function uneProposition(racine, revenir, r, i) {
   const t = phrases(r),
-    mot = r.signal ? pastilleMot(r.signal.niveau) : h('span.mot.prop', X.proposition);
+    mot = r.signal
+      ? pastilleMot(r.signal.niveau)
+      : h(
+          'span.titre-conseil',
+          boussole(),
+          h('b', DU_CORPS.reco(r) ? X.conseilDe(/** @type {Record<string, string>} */ (X.sujets)[r.code] ?? X.sujets.autre) : X.proposition)
+        );
   if (i > 0 && depliee !== r.cle)
     return h(
-      'button.reco-fermee',
+      `button.reco-fermee${r.signal ? '' : '.conseil'}`,
       {
         'data-reco': r.code,
         on: {
@@ -185,7 +192,7 @@ function uneProposition(racine, revenir, r, i) {
     revenir();
   };
   return h(
-    'div.une-reco',
+    `div.une-reco${r.signal ? '' : '.conseil'}`,
     { 'data-reco': r.code },
     h('span.tete-reco', mot, h('button.btn.petit-btn.pourquoi-reco', { on: { click: () => pourquoi(r) } }, `${X.pourquoi} ⓘ`)),
     h('span', t.fait),

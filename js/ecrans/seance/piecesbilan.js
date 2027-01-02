@@ -26,6 +26,9 @@ const B = T.bilan;
 
 export const EFFORT = ['#BFD9EA', '#D3DDDB', '#E5E2CC', '#EFDAB4', '#F4CD9B', '#F5B880', '#F39A62', '#EC7A4B', '#CD3F3A', '#D43443'];
 
+/** Le texte posé sur une couleur d'effort. @param {number} n */
+export const encreEffort = n => (n < 9 ? '#261F30' : '#FFFFFF');
+
 export const corrigerHeures = (/** @type {BilanOuvert} */ O) =>
   panneau(B.heures, fermer => {
     const v = (/** @type {number} */ t) => new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(11, 16);
@@ -101,47 +104,49 @@ export const changerActivite = O => {
     permis.length > 0 && h('p.petit', { style: 'margin:0;font-size:calc(15px*var(--t))' }, T.activites.passagesDe(permis.map(nomAct))),
     h(
       'div.lignes',
-      ...activitesProposees([O.act]).filter(a => !permis.length || permis.includes(a.cle) || a.cle === O.act).map(a =>
-        h(
-          'button.ligne',
-          {
-            'aria-pressed': String(a.cle === O.act),
-            on: {
-              click: async () => {
-                fermer();
-                if (a.cle === O.act) return;
-                await ecrire(O, Boolean(lire(O.seance, 'bilanFait', false)));
-                const convient = (/** @type {Element|undefined} */ l) =>
-                  l !== undefined && (l.type === 'site' || disciplinesDe(l).includes(/** @type {any} */ (a.cle)));
-                const dernier = mesSeances()
-                  .filter(s => lire(s, 'activite', '') === a.cle && convient(coffre.trouver(String(lire(s, 'salle', '')))))
-                  .sort((p, q) => Number(lire(q, 'debut', 0)) - Number(lire(p, 'debut', 0)))[0];
-                const lieu = !estGrimpe(a.cle)
-                  ? undefined
-                  : convient(O.salle)
-                    ? O.salle
-                    : permis.length
-                      ? undefined // ses passages ont leurs cotes : l'app ne devine pas le lieu
-                      : dernier
-                      ? coffre.trouver(String(lire(dernier, 'salle', '')))
-                      : coffre.liste('salle').find(convient);
-                const dehors = lieu?.type === 'site';
-                await changer(/** @type {Element} */ (coffre.trouver(O.id)), {
-                  activite: a.cle,
-                  salle: lieu?.id ?? '',
-                  falaise: dehors,
-                  assurage: a.cle === 'voie' ? assurageDe(lieu?.id ?? '', dehors, O.id) : ''
-                });
-                message(T.activites.changee(a.nom));
-                ecrans.ecranBilan(O.racine, O.id, O.retour, O.o);
+      ...activitesProposees([O.act])
+        .filter(a => !permis.length || permis.includes(a.cle) || a.cle === O.act)
+        .map(a =>
+          h(
+            'button.ligne',
+            {
+              'aria-pressed': String(a.cle === O.act),
+              on: {
+                click: async () => {
+                  fermer();
+                  if (a.cle === O.act) return;
+                  await ecrire(O, Boolean(lire(O.seance, 'bilanFait', false)));
+                  const convient = (/** @type {Element|undefined} */ l) =>
+                    l !== undefined && (l.type === 'site' || disciplinesDe(l).includes(/** @type {any} */ (a.cle)));
+                  const dernier = mesSeances()
+                    .filter(s => lire(s, 'activite', '') === a.cle && convient(coffre.trouver(String(lire(s, 'salle', '')))))
+                    .sort((p, q) => Number(lire(q, 'debut', 0)) - Number(lire(p, 'debut', 0)))[0];
+                  const lieu = !estGrimpe(a.cle)
+                    ? undefined
+                    : convient(O.salle)
+                      ? O.salle
+                      : permis.length
+                        ? undefined // ses passages ont leurs cotes : l'app ne devine pas le lieu
+                        : dernier
+                          ? coffre.trouver(String(lire(dernier, 'salle', '')))
+                          : coffre.liste('salle').find(convient);
+                  const dehors = lieu?.type === 'site';
+                  await changer(/** @type {Element} */ (coffre.trouver(O.id)), {
+                    activite: a.cle,
+                    salle: lieu?.id ?? '',
+                    falaise: dehors,
+                    assurage: a.cle === 'voie' ? assurageDe(lieu?.id ?? '', dehors, O.id) : ''
+                  });
+                  message(T.activites.changee(a.nom));
+                  ecrans.ecranBilan(O.racine, O.id, O.retour, O.o);
+                }
               }
-            }
-          },
-          lettreAct(a.cle),
-          h('span.lib', a.nom),
-          h('span.val', { class: a.cle === O.act ? 'choisie' : '' }, a.cle === O.act ? '✓' : '')
+            },
+            lettreAct(a.cle),
+            h('span.lib', a.nom),
+            h('span.val', { class: a.cle === O.act ? 'choisie' : '' }, a.cle === O.act ? '✓' : '')
+          )
         )
-      )
     )
   ]);
 };
@@ -238,7 +243,7 @@ export const dessinerJauge = (/** @type {BilanOuvert} */ O) =>
           role: 'radio',
           'aria-checked': String(n === O.etat.effort),
           'aria-label': B.effortN(n),
-          style: plein ? `background:${c};border-color:${c};color:${n < 9 ? '#261F30' : '#FFFFFF'}` : '',
+          style: plein ? `background:${c};border-color:${c};color:${encreEffort(n)}` : '',
           class: n === O.etat.effort ? 'choisi' : '',
           on: {
             click: () => {

@@ -1,12 +1,10 @@
-// Calculs sur le journal, sans DOM : durée et résumé d'une séance, semaine,
-// niveau consolidé. Règle par défaut du niveau consolidé (8/12/2026) : la plus haute
-// cote réussie sur au moins 3 blocs différents en 4 semaines, cotes plus dures comprises.
-// 1.4 (Q402) : l'athlète règle les deux nombres, par discipline (« Ma règle »).
+// Calculs sur le journal, sans DOM : durée et résumé d'une séance, semaine, cotes et essais.
+// Le niveau tenu et sa règle sont dans noyau/stats.js et noyau/regleniveau.js.
 
 import { ARRET_COMPETITION_MS, derniereNote, dureeTours, estCompetition } from './competition.js';
 import { JOUR } from './dates.js';
-import { COMMUNE, coteTopo, equivalence, rang } from './echelles.js';
-import { cleVoie, longueursDe, numeroDe } from './falaise.js';
+import { coteTopo, equivalence, rang } from './echelles.js';
+import { longueursDe, numeroDe } from './falaise.js';
 import { estSupprime, lire } from './modele.js';
 
 /** @typedef {import('./modele.js').Element} Element */
@@ -126,49 +124,6 @@ export function resume(seance, passages, trouver) {
     echec: ps.filter(p => lire(p, 'resultat') === 'echec').length,
     meilleure
   };
-}
-
-/**
- * Niveau consolidé pour une discipline à une date.
- * @param {Discipline} d
- * @param {Element[]} passages  tous les passages du carnet
- * @param {(id: string) => Element|undefined} trouver
- * @param {number} [maintenant]
- * @param {Lieu} [lieu] Q352 (1.2) : la salle et la falaise ont chacune leur niveau, avec la même règle
- * @param {{n: number, semaines: number, taux?: number}} [regle] la règle de l'athlète (Q402) ; 1.5.1 : taux = réussite minimum à cette
- * cote, en % (0 = sans)
- * @returns {string|null} cote commune, ou null si pas assez de passages
- */
-export function niveauConsolide(
-  d,
-  passages,
-  trouver,
-  maintenant = Date.now(),
-  lieu = 'salle',
-  regle = { n: BLOCS_CONSOLIDE, semaines: SEMAINES_CONSOLIDE, taux: 0 }
-) {
-  const depuis = maintenant - regle.semaines * 7 * JOUR;
-  /** @type {Map<string, number>} bloc → meilleur rang réussi */
-  const parBloc = new Map();
-  for (const p of passages) {
-    if (estSupprime(p) || lire(p, 'resultat') !== 'ok') continue;
-    const t = Number(lire(p, 'heure', 0));
-    if (t < depuis || t > maintenant) continue;
-    const idBloc = cleVoie(p);
-    if (!idBloc) continue; // une cote sans bloc ne prouve pas « n blocs différents »
-    const c = coteCommune(p, trouver);
-    if (!c || c.discipline !== d || Boolean(c.falaise) !== (lieu === 'falaise') || !compte(p, c)) continue;
-    const r = rang(d, c.eq);
-    parBloc.set(idBloc, Math.max(parBloc.get(idBloc) ?? -1, r));
-  }
-  const rangs = [...parBloc.values()].sort((a, b) => b - a);
-  if (rangs.length < regle.n) return null;
-  if (!regle.taux) return COMMUNE[d][rangs[regle.n - 1]] ?? null;
-  // la première cote, en descendant, qui a des essais et tient le taux
-  const essais = essaisParRang(passages, trouver, { discipline: d, lieu, de: depuis, a: maintenant });
-  for (let r = rangs[regle.n - 1]; r >= 0; r--)
-    if (essais.get(r)?.essais && tauxTenu(essais.get(r), regle.taux)) return COMMUNE[d][r] ?? null;
-  return null;
 }
 
 /**

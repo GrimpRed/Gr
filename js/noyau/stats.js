@@ -1,7 +1,8 @@
 // Stats (Gᴿ 1.4, Q401 à Q405, D13, seuils de MESURES.md M1 à M6). Aucun DOM ; l'écran écrit les phrases.
 // Tout se calcule à partir de ce qui est déjà noté. Des conventions de l'app, à revoir avec l'usage.
 
-import { BLOCS_CONSOLIDE, compte, coteCommune, duree, enPourcent, lireTaux, SEMAINES_CONSOLIDE, tauxTenu } from './calculs.js';
+import { reussisQuiGlissent, tauxQuiGlisse } from './glisse.js';
+import { compte, coteCommune, duree, enPourcent, tauxTenu } from './calculs.js';
 import { mediane } from './capacites.js';
 import { JOUR, lundi, minuit, plusJours } from './dates.js';
 import { COMMUNE, rang } from './echelles.js';
@@ -9,11 +10,13 @@ import { bilanLigne, cleVoie } from './falaise.js';
 import { estSupprime, lire } from './modele.js';
 import { angleDe, inclinaisonDe } from './pan.js';
 import { ALLEGE } from './plan.js';
+import { dansBornes, debutFenetre, finDeVie, partFaite, REGLE } from './regleniveau.js';
 
 /** @typedef {import('./modele.js').Element} Element */
 /** @typedef {import('./echelles.js').Discipline} Discipline */
 /** @typedef {import('./calculs.js').Lieu} Lieu */
-/** @typedef {{n: number, semaines: number, taux: number}} Regle   taux : réussite minimum à la cote, en % ; 0 = sans (1.5.1) */
+/** @typedef {import('./regleniveau.js').Regle} Regle */
+/** @typedef {import('./regleniveau.js').EnPlace} EnPlace */
 /** @typedef {ReturnType<typeof chronologie>} Chrono */
 /** @typedef {'hausse'|'baisse'|'retrouve'|'plateau'|'stable'|'ancien'|'gris'} MotNiveau */
 /** @typedef {'4s'|'3m'|'1a'|'tout'} Raccourci */
@@ -22,7 +25,7 @@ import { ALLEGE } from './plan.js';
  * Un essai, prêt à compter. `r` : rang dans l'échelle commune (-1 : cote inconnue) ; `compte` : faux pour une
  * moulinette en falaise (Q354) ; `comp` : une réussite de compétition, qui compte pour le niveau seulement.
  * @typedef {{t: number, d: Discipline, falaise: boolean, r: number, bloc: string, ok: boolean, compte: boolean, comp: boolean,
- * cause: string, incl: string, seance: string, premier: boolean, gros?: string}} Note   gros : compté « En gros » (1.5.1), l'identifiant
+ * cause: string, incl: string, seance: string, salle: string, premier: boolean, gros?: string}} Note   gros : compté « En gros » (1.5.1), l'identifiant
  * du passage
  */
 
@@ -32,18 +35,8 @@ const vivants = (/** @type {Element[]} */ l) => l.filter(e => !estSupprime(e));
 
 const num = (/** @type {Element} */ e, /** @type {string} */ k) => Number(lire(e, k, 0)) || 0;
 
-// ---- Ma règle (Q402) ----
-export const REGLE = /** @type {Regle} */ ({ n: BLOCS_CONSOLIDE, semaines: SEMAINES_CONSOLIDE, taux: 0 });
-
-/** Bornes de la règle (1.5.1 : une roue, plus de liste fermée). */
-export const REGLE_N = /** @type {const} */ ([1, 20]);
-
-export const REGLE_SEMAINES = /** @type {const} */ ([1, 52]);
-
+// ---- Plateau ----
 export const PLATEAU_BORNES = /** @type {const} */ ([2, 52]);
-
-const dans = (/** @type {unknown} */ n, /** @type {readonly [number, number]} */ [a, b]) =>
-  Number.isInteger(n) && Number(n) >= a && Number(n) <= b;
 
 /** « Plateau » (Q416) : le même niveau pendant ce nombre de semaines ; 8 au départ, réglable dans « Ma règle ». */
 export const PLATEAU = 8;
@@ -51,29 +44,8 @@ export const PLATEAU = 8;
 /** @param {Element|undefined} profil */
 export const plateauDe = profil => {
   const n = profil ? lire(profil, 'plateauSemaines', PLATEAU) : PLATEAU;
-  return dans(n, PLATEAU_BORNES) ? Number(n) : PLATEAU;
+  return dansBornes(n, PLATEAU_BORNES) ? Number(n) : PLATEAU;
 };
-
-/** 1.9 (PR1, modifie Q352) : on va moins souvent en falaise ; 3 voies ou blocs différents en 12 mois au départ. */
-export const REGLE_FALAISE = /** @type {Regle} */ ({ n: BLOCS_CONSOLIDE, semaines: 52, taux: 0 });
-
-/**
- * La règle de l'athlète pour une discipline et un lieu ; une valeur inconnue revient à celle de départ. La falaise a la sienne
- * (« falaise-voie », « falaise-bloc » dans le profil).
- * @param {Element|undefined} profil
- * @param {Discipline} d
- * @param {Lieu} [lieu]
- * @returns {Regle}
- */
-export function regleDe(profil, d, lieu = 'salle') {
-  const x = profil ? lire(profil, 'regleNiveau', /** @type {any} */ (null))?.[lieu === 'falaise' ? `falaise-${d}` : d] : null,
-    depart = lieu === 'falaise' ? REGLE_FALAISE : REGLE;
-  return {
-    n: dans(x?.n, REGLE_N) ? x.n : depart.n,
-    semaines: dans(x?.semaines, REGLE_SEMAINES) ? x.semaines : depart.semaines,
-    taux: lireTaux(x?.taux)
-  };
-}
 
 // ---- Les essais ----
 /**
@@ -111,6 +83,7 @@ export function noter(passages, trouver) {
         cause: String(lire(p, 'cause', '')),
         incl: angleDe(p) !== null ? inclinaisonDe(Number(angleDe(p))) : b ? String(lire(b, 'inclinaison', '')) : '',
         seance: String(lire(p, 'seance', '')),
+        salle: String(b ? lire(b, 'salle', '') : lire(p, 'salle', '')),
         premier,
         ...(lire(p, 'enGros', false) ? { gros: p.id } : {})
       };
@@ -161,30 +134,35 @@ function borne(l, t) {
 }
 
 /**
- * Les blocs différents réussis dans la fenêtre qui finit en t, chacun à son meilleur rang.
+ * Les blocs différents réussis dans la fenêtre qui finit en t, chacun à son meilleur rang, du plus dur au plus facile.
  * @param {Note[]} l
  * @param {Regle} g
  * @param {number} t
+ * @returns {Array<{bloc: string, salle: string, r: number}>}
  */
 function fenetre(l, g, t) {
-  /** @type {Map<string, number>} */
+  /** @type {Map<string, {bloc: string, salle: string, r: number}>} */
   const m = new Map();
-  for (let i = borne(l, t - g.semaines * SEMAINE); i < l.length && l[i].t <= t; i++)
-    if ((m.get(l[i].bloc) ?? -1) < l[i].r) m.set(l[i].bloc, l[i].r);
-  return [...m.values()].sort((a, b) => b - a);
+  for (let i = borne(l, debutFenetre(g, t)); i < l.length && l[i].t <= t; i++)
+    if ((m.get(l[i].bloc)?.r ?? -1) < l[i].r) m.set(l[i].bloc, { bloc: l[i].bloc, salle: l[i].salle, r: l[i].r });
+  return [...m.values()].sort((a, b) => b.r - a.r);
 }
 
 /**
- * Essais et réussites à une cote, dans la fenêtre qui finit en t.
+ * Essais et réussites à une cote, dans la fenêtre qui finit en t, sur les blocs déjà réussis seulement (1.16, R81) : un projet pas
+ * encore réussi ne fait pas baisser la réussite.
  * @param {Note[]} essais
  * @param {Regle} g
  * @param {number} t
  * @param {number} r
  */
 function tauxA(essais, g, t, r) {
-  const e = { ok: 0, essais: 0 };
-  for (let i = borne(essais, t - g.semaines * SEMAINE); i < essais.length && essais[i].t <= t; i++)
-    if (essais[i].r === r) {
+  const e = { ok: 0, essais: 0 },
+    de = borne(essais, debutFenetre(g, t)),
+    faits = new Set();
+  for (let i = de; i < essais.length && essais[i].t <= t; i++) if (essais[i].ok && essais[i].bloc) faits.add(essais[i].bloc);
+  for (let i = de; i < essais.length && essais[i].t <= t; i++)
+    if (essais[i].r === r && faits.has(essais[i].bloc)) {
       e.essais++;
       if (essais[i].ok) e.ok++;
     }
@@ -192,16 +170,50 @@ function tauxA(essais, g, t, r) {
 }
 
 /**
+ * Ce qui a été gagné, dans le temps : la part des blocs en place sert à gagner une cote ; ensuite il suffit d'assez de réussites
+ * récentes pour la garder (1.16, Q556).
+ * @param {Note[]} l les réussites
+ * @param {Regle} g
+ * @param {EnPlace[]} murs
+ * @returns {Array<{t: number, r: number}>}
+ */
+function gagnes(l, g, murs) {
+  const ts = [...new Set(l.flatMap(x => [x.t, finDeVie(g, x.t)]))].filter(t => t < Infinity).sort((a, b) => a - b);
+  /** @type {Array<{t: number, r: number}>} */
+  const out = [];
+  const glisse = reussisQuiGlissent(l, g);
+  let acquis = -1;
+  for (const t of ts) {
+    glisse.aller(t);
+    const base = glisse.rang();
+    acquis = Math.min(acquis, base);
+    const f = base > acquis ? glisse.liste() : [];
+    for (let r = base; r > acquis; r--)
+      if (partFaite(murs, f, r, t, g.part ?? 0).ok) {
+        acquis = r;
+        break;
+      }
+    if (acquis !== (out.at(-1)?.r ?? -1)) out.push({ t, r: acquis });
+  }
+  return out;
+}
+
+/**
  * Le niveau (rang) à un instant, -1 si la règle n'est pas remplie.
- * @param {{reussites: Note[], essais: Note[], regle: Regle}} c
+ * @param {{reussites: Note[], essais: Note[], regle: Regle, gagnes: Array<{t: number, r: number}>|null}} c
  * @param {number} t
  */
 function rangA(c, t) {
-  let r = fenetre(c.reussites, c.regle, t)[c.regle.n - 1] ?? -1;
-  if (c.regle.taux)
+  const r = c.gagnes ? (c.gagnes.filter(x => x.t <= t).at(-1)?.r ?? -1) : (fenetre(c.reussites, c.regle, t)[c.regle.n - 1]?.r ?? -1);
+  return avecTaux(r, c.regle, x => tauxA(c.essais, c.regle, t, x));
+}
+
+/** Le premier rang, en descendant, où la réussite demandée est là. @param {number} r @param {Regle} g @param {(r: number) => {ok: number, essais: number}} a */
+function avecTaux(r, g, a) {
+  if (g.taux)
     for (; r >= 0; r--) {
-      const e = tauxA(c.essais, c.regle, t, r);
-      if (e.essais && tauxTenu(e, c.regle.taux)) break;
+      const e = a(r);
+      if (e.essais && tauxTenu(e, g.taux)) break;
     }
   return r;
 }
@@ -209,30 +221,48 @@ function rangA(c, t) {
 /**
  * Le niveau d'une discipline et d'un lieu, dans le temps : les réussites qui comptent et chaque changement.
  * @param {Note[]} notes @param {Discipline} d @param {Lieu} lieu @param {Regle} regle
+ * @param {EnPlace[]} [murs] les blocs des salles et leur temps sur le mur ; sans eux, la part ne demande rien
  */
-export function chronologie(notes, d, lieu, regle) {
+export function chronologie(notes, d, lieu, regle, murs = []) {
   const l = notes.filter(x => x.ok && x.compte && x.bloc && x.r >= 0 && x.d === d && x.falaise === (lieu === 'falaise'));
   const essais = regle.taux ? notes.filter(x => !x.comp && x.compte && x.r >= 0 && x.d === d && x.falaise === (lieu === 'falaise')) : [];
-  const c = { reussites: l, essais, regle };
+  const ici = regle.part && lieu === 'salle' ? murs.filter(m => m.d === d) : [];
+  const c = { reussites: l, essais, regle, murs: ici, gagnes: ici.length ? gagnes(l, regle, ici) : null };
   // le niveau ne change que quand une réussite (avec un taux : un essai) entre ou sort de la fenêtre ; une fois par jour suffit
   /** @type {Map<number, number>} */
   const jours = new Map();
   for (const x of regle.taux ? [...l, ...essais] : l)
-    for (const t of [x.t, x.t + regle.semaines * SEMAINE + 1]) {
+    for (const t of [x.t, finDeVie(regle, x.t)]) {
+      if (t === Infinity) continue;
       const j = Math.floor(t / JOUR);
       jours.set(j, Math.max(jours.get(j) ?? 0, t));
     }
   /** @type {Array<{t: number, r: number}>} */
   const pas = [];
+  const faits = reussisQuiGlissent(l, regle),
+    taux = tauxQuiGlisse(essais, regle);
+  let k = -1;
   for (const t of [...jours.values()].sort((a, b) => a - b)) {
-    const r = rangA(c, t);
+    if (c.gagnes) while (k + 1 < c.gagnes.length && c.gagnes[k + 1].t <= t) k++;
+    else faits.aller(t);
+    taux.aller(t);
+    const r = avecTaux(c.gagnes ? (c.gagnes[k]?.r ?? -1) : faits.rang(), regle, taux.a);
     if (r !== (pas.at(-1)?.r ?? -1)) pas.push({ t, r });
   }
-  return { d, lieu, regle, reussites: l, essais, pas };
+  return { d, lieu, ...c, pas };
 }
 
 /** Le niveau tenu à un instant, -1 si la règle n'est pas remplie à ce moment-là. */
 export const rangTenu = rangA;
+
+/**
+ * La cote tenue à un instant, à partir des passages ; null si la règle n'est pas remplie.
+ * @param {Discipline} d @param {Element[]} passages @param {(id: string) => Element|undefined} trouver @param {number} [t]
+ * @param {Lieu} [lieu] @param {Regle} [regle] @param {EnPlace[]} [murs]
+ */
+export function niveauConsolide(d, passages, trouver, t = Date.now(), lieu = 'salle', regle = REGLE, murs = []) {
+  return COMMUNE[d][rangA(chronologie(noter(passages, trouver), d, lieu, regle, murs), t)] ?? null;
+}
 
 /** Le dernier niveau connu à un instant, -1 si aucun. @param {Chrono} c @param {number} t */
 export function connuA(c, t) {
@@ -284,10 +314,11 @@ export function etatNiveau(c, de, fin, plateau = PLATEAU) {
     vise >= 0 && vise < cotes.length
       ? {
           cote: cotes[vise],
-          n: Math.min(rs.filter(x => x >= vise).length, c.regle.n),
+          n: Math.min(rs.filter(x => x.r >= vise).length, c.regle.n),
           sur: c.regle.n,
           taux: c.regle.taux,
-          pct: c.regle.taux ? enPourcent(tauxA(c.essais, c.regle, fin, vise)) : null
+          pct: c.regle.taux ? enPourcent(tauxA(c.essais, c.regle, fin, vise)) : null,
+          part: c.murs.length ? partFaite(c.murs, rs, vise, fin, c.regle.part ?? 0) : null
         }
       : null;
   // depuis quand le niveau tient (à cette cote ou plus haut), sans interruption
@@ -693,4 +724,49 @@ export function commentReussi(passages, trouver, d, de, a) {
     if (b.style && b.quand >= de && b.quand < a) out[b.style]++;
   }
   return out;
+}
+
+/**
+ * Une cote : faits et enPlace, sur les murs ; differents, cote et plus dur ; reussite et tous, en %.
+ * @typedef {{r: number, cote: string, faits: number, enPlace: number, differents: number, tenu: boolean,
+ * reussite: number|null, tous: number|null, essais: number}} Palier
+ */
+
+/**
+ * 1.16 (R81) : cote par cote, autour du niveau tenu : les blocs en place réussis, la réussite sur les blocs déjà réussis, et sur tous
+ * les essais. La salle est celle où l'athlète a le plus réussi pendant la fenêtre.
+ * @param {Chrono} c @param {Note[]} notes @param {EnPlace[]} murs @param {number} [t]
+ * @returns {{salle: string, lignes: Palier[]}}
+ */
+export function parCote(c, notes, murs, t = Date.now()) {
+  const g = c.regle,
+    de = debutFenetre(g, t),
+    f = fenetre(c.reussites, g, t),
+    compteSalles = new Map();
+  for (const x of f) if (x.salle) compteSalles.set(x.salle, (compteSalles.get(x.salle) ?? 0) + 1);
+  const salle = [...compteSalles].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+  const la = murs.filter(m => m.d === c.d && m.salle === salle && m.de <= t && m.a > t),
+    essais = essaisDe(notes, c.d, c.lieu).filter(x => x.t >= de && x.t <= t && x.r >= 0),
+    tenu = rangA(c, t);
+  const haut = Math.max(-1, ...essais.map(x => x.r)),
+    bas = Math.max(0, (tenu >= 0 ? tenu : haut) - 2);
+  const lignes = [];
+  for (let r = Math.min(haut, bas + 4); r >= bas; r--) {
+    const ici = la.filter(m => m.r === r),
+      ok = new Set(f.filter(x => x.r === r).map(x => x.bloc.split(/[#@]/)[0])),
+      tous = essais.filter(x => x.r === r);
+    if (!ici.length && !tous.length) continue;
+    lignes.push({
+      r,
+      cote: COMMUNE[c.d][r],
+      faits: ici.filter(m => ok.has(m.id)).length,
+      enPlace: ici.length,
+      differents: f.filter(x => x.r >= r).length,
+      tenu: r <= tenu,
+      reussite: enPourcent(tauxA(essais, g, t, r)),
+      tous: enPourcent({ ok: tous.filter(x => x.ok).length, essais: tous.length }),
+      essais: tous.length
+    });
+  }
+  return { salle, lignes };
 }

@@ -10,9 +10,7 @@ import { h } from './dom.js';
  */
 export function exemples(champ, groupes, unite = '') {
   const vus = new Set();
-  const g = groupes
-    .map(x => ({ titre: x.titre, l: x.l.filter(t => t && !vus.has(t) && vus.add(t)) }))
-    .filter(x => x.l.length);
+  const g = groupes.map(x => ({ titre: x.titre, l: x.l.filter(t => t && !vus.has(t) && vus.add(t)) })).filter(x => x.l.length);
   return (
     g.length > 0 &&
     h(

@@ -2,9 +2,10 @@
 
 import { preparerSon } from '../../adaptateurs/son.js';
 import { date, minuit, plusJours } from '../../noyau/dates.js';
+import { FORME } from '../../noyau/forme.js';
 import { lire } from '../../noyau/modele.js';
 import { etapesDe, prevuesEntre, statut } from '../../noyau/plan.js';
-import { ajouter, monCarnet } from '../../session.js';
+import { ajouter, changer, monCarnet } from '../../session.js';
 import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { classeAct, initialeAct, lettreAct, titrePrevue } from '../commun/activite.js';
@@ -12,7 +13,7 @@ import { h, panneau, picto, PICTOS } from '../commun/dom.js';
 import { activitesProposees, affiche, nomAct } from '../commun/mesdonnees.js';
 import { ICO } from '../commun/tuiles.js';
 import { commencerPrevue, panneauCompetition } from '../competition/creer.js';
-import { boutonsForme, cleDuJour, formeDu, noterJour } from '../corps/jourcommun.js';
+import { batterie, boutonsForme, cleDuJour, formeDu, noterJour } from '../corps/jourcommun.js';
 import { nouvelleJourneeTests } from '../data/journeetests.js';
 import { mesSites } from '../lieux/falaisecommun.js';
 import { classeSalle, disciplinesDe } from '../lieux/sallecommun.js';
@@ -55,14 +56,16 @@ export function demarrerSeance(fini, prevueChoisie) {
   const visibles = activitesProposees().map(a => a.cle),
     voulue = discipline === 'voie' ? 'voie' : 'bloc',
     premiere = visibles.includes(voulue) ? voulue : (visibles[0] ?? 'bloc');
-  /** @type {{activite: Activite, salle: string, assurage: string, forme: number, prevue: string, douleur: string}} */
+  /** @type {{activite: Activite, salle: string, assurage: string, forme: number, prevue: string, formes: boolean, douleurs: string[], mal: number}} */
   const etat = {
     activite: premiere,
     salle: '',
     assurage: '',
     forme: formeDu(),
     prevue: prevueChoisie?.id ?? prevues[0]?.id ?? '',
-    douleur: ''
+    formes: false,
+    douleurs: /** @type {string[]} */ ([]),
+    mal: 0
   };
   const formeDepart = etat.forme;
   const mesSeances = coffre.liste('seance').filter(s => s.carnet === monCarnet());
@@ -93,7 +96,14 @@ export function demarrerSeance(fini, prevueChoisie) {
     .sort((a, b) => Number(lire(b, 'debut', 0)) - Number(lire(a, 'debut', 0)))[0];
   let fermerDepart = () => {};
   const noterForme = async () => {
-    if (etat.forme && etat.forme !== formeDepart) await noterJour(cleDuJour(), { forme: etat.forme });
+    if (etat.forme !== formeDepart) await noterJour(cleDuJour(), { forme: etat.forme });
+  };
+  /** Une douleur notée ici rejoint la séance qui commence. @param {Element} s */
+  const lierDouleurs = async s => {
+    for (const d of etat.douleurs) {
+      const x = coffre.trouver(d);
+      if (x) await changer(x, { seance: s.id });
+    }
   };
   const zone = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
   const changerLieu = (/** @type {string} */ id) => {
@@ -182,6 +192,7 @@ export function demarrerSeance(fini, prevueChoisie) {
             fermerDepart();
             panneauCompetition('direct', {}, async s => {
               await noterForme();
+              await lierDouleurs(s);
               fini(s);
             });
           }
@@ -231,44 +242,52 @@ export function demarrerSeance(fini, prevueChoisie) {
             },
             dehors
           ),
-        // la forme de Mon jour, à noter ou à corriger d'un toucher (M10)
+        // 1.16 (R86) : deux petits boutons, facultatifs ; la forme de Mon jour y est déjà si elle est notée
         h(
           'div.section-depart',
-          h('h2', X.maForme),
-          boutonsForme(etat.forme, n => {
-            etat.forme = n;
-            dessiner();
-          })
-        ),
-        // Y20 : facultatif ; sans réponse, le bilan la demande
-        h(
-          'div.section-depart.douleur-depart',
-          { 'data-nom': 'douleur-depart' },
-          h('span.rang', h('b', X.dejaDouleur), h('span.petit', X.sinonAuBilan)),
+          { 'data-nom': 'depart-etat' },
           h(
-            'div.boites',
-            { role: 'group', 'aria-label': X.dejaDouleur },
-            .../** @type {Array<[string, string]>} */ ([
-              ['aucune', X.aucune],
-              ['doigts', X.zones.doigts],
-              ['coude', X.zones.coude],
-              ['autre', X.zones.autre]
-            ]).map(([k, lib]) =>
-              h(
-                'button.boite',
-                {
-                  'aria-pressed': String(etat.douleur === k),
-                  on: {
-                    click: () => {
-                      etat.douleur = etat.douleur === k ? '' : k;
-                      dessiner();
-                    }
+            'div.rangee.deux',
+            h(
+              'button.btn',
+              {
+                'data-nom': 'depart-forme',
+                'aria-expanded': String(etat.formes),
+                class: etat.forme ? 'choisi' : '',
+                on: {
+                  click: () => {
+                    etat.formes = !etat.formes;
+                    dessiner();
                   }
-                },
-                lib
-              )
+                }
+              },
+              batterie(etat.forme ? FORME[etat.forme - 1].w : 10),
+              etat.forme ? T.jour.formes[/** @type {'1'} */ (String(etat.forme))] : `${T.jour.forme} +`
+            ),
+            h(
+              'button.btn.douleur',
+              {
+                'data-nom': 'depart-douleur',
+                on: {
+                  click: () =>
+                    panneauDouleur('', d => {
+                      etat.douleurs.push(d.id);
+                      etat.mal = Math.max(etat.mal, Number(lire(d, 'intensite', 0)));
+                      dessiner();
+                    })
+                }
+              },
+              picto(ICO.eclair, { taille: 16, plein: true, trait: 1.5 }),
+              etat.douleurs.length ? `${T.jour.douleur} ${T.jour.surDix(etat.mal)}` : `${T.jour.douleur} +`
             )
-          )
+          ),
+          etat.formes &&
+            boutonsForme(etat.forme, n => {
+              etat.forme = n;
+              etat.formes = false;
+              dessiner();
+            }),
+          h('span.petit', X.departFacultatif)
         )
       ].filter(x => x instanceof Node)
     );
@@ -296,6 +315,7 @@ export function demarrerSeance(fini, prevueChoisie) {
               const p = prevues.find(x => x.id === etat.prevue);
               if (/** @type {string} */ (etat.activite) === 'tests') {
                 const s = await nouvelleJourneeTests(p);
+                await lierDouleurs(s);
                 fermer();
                 fini(s);
                 return;
@@ -303,6 +323,7 @@ export function demarrerSeance(fini, prevueChoisie) {
               // 1.3
               if (p && String(lire(p, 'activite', '')) === 'competition') {
                 const s = await commencerPrevue(p);
+                await lierDouleurs(s);
                 fermer();
                 fini(s);
                 return;
@@ -317,7 +338,6 @@ export function demarrerSeance(fini, prevueChoisie) {
                 pauses: [],
                 assurage: etat.activite === 'voie' ? etat.assurage : '',
                 bilanFait: false,
-                ...(etat.douleur === 'aucune' ? { douleurDepart: 'aucune' } : {}),
                 ...(p
                   ? {
                       prevue: p.id,
@@ -327,9 +347,9 @@ export function demarrerSeance(fini, prevueChoisie) {
                     }
                   : {})
               });
+              await lierDouleurs(s);
               fermer();
               fini(s);
-              if (etat.douleur && etat.douleur !== 'aucune') panneauDouleur(s.id, undefined, undefined, etat.douleur);
             }
           }
         },
@@ -396,16 +416,7 @@ function casesActivite(visibles, choisie, dehors, o) {
     { role: 'group', 'aria-label': X.activite, 'data-nom': 'activites' },
     ...base
       .filter(a => visibles.includes(a))
-      .map(a =>
-        case_(
-          a,
-          a,
-          p(PICTOS[/** @type {'bloc'} */ (a)]),
-          nomAct(a),
-          choisie === a && !dehors,
-          () => o.choisir(a)
-        )
-      ),
+      .map(a => case_(a, a, p(PICTOS[/** @type {'bloc'} */ (a)]), nomAct(a), choisie === a && !dehors, () => o.choisir(a))),
     case_('tests', 'neutre', p('M6 5h12v16H6zM9 3h6v4H9zM9 14l2 2 4-4'), X.testsCourt, choisie === 'tests', () => o.choisir('tests')),
     affiche('competition') &&
       case_(

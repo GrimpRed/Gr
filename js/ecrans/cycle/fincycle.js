@@ -279,7 +279,7 @@ export function ecranFinCycle(racine, id, retour, etat = { semaines: 1, raison: 
           h(
             'section.carte.bloc-prop',
             { 'data-nom': 'proposition' },
-            h('span.mot.prop', { style: 'align-self:flex-start' }, T.recos.proposition),
+            h('span.mot.prop', { style: 'align-self:flex-start' }, T.recos.propositionMot),
             h('b', F.propositions[prop.choix]),
             h('span.petit', F.raisons[prop.raison])
           ),

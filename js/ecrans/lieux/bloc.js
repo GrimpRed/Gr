@@ -5,15 +5,16 @@ import { date, heureCourte } from '../../noyau/dates.js';
 import { INCLINAISONS, teinte } from '../../noyau/echelles.js';
 import { lire } from '../../noyau/modele.js';
 import { angleDe } from '../../noyau/pan.js';
-import { hautDe, totalDe } from '../../noyau/projet.js';
-import { ajouter, changer, monCarnet, supprimer } from '../../session.js';
+import { hautDe } from '../../noyau/projet.js';
+import { ajouter, changer, monCarnet } from '../../session.js';
 import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { afficher, h, message, panneau } from '../commun/dom.js';
 import { nomDuBloc, tuile } from '../commun/tuile.js';
+import { pageEssai } from '../seance/pageessai.js';
 import { panneauResultat } from '../seance/passage.js';
 import { panneauBloc } from './editeurbloc.js';
-import { carteCourbe, carteMethode, lignePhrase, lignesJours, phraseHaut, rangeeMouvements } from './projet.js';
+import { carteCourbe, carteMethode, lignesJours, phraseHaut } from './projet.js';
 import { echelleDe } from './sallecommun.js';
 
 /** @typedef {import('../../noyau/modele.js').Element} Element */
@@ -43,55 +44,6 @@ function ligneEssaiSalle(p, f) {
     ),
     h('span.marque-ligne', { class: r === 'ok' ? 'ok' : r === 'echec' ? 'echec' : 'sec' }, r === 'ok' ? '✓' : r === 'sec' ? 's' : '✗')
   );
-}
-
-/**
- * Préciser un essai en salle : jusqu'où, et une phrase (1.9).
- * @param {Element} p
- * @param {Element} bloc
- * @param {() => void} apres
- */
-export function panneauEssaiSalle(p, bloc, apres) {
-  panneau(nomDuBloc(bloc), fermer => [
-    totalDe(bloc) > 0 &&
-      lire(p, 'resultat') !== 'ok' &&
-      h(
-        'div',
-        { style: 'display:flex;flex-direction:column;gap:6px' },
-        h('span.etiquette', T.projet.jusquOu),
-        rangeeMouvements(bloc, Number(lire(p, 'pointHaut', 0)) || 0, async k => {
-          await changer(coffre.trouver(p.id) ?? p, { pointHaut: Number(lire(p, 'pointHaut', 0)) === k ? 0 : k });
-          fermer();
-          apres();
-        })
-      ),
-    h(
-      'div.lignes',
-      lignePhrase(p, () => {
-        fermer();
-        apres();
-      })
-    ),
-    h(
-      'button.btn.danger.moyen',
-      {
-        on: {
-          click: async () => {
-            const r = await supprimer([p]);
-            fermer();
-            apres();
-            message(T.journal.passageSupprime, {
-              annuler: async () => {
-                await r();
-                apres();
-              }
-            });
-          }
-        }
-      },
-      T.journal.supprimerPassage
-    )
-  ]);
 }
 
 /**
@@ -242,7 +194,7 @@ export function ficheBloc(racine, id, retour) {
             ? lignesJours(bloc, essais, (p, fermer) =>
                 ligneEssaiSalle(p, () => {
                   fermer();
-                  panneauEssaiSalle(p, bloc, ici);
+                  pageEssai(p.id, ici);
                 })
               )
             : [h('span.petit', S.aucunEssai)])

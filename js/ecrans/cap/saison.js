@@ -1,7 +1,7 @@
 // La fiche d'une saison : ses objectifs, ses cycles, son bilan.
 
 import * as K from '../../noyau/cap.js';
-import { date, jourMois, joursEntre } from '../../noyau/dates.js';
+import { date, jourMois, joursEntre, minuit } from '../../noyau/dates.js';
 import { lire } from '../../noyau/modele.js';
 import * as PL from '../../noyau/plan.js';
 import { ajouter, changer } from '../../session.js';
@@ -12,8 +12,12 @@ import { mesBilans, mesCycles, moisSaison, monProfil } from '../commun/mesdonnee
 import { roue } from '../commun/roue.js';
 import { ecrans } from '../registre.js';
 import { barre, butDeSaison, contexte, nomSaison, objectifsDeSaison, titreDe } from './capcommun.js';
+import { dessinChemin } from './chemin.js';
 
 const K_ = T.cap;
+
+/** L'objectif touché dans le dessin, gardé tant que l'app tourne. */
+const etat = { saison: 0, choisi: '' };
 
 /** @param {HTMLElement} racine @param {number} nom @param {() => void} retour */
 export function ficheSaison(racine, nom, retour) {
@@ -25,6 +29,9 @@ export function ficheSaison(racine, nom, retour) {
   const objs = objectifsDeSaison(s),
     but = butDeSaison(s),
     av = but ? K.avancement(but, x) : null,
+    jourDe = (/** @type {import('../../noyau/modele.js').Element} */ o) => minuit(Number(lire(o, 'echeance', 0))),
+    dates = [...new Set(objs.map(jourDe))].sort((a, b) => a - b),
+    choisi = etat.saison === nom ? objs.find(o => o.id === etat.choisi) : undefined,
     cycles = K.cyclesDeSaison(mesCycles(), s);
   const bilan = mesBilans().find(b => Number(lire(b, 'saison', 0)) === nom && String(lire(b, 'horizon', 'saison')) === 'saison');
   const moisFin = date(new Date(new Date(s.fin).getFullYear(), new Date(s.fin).getMonth() - 1, 1).getTime(), { month: 'long' }),
@@ -79,22 +86,32 @@ export function ficheSaison(racine, nom, retour) {
           ),
         h(
           'section.carte',
-          { style: 'gap:4px', 'data-nom': 'objectifs-saison' },
-          h('h2', K_.objectifsDates, h('span.petit', String(objs.length))),
+          { 'data-nom': 'objectifs-saison' },
+          h('h2', K_.chemin.saison),
           objs.length
-            ? h(
-                'div.lignes.lignes-plates',
-                ...objs.map(o =>
-                  ligne(
-                    titreDe(o),
-                    K_.etats[K.etatObjectif(o, x)],
-                    () => ecrans.ficheObjectif(racine, o.id, ici),
-                    { 'data-nom': 'objectif-date' },
-                    jourMois(Number(lire(o, 'echeance', 0)))
-                  )
-                )
+            ? dessinChemin({
+                etapes: dates.map(t => ({ cle: String(t), quand: h('span', jourMois(t)), objectifs: objs.filter(o => jourDe(o) === t) })),
+                x,
+                aujourdhui: s.fin > auj && s.debut <= auj ? dates.filter(t => t < minuit(auj)).length : -1,
+                choisi: etat.saison === nom ? etat.choisi : '',
+                choisir: id => {
+                  Object.assign(etat, { saison: nom, choisi: id });
+                  ici();
+                }
+              })
+            : h('p.aide', K_.aucunDate),
+          objs.length > 0 && !choisi && h('span.petit', K_.chemin.aideSaison),
+          choisi &&
+            h(
+              'div.lignes.lignes-plates',
+              ligne(
+                titreDe(choisi),
+                K_.etats[K.etatObjectif(choisi, x)],
+                () => ecrans.ficheObjectif(racine, choisi.id, ici),
+                { 'data-nom': 'objectif-date' },
+                jourMois(jourDe(choisi))
               )
-            : h('p.aide', K_.aucunDate)
+            )
         ),
         h(
           'section.carte',

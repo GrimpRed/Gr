@@ -3,10 +3,11 @@
 // Le fil du Carnet (carnet.js) ouvre ces écrans.
 
 import { detailsSeance } from '../../mots/activites.js';
-import { hm, resume } from '../../noyau/calculs.js';
+import { resume } from '../../noyau/calculs.js';
 import { date, heureCourte } from '../../noyau/dates.js';
 import { COMMUNE, priseConfondue } from '../../noyau/echelles.js';
 import { lignesDe } from '../../noyau/engros.js';
+import { FORME } from '../../noyau/forme.js';
 import { lire } from '../../noyau/modele.js';
 import { avecSeance } from '../../noyau/retirer.js';
 import { ajouter, changer, supprimer } from '../../session.js';
@@ -16,20 +17,21 @@ import { classeAct, lettreAct } from '../commun/activite.js';
 import { afficher, h, message, panneau } from '../commun/dom.js';
 import { activiteDe, affiche, nomAct } from '../commun/mesdonnees.js';
 import { couleurDe, court, nomDuBloc, tuile } from '../commun/tuile.js';
-import { zoneCote } from '../corps/jourcommun.js';
+import { cleDuJour, formeDu, panneauForme, zoneCote } from '../corps/jourcommun.js';
 import { carteDoigts } from '../corps/noterdoigts.js';
-import { boutonNouveau, peutEtreNouveau } from '../seance/nouveau.js';
+import { peutEtreNouveau } from '../seance/nouveau.js';
 import { carteResultats } from '../data/resultatstests.js';
 import { choisirLigne } from '../lieux/choisirligne.js';
 import { ligneEssai, panneauEssai } from '../lieux/essai.js';
 import { phrasesJournee } from '../lieux/journeefalaise.js';
-import { lignePhrase } from '../lieux/projet.js';
 import { blocsDe, echelleDe } from '../lieux/sallecommun.js';
 import { ecrans } from '../registre.js';
-import { assurageDe, choixAssurage } from '../seance/assurage.js';
+import { assurageDe } from '../seance/assurage.js';
 import { panneauDouleur } from '../seance/douleur.js';
 import { panneauEnGros } from '../seance/engros.js';
 import { carteForce } from '../seance/force.js';
+import { pageEssai } from '../seance/pageessai.js';
+import { EFFORT, encreEffort } from '../seance/piecesbilan.js';
 import { resultatsPour } from '../seance/passage.js';
 import { passagesDe } from '../seance/passages.js';
 import { cartePrevuFait } from '../seance/programmeseance.js';
@@ -68,71 +70,6 @@ export function seancePassee(racine, id, retour, o = {}) {
   const douleurs = coffre.liste('douleur').filter(d => lire(d, 'seance') === id);
   const r = resume(s, ps, coffre.trouver);
   const gros = lignesDe(ps, [...COMMUNE[act === 'voie' ? 'voie' : 'bloc']]);
-
-  /** @param {Element} p */
-  const modifierPassage = p =>
-    panneau(J.passage, fermer => [
-      h(
-        'div.rangee',
-        { style: 'flex-wrap:nowrap' },
-        ...resultatsPour(act).map(([k, sym, lib]) =>
-          h(
-            'button.btn.resultat',
-            {
-              class: k === 'ok' ? 'ok' : k === 'echec' ? 'echec' : '',
-              'aria-label': lib,
-              'aria-pressed': String(lire(p, 'resultat') === k),
-              on: {
-                click: async () => {
-                  await changer(p, { resultat: k });
-                  fermer();
-                  ici();
-                }
-              }
-            },
-            sym
-          )
-        )
-      ),
-      peutEtreNouveau(p) &&
-        boutonNouveau(p, String(lire(p, 'discipline', act)), () => {
-          fermer();
-          ici();
-        }),
-      act === 'voie' &&
-        !falaise &&
-        choixAssurage(String(lire(p, 'assurage', '')), async k => {
-          await changer(p, { assurage: k });
-          fermer();
-          ici();
-        }),
-      h(
-        'div.lignes',
-        lignePhrase(p, () => {
-          fermer();
-          ici();
-        })
-      ),
-      h(
-        'button.btn.danger.moyen',
-        {
-          on: {
-            click: async () => {
-              const r = await supprimer([p]);
-              fermer();
-              ici();
-              message(J.passageSupprime, {
-                annuler: async () => {
-                  await r();
-                  ici();
-                }
-              });
-            }
-          }
-        },
-        J.supprimerPassage
-      )
-    ]);
 
   const passageOublie = () => {
     if (!salle) return;
@@ -262,7 +199,6 @@ export function seancePassee(racine, id, retour, o = {}) {
     ]);
 
   const grimpe = act === 'bloc' || act === 'voie';
-  const chiffre = (/** @type {string} */ v, /** @type {string} */ l) => h('span.chiffre-bref', h('b', v), h('span.petit', l));
   afficher(
     racine,
     h(
@@ -280,11 +216,7 @@ export function seancePassee(racine, id, retour, o = {}) {
         h(
           'section.entete-act',
           { class: classeAct(act) },
-          h(
-            'span.ligne-titre',
-            lettreAct(act),
-            h('b.lib', `${nomAct(act)}${falaise ? ` · ${T.falaise.falaise.toLowerCase()}` : ''}`)
-          ),
+          h('span.ligne-titre', lettreAct(act), h('b.lib', `${nomAct(act)}${falaise ? ` · ${T.falaise.falaise.toLowerCase()}` : ''}`)),
           h(
             'span.petit',
             [
@@ -298,9 +230,10 @@ export function seancePassee(racine, id, retour, o = {}) {
           h(
             'span.petit',
             [
-              hm(r.duree),
+              T.dureeTexte(Math.floor(r.duree / 60_000)),
+              grimpe && r.passages ? T.bilan.reussiSur(r.ok, r.passages) : '',
+              grimpe && r.meilleure ? T.bilan.meilleureA(r.meilleure.eq) : '',
               ...detailsSeance(s, activiteDe(act)),
-              lire(s, 'effort', 0) ? J.effortSur10(Number(lire(s, 'effort', 0))) : '',
               lire(s, 'etoile', false) ? `★ ${J.momentFort}` : ''
             ]
               .filter(Boolean)
@@ -308,19 +241,10 @@ export function seancePassee(racine, id, retour, o = {}) {
           )
         ),
         act === 'tests' && carteResultats(id),
+        carteCommentCetait(s, douleurs, ici, () => ecrans.ecranBilan(racine, id, ici)),
         // En bref
         (act === 'maison' || coffre.liste('suspension').some(e => lire(e, 'seance', '') === id)) &&
           carteDoigts(racine, s, ici, affiche('doigts')),
-        grimpe &&
-          h(
-            'section.carte',
-            h('h2', J.enBref),
-            h(
-              'div.chiffres-bref',
-              chiffre(`${r.ok}/${r.passages}`, T.bilan.reussisEssayes),
-              chiffre(r.meilleure?.eq ?? '—', falaise && act === 'voie' ? T.falaise.meilleure : J.coteMax)
-            )
-          ),
         cartePrevuFait(s),
         carteForce(s, ici),
         falaise &&
@@ -337,7 +261,7 @@ export function seancePassee(racine, id, retour, o = {}) {
             'section.carte.liste-essais',
             h(
               'div.ligne-titre-carte',
-              h('b', J.passages),
+              h('b', r.passages ? `${J.passages} · ${T.plan.surN(r.ok, r.passages)}` : J.passages),
               h('button.btn.ajout.petit-btn', { 'data-nom': 'en-gros', on: { click: () => panneauEnGros(s, ici) } }, T.enGros.titre),
               salle && h('button.btn.ajout.petit-btn', { 'aria-label': J.plusPassage, on: { click: passageOublie } }, '+')
             ),
@@ -353,7 +277,7 @@ export function seancePassee(racine, id, retour, o = {}) {
                     const res = String(lire(p, 'resultat', ''));
                     return h(
                       'button.ligne',
-                      { on: { click: () => modifierPassage(p) } },
+                      { on: { click: () => pageEssai(p.id, ici) } },
                       h(
                         'span.mini',
                         { class: priseConfondue(c.fond), style: `background:${c.fond};color:${c.encre}` },
@@ -370,7 +294,8 @@ export function seancePassee(racine, id, retour, o = {}) {
                         'span.marque-ligne',
                         { class: res === 'ok' ? 'ok' : res === 'echec' ? 'echec' : 'sec' },
                         res === 'ok' ? '✓' : res === 'sec' ? 's' : '✗'
-                      )
+                      ),
+                      h('span.fleche', { 'aria-hidden': 'true' }, '›')
                     );
                   })
               : gros.length
@@ -383,41 +308,65 @@ export function seancePassee(racine, id, retour, o = {}) {
                 h('span.lib', T.enGros.titre, h('span.petit', gros.map(l => `${l.cote} : ${l.ok}/${l.essais}`).join(' · '))),
                 h('span.fleche', { 'aria-hidden': 'true' }, '›')
               )
-          ),
-        h(
-          'section.carte',
-          { style: 'gap:4px' },
-          h(
-            'div.ligne-titre-carte',
-            h('b', douleurs.length ? T.seance.douleur : J.aucuneDouleur),
-            h(
-              'button.btn.ajout.petit-btn',
-              {
-                'aria-label': J.plusDouleur,
-                on: { click: () => panneauDouleur(id, ici, Number(lire(s, 'fin', 0)) || Number(lire(s, 'debut', 0))) }
-              },
-              '+'
-            )
-          ),
-          ...douleurs.map(d => h('span', { style: 'font-size:calc(15px*var(--t))' }, `${zoneCote(d)} : ${lire(d, 'intensite', 0)}/10`))
-        ),
-        h(
-          'button.carte-lien',
-          { on: { click: () => ecrans.ecranBilan(racine, id, ici) } },
-          h(
-            'span.corps',
-            { style: 'gap:4px' },
-            h('b', J.bilan),
-            lire(s, 'prochaineFois', '') &&
-              h('span', { style: 'font-size:calc(15px*var(--t))' }, h('span.petit', J.prochaine), String(lire(s, 'prochaineFois', ''))),
-            lire(s, 'appris', '') &&
-              h('span', { style: 'font-size:calc(15px*var(--t))' }, h('span.petit', J.appris), String(lire(s, 'appris', ''))),
-            !lire(s, 'bilanFait', false) && h('span.petit', { style: 'font-weight:700;color:var(--action-texte)' }, J.aCompleter)
-          ),
-          h('span.fleche', { 'aria-hidden': 'true' }, '›')
-        )
+          )
       )
     )
   );
   if (o.ajout) passageOublie();
+}
+
+/**
+ * « Comment c'était » (1.16, N37) : effort, forme et douleur à leur couleur, ce que j'ai appris, la prochaine fois. Chaque case se
+ * touche pour changer.
+ * @param {Element} s @param {Element[]} douleurs @param {() => void} ici @param {() => void} bilan
+ */
+function carteCommentCetait(s, douleurs, ici, bilan) {
+  const B = T.bilan,
+    effort = Number(lire(s, 'effort', 0)),
+    debut = Number(lire(s, 'debut', 0)),
+    cle = cleDuJour(debut),
+    f = formeDu(cle),
+    mal = Math.max(0, ...douleurs.map(d => Number(lire(d, 'intensite', 0))));
+  const une = (
+    /** @type {string} */ nom,
+    /** @type {string} */ titre,
+    /** @type {string} */ val,
+    /** @type {Record<string, string>} */ a,
+    /** @type {() => void} */ toucher
+  ) => h('button.case-corps', { 'data-nom': nom, ...a, on: { click: toucher } }, h('span', titre), h('b', val));
+  const mot = (/** @type {string} */ nom, /** @type {string} */ titre, /** @type {string} */ t) =>
+    t && h('div.apercu-regle', { 'data-nom': nom }, h('b', titre), h('span.texte-libre', t));
+  return h(
+    'section.carte',
+    { 'data-nom': 'comment-cetait' },
+    h('h2', B.commentCetait),
+    h(
+      'div.trois-cases',
+      une(
+        'fiche-effort',
+        B.effortMot,
+        effort ? J.surDixLong(effort) : '+',
+        effort ? { style: `background:${EFFORT[effort - 1]};color:${encreEffort(effort)}` } : {},
+        bilan
+      ),
+      une(
+        'fiche-forme',
+        T.jour.forme,
+        f ? T.jour.formes[/** @type {'1'} */ (String(f))] : '+',
+        f ? { class: 'pleine', style: `background:${FORME[f - 1].fond}` } : {},
+        () => panneauForme(cle, ici)
+      ),
+      une(
+        'fiche-douleur',
+        T.jour.douleur,
+        douleurs.length ? T.jour.surDix(mal) : String(lire(s, 'douleurDepart', '')) === 'aucune' ? T.jour.aucuneMaj : '+',
+        douleurs.length ? { class: 'mal' } : {},
+        () => panneauDouleur(s.id, ici, Number(lire(s, 'fin', 0)) || debut)
+      )
+    ),
+    douleurs.length > 0 && h('span', douleurs.map(d => `${zoneCote(d)} : ${T.jour.surDix(Number(lire(d, 'intensite', 0)))}`).join(' · ')),
+    mot('fiche-appris', B.appris, String(lire(s, 'appris', ''))),
+    mot('fiche-prochaine', B.prochaineFois, String(lire(s, 'prochaineFois', ''))),
+    h('button.btn', { 'data-nom': 'modifier-bilan', on: { click: bilan } }, lire(s, 'bilanFait', false) ? B.modifier : B.ecrire)
+  );
 }
