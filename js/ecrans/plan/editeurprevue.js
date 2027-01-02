@@ -17,7 +17,7 @@ import { choisirCoach } from '../cycle/choixcoach.js';
 import { partirDe, texteEnParties } from '../cycle/partirde.js';
 import { zoneParties } from '../cycle/zoneparties.js';
 import { mesSites } from '../lieux/falaisecommun.js';
-import { disciplinesDe } from '../lieux/sallecommun.js';
+import { disciplinesDe, sallesEnService } from '../lieux/sallecommun.js';
 import { choisirExercice } from '../outils/choisirexercice.js';
 
 /** @typedef {import('../../noyau/modele.js').Element} Element */
@@ -59,7 +59,7 @@ export function editeurPrevue(racine, retour, o = {}) {
   const zone = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
   const dessiner = () => {
     const salles = [
-      ...coffre.liste('salle').filter(s => disciplinesDe(s).includes(/** @type {any} */ (etat.activite))),
+      ...sallesEnService(p ? String(lire(p, 'salle', '')) : '').filter(s => disciplinesDe(s).includes(/** @type {any} */ (etat.activite))),
       ...(['bloc', 'voie'].includes(etat.activite) ? mesSites() : [])
     ];
     const coach = coffre.trouver(etat.coach);

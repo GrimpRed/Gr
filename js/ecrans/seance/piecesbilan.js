@@ -13,7 +13,7 @@ import { lettreAct } from '../commun/activite.js';
 import { h, message, panneau, picto, PICTOS } from '../commun/dom.js';
 import { activitesProposees, mesSeances, nomAct } from '../commun/mesdonnees.js';
 import { couleurDe, court, nomDuBloc } from '../commun/tuile.js';
-import { disciplinesDe } from '../lieux/sallecommun.js';
+import { disciplinesDe, sallesEnService } from '../lieux/sallecommun.js';
 import { ecrans } from '../registre.js';
 import { assurageDe } from './assurage.js';
 import { boutonNouveau, peutEtreNouveau } from './nouveau.js';
@@ -129,7 +129,7 @@ export const changerActivite = O => {
                         ? undefined // ses passages ont leurs cotes : l'app ne devine pas le lieu
                         : dernier
                           ? coffre.trouver(String(lire(dernier, 'salle', '')))
-                          : coffre.liste('salle').find(convient);
+                          : sallesEnService().find(convient);
                   const dehors = lieu?.type === 'site';
                   await changer(/** @type {Element} */ (coffre.trouver(O.id)), {
                     activite: a.cle,

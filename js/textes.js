@@ -443,7 +443,6 @@ export const T = {
     dansSemaines: (/** @type {number} */ n) => (n < 1 ? 'Bientôt' : n === 1 ? 'La semaine prochaine' : `Dans ${n} semaines`),
     seancesPrevues: 'séances prévues',
     parSemaine: 'par semaine',
-    feuxAAllumer: (/** @type {number} */ n) => (n > 1 ? 'feux à allumer' : 'feu à allumer'),
     semainesDe: (/** @type {string} */ c) => `Semaines · ${c}`,
     autresCycles: 'Autres cycles',
     du: (/** @type {string} */ a, /** @type {string} */ b) => `${a} → ${b}`,
@@ -465,7 +464,7 @@ export const T = {
     fichierAide: 'un programme ou un modèle envoyé par fichier',
     modele: "Partir d'un modèle",
     modeleAide: "les tiens et ceux de l'app",
-    seule: 'Une séance seule',
+    seule: 'Prévoir une séance',
     seuleAide: 'un jour, une activité, des étapes · source au choix',
     tests: 'Une journée de tests',
     testsAide: 'ta batterie, guidée test par test',
@@ -616,11 +615,12 @@ export const T = {
     sansNom: 'Cycle sans nom',
     // fiche du cycle
     fiche: 'Fiche du cycle',
-    etapeX: (/** @type {number} */ n) => `étape ${n}`,
     sonTexte: 'Son texte, tel quel',
     joursLigne: (/** @type {string} */ t) => t || 'aucun jour choisi',
     seancesLigne: (/** @type {number} */ p, /** @type {number} */ t, /** @type {number} */ f) =>
       `${p} par semaine · ${t} en tout · ${f} faite${f > 1 ? 's' : ''}`,
+    feuVert: 'vert',
+    feuPasVert: 'pas encore vert',
     feuxLigne: (/** @type {number} */ n, /** @type {number} */ v) =>
       n ? `${n} critère${n > 1 ? 's' : ''} · ${v} vert${v > 1 ? 's' : ''}` : 'aucun',
     gerer: 'Gérer ce cycle',
@@ -667,7 +667,7 @@ export const T = {
     momentAide: 'facultatif',
     moments: { matin: 'Matin', apresmidi: 'Après-midi', soir: 'Soir' },
     titre: 'Séance prévue',
-    nouvelle: 'Une séance seule',
+    nouvelle: 'Prévoir une séance',
     modifierTitre: 'Modifier la séance prévue',
     jour: 'Jour',
     activite: 'Activité',
@@ -817,7 +817,10 @@ export const T = {
     quelJour: 'Quel jour ?',
     ouvrirJour: 'Ouvrir ce jour',
     episodeAide: "début, zone, avis d'un professionnel",
-    ajouterAide: 'Une entrée peut se relier à un objectif, une qualité ou un exercice, et se marquer ★.',
+    prevoirAide: 'un jour à venir, sans cycle',
+    ecrireNote: 'Écrire une note',
+    effortCourt: 'Effort',
+    effortLegende: 'du plus facile au plus dur',
     videTitre: 'Rien cette semaine',
     videPeriode: 'Rien sur cette période',
     vide: "Ce que tu fais et vis s'écrit ici, jour par jour.",
@@ -1135,8 +1138,7 @@ export const T = {
   // 1.7 (R46, toile page 33) : Data, avec ses pages Évolution, Cap et Corps
   data: {
     titre: 'Progrès',
-    vuesTitre: 'Pages de Progrès',
-    vues: { evolution: 'Évolution', bilans: 'Bilans' },
+    voir: { moment: 'En ce moment', saison: 'Une saison', carriere: 'Toute ma carrière' },
     completer: 'Compléter mes infos',
     periodes: { '4s': '4 sem.', '3m': '3 mois', '1a': '1 an', tout: 'Tout' },
     voirPeriodes: { '4s': '4 semaines', '3m': '3 derniers mois', '1a': '1 an', tout: 'Toute ma carrière', choisir: 'Choisir les dates…' },
@@ -1387,12 +1389,18 @@ export const T = {
     tempsSem: 'par semaine',
     reussite: { bloc: 'de réussite en bloc', voie: 'de réussite en voie', falaise: 'de réussite en falaise' },
     chargeSem: 'de charge par semaine',
-    points: (/** @type {number} */ n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)} point${Math.abs(n) > 1 ? 's' : ''}`,
+    chargeMot: 'de charge',
+    // 1.17 (N41) : des mots, plus un nombre sans repère
+    dhabitude: (/** @type {string} */ v) => `${v} d'habitude`,
+    pareil: "comme d'habitude",
+    plusQue: (/** @type {number} */ p) => `${Math.abs(p) < 30 ? 'un peu ' : ''}${p > 0 ? 'plus' : 'moins'} que d'habitude`,
+    pointsDePlus: (/** @type {number} */ n) => `${Math.abs(n)} point${Math.abs(n) > 1 ? 's' : ''} de ${n > 0 ? 'plus' : 'moins'}`,
+    chargeDit: 'Charge = durée × effort.',
     compare: {
-      '4s': "Comparé aux 4 semaines d'avant.",
-      '3m': "Comparé aux 3 mois d'avant.",
-      '1a': "Comparé à l'année d'avant.",
-      choisir: 'Comparé à la période de même durée juste avant.',
+      '4s': "D'habitude = les 4 semaines d'avant.",
+      '3m': "D'habitude = les 3 mois d'avant.",
+      '1a': "D'habitude = l'année d'avant.",
+      choisir: "D'habitude = la période de même durée, juste avant.",
       tout: ''
     },
     sansAvant: 'Rien à quoi comparer : ton carnet commence pendant cette période, ou juste avant.',
@@ -1866,7 +1874,7 @@ export const T = {
       titre: 'Fin du cycle',
       rappel: (/** @type {string} */ n) => `Fin du cycle : ${n}`,
       rappelAide: "ce qui s'est passé, et ce que tu choisis pour la suite",
-      rappelVerts: 'tous les feux sont verts : à toi de choisir la suite',
+      rappelVerts: 'ta règle est tenue : à toi de choisir la suite',
       passe: "Ce qui s'est passé",
       faites: 'Séances faites',
       sur: (/** @type {number} */ a, /** @type {number} */ b) => `${a} sur ${b}`,
@@ -1885,6 +1893,7 @@ export const T = {
       raisons: {
         fatigue: "Ta forme dit une fatigue importante : une semaine de repos d'abord.",
         verts: 'Tous les feux sont verts.',
+        regle: 'Ta règle est tenue.',
         presque: "Il ne manque qu'un feu vert, et ta forme est bonne.",
         suivi: 'Tu as bien suivi ce cycle.'
       },
@@ -1937,7 +1946,7 @@ export const T = {
       conseils: ['Conseils sur la semaine', "dans Ma journée, quand tu en fais nettement plus que d'habitude"],
       recos: ['Recommandations', 'éteintes, les constats restent, sans proposition'],
       lundi: ['Semaine passée', 'dans Ma journée, en début de semaine'],
-      stats: ['Stats', 'dans Progrès › Évolution'],
+      stats: ['Stats', 'dans Progrès, « En ce moment »'],
       coachs: ['Coachs', "dans Profil, le programme d'un coach dans Plan"]
     },
     activites: (/** @type {number} */ a, /** @type {number} */ m) =>
@@ -2490,11 +2499,16 @@ export const T = {
     videAide: "Une journée de tests au début et à la fin d'un cycle suffit pour voir ce qui change."
   },
   batterie: {
-    titre: 'Batterie de tests',
-    amoi: 'à moi',
-    change: 'modifié',
+    titre: 'Mes tests',
+    derniere: (/** @type {string} */ d) => `Dernière journée de tests : ${d}. L'écart est compté depuis la première.`,
+    jamais: 'Coche les tests qui te servent, puis fais-les : ta progression se lira ici.',
+    faire: 'Faire mes tests…',
+    pasChoisi: 'pas choisi',
+    pasFait: 'pas encore fait',
     plus: 'plus = mieux',
     moins: 'moins = mieux',
+    amoi: 'à moi',
+    change: 'modifié',
     technique: 'Technique et mental',
     auto: 'Auto-évaluation',
     autoAide: "1 à 5 · lecture, pieds, chute, gestion de l'échec",
@@ -2950,12 +2964,14 @@ export const T = {
     choisis: (/** @type {number} */ n) => `${n} choisi${n > 1 ? 's' : ''}`,
     lieux: 'Mes lieux',
     plusLieu: '+ Ajouter un lieu',
-    ajouterLieu: 'Ajouter un lieu',
+    ajouterLieu: "Qu'est-ce que tu ajoutes ?",
     aucunLieu: 'Ajoute ta salle : ses cotes, ses secteurs, ses blocs.',
     uneSalle: 'Une salle',
-    uneSalleAide: 'blocs, voies, cotes de la salle',
+    uneSalleAide: 'ses blocs, ses voies, ses cotes',
     uneFalaise: 'Une falaise',
-    uneFalaiseAide: 'secteurs, voies et blocs',
+    uneFalaiseAide: 'ses secteurs et ses voies',
+    unFichier: 'Un fichier reçu',
+    unFichierAide: "une salle ou un topo qu'on t'a envoyé",
     monJourSous: 'nuit, forme, douleur, et ce que tu ajoutes',
     reglages: 'Réglages',
     reglagesApp: 'Apparence, séance, code',
@@ -3264,8 +3280,28 @@ export const T = {
     combienFac: 'Combien de facultatifs',
     vers: (/** @type {string} */ d) => `Vers le ${d}, ils disent si tu passes au cycle suivant.`,
     proposerFeux: 'Me proposer des feux',
+    // 1.17 (R94) : les feux verts, mis en avant
     regleTenue: 'règle tenue',
-    reglePas: 'règle pas encore tenue',
+    dejaVerts: 'Déjà verts',
+    aCocher: 'à cocher toi-même',
+    coche: 'coché par toi',
+    encoreN: (/** @type {number} */ n) => `encore ${n}`,
+    encoreTaux: (/** @type {number} */ p, /** @type {number} */ t) => `${p} % de réussite, il en faut ${t}`,
+    allumeLe: (/** @type {string} */ d) => `allumé le ${d}`,
+    encoreFeux: (/** @type {number} */ n, /** @type {boolean} */ regle) =>
+      `Encore ${n} ${n > 1 ? 'feux' : 'feu'}${regle ? ', et ta règle est tenue.' : ' à allumer.'}`,
+    aAllumer: (/** @type {number} */ n) => `${n} ${n > 1 ? 'feux' : 'feu'} à allumer pendant ce cycle.`,
+    regleTenuePhrase: 'Ta règle est tenue : à toi de choisir la suite.',
+    tousVertsPhrase: 'Tous tes feux sont verts : à toi de choisir la suite.',
+    choisirSuite: 'Choisir la suite',
+    feuxMot: 'Feux',
+    plusProche: 'Le plus proche : ',
+    encoreGrimpes: (/** @type {number} */ n, /** @type {string} */ d, /** @type {string} */ cote) =>
+      `encore ${n} ${d === 'voie' ? 'voie' : 'bloc'}${n > 1 ? 's' : ''} en ${cote}`,
+    encoreSeances: (/** @type {number} */ n) => `encore ${n} séance${n > 1 ? 's' : ''}`,
+    dePlus: (/** @type {number} */ n) => `+ ${n} avec cette séance`,
+    vientDeSAllumer: "vient de s'allumer",
+    feuxDits: (/** @type {number} */ v, /** @type {number} */ n) => `${v} feu${v > 1 ? 'x' : ''} vert${v > 1 ? 's' : ''} sur ${n}`,
     compteDepuis: 'On compte depuis',
     debutCycle: 'Le début du cycle',
     debutCycleAide: 'conseillé',
@@ -3461,7 +3497,7 @@ export const T = {
           "3. Ce qui me freine : une ou deux choses. C'est ton thème ; le reste s'entretient.",
           '4. Ma semaine : un jour de repos à côté de la séance dure. Compte aussi ton travail et ton sommeil. « Me proposer une semaine » en montre une, avec ses raisons.',
           '5. Le dosage : monte un peu chaque semaine, puis allège la dernière.',
-          '6. Les feux verts : écris avant de commencer ce qui te fera passer à la suite. Ajoute toujours la douleur.',
+          "6. Les feux verts : écris avant de commencer ce qui te fera passer à la suite. Ajoute toujours la douleur. Ils se suivent ensuite dans Plan › Cycles, dans Ma journée et au bilan ; quand ta règle est tenue, l'app te propose de choisir la suite, jamais à ta place.",
           "Avant de créer, vérifie : un seul thème, deux au plus ; un jour de repos à côté de la séance dure ; une semaine légère à la fin ; au moins un feu vert compté par l'app ; des jours que tu peux tenir, même une semaine chargée.",
           "L'app propose avec des règles simples et ce que tu as noté. Elle ne sait pas ce que tu peux faire : tout se change, et une douleur se montre à un professionnel.",
           "Plusieurs grands rendez-vous dans l'année ? Donne à chaque date son importance : grand rendez-vous, important ou pour le plaisir. « Construire la saison » se construit autour de chaque grand rendez-vous, avec une semaine allégée juste avant."
@@ -3510,7 +3546,7 @@ export const T = {
       [
         'Progrès et Corps',
         [
-          'Progrès a deux pages. Évolution : ton niveau, ce qui a changé, ta régularité, ce qui est à travailler, tes projets, tes tests. Bilans : une saison ou toute ta carrière.',
+          'Progrès est une seule page, et « Voir » dit ce que tu regardes. « En ce moment » : ton niveau, ce qui a changé, ta régularité, ce qui est à travailler, tes projets, tes tests. « Une saison » et « Toute ma carrière » : tes bilans.',
           '« Ce qui a changé » compare deux périodes de même durée. Vert : mieux. Bordeaux : une vraie baisse. Gris : une quantité qui a baissé, ni bien ni mal.',
           "« À surveiller », dans Ma journée, nomme le sujet (douleur, forme, charge…), jamais la partie du corps. Il mène à Profil › Corps : des repères, jamais un diagnostic. « Conseils » mène à ce que l'app propose pour ton entraînement, dans Progrès.",
           "Mes tests, dans Progrès : « Refaire mes tests… » dit d'abord ce qui va se passer, puis tu commences ou tu choisis un autre jour. Ton profil te compare à toi-même. Les tests se choisissent dans Profil › Mes tests.",
@@ -3545,12 +3581,12 @@ export const T = {
       [
         'Les stats',
         [
-          'Progrès › Évolution › « Toutes mes stats » explique ta grimpe sur une période : 4 semaines, 3 mois, 1 an, toute ta carrière, ou « Choisir les dates… » (un cycle, une saison, deux dates). Tout est comparé à la période de même durée juste avant.',
+          'Progrès › « Toutes mes stats » explique ta grimpe sur une période : 4 semaines, 3 mois, 1 an, toute ta carrière, ou « Choisir les dates… » (un cycle, une saison, deux dates). Tout est comparé à la période de même durée juste avant.',
           "D'abord tes séances, ton temps et ta charge, ton plan ; ensuite, au choix, le bloc, la voie ou la falaise : pyramide, intensité, inclinaisons, causes d'échec.",
           "« Mon niveau », dans Progrès, montre ta courbe, tes étapes et ce qu'il manque pour la suite. « Ma règle » y dit ce qu'il faut pour un niveau : une part des blocs en place, un nombre minimum, et depuis quand compter (les dernières semaines, une date, ou le début). Après une longue pause, compter depuis la reprise évite un niveau qui n'est plus le tien. Tu peux aussi demander un taux de réussite sur ce que tu as déjà réussi. La règle change aussi la courbe passée, jamais tes séances. Tu y règles aussi au bout de combien de semaines l'app dit « plateau ».",
           'Le chiffre « réussite » parle de ce que tu choisis plus bas : bloc, voie ou falaise.',
           'Un chiffre en gris dit « pas assez de données » : mieux vaut attendre que conclure trop vite.',
-          "Un an plus tard, compare : la fiche d'un test montre ta valeur à la même période l'an dernier, et Progrès › Bilans met ta saison à côté de la précédente, jusqu'au même jour."
+          "Un an plus tard, compare : la fiche d'un test montre ta valeur à la même période l'an dernier, et Progrès, « Une saison », met ta saison à côté de la précédente, jusqu'au même jour."
         ]
       ],
       [
@@ -3576,7 +3612,7 @@ export const T = {
           "Un mauvais lieu, une mauvaise activité ? Ouvre la séance, « Bilan », puis « Lieu » ou « Changer l'activité ». Sans lieu, l'app ne sait pas lire les cotes et ces passages ne comptent pas.",
           "Une séance oubliée ? Avec des passages notés, elle s'arrête seule après 3 h, à l'heure du dernier. Sans passage (vélo, prépa), l'app te demande à quelle heure elle a fini.",
           'Le bilan se complète quand tu veux : « Plus tard » le garde dans la cloche, en haut de Ma journée.',
-          "Un pan à inclinaison réglable ? Dis-le dans « Modifier la salle ». L'inclinaison se choisit alors en haut de la séance, et le même bloc à deux inclinaisons compte comme deux blocs.",
+          "Un pan à inclinaison réglable ? Dis-le dans « ⋯ », sur la page de la salle. L'inclinaison se choisit alors en haut de la séance, et le même bloc à deux inclinaisons compte comme deux blocs.",
           'Ta séance a une consigne ? Le petit ⓘ, à côté de « Au programme », la rouvre.'
         ]
       ],
@@ -3603,6 +3639,8 @@ export const T = {
         'En falaise',
         [
           "« Mon mur », en haut d'une salle : par cote, un petit carré par bloc, à la couleur de ses prises, vif quand il est réussi. Touche une cote, ou « réussis · essayés · jamais », pour ne voir que ces blocs. « Voir les cotes » les montre toutes.",
+          "« Mettre le mur à jour », sur la page d'une salle : touche les blocs partis, démonte-les d'un coup, puis ajoute les nouveaux. Tes essais et tes réussites restent, et ta part de blocs réussis suit le mur d'aujourd'hui.",
+          "« Cotes » : si tu renommes un niveau ou changes de modèle, tes blocs et tes essais suivent ; l'app montre avant ce qui change, et « Annuler » remet tout. Une salle où tu ne vas plus s'archive dans « ⋯ » : plus proposée, mais rien n'est effacé.",
           "Un site contient des secteurs, avec des voies et des blocs : c'est ton topo. Il s'encode dans Profil › Mes lieux, ou sur place (« Voie sur place » : un nom, une cote). Un topo se partage par fichier, sans tes essais ni ta méthode.",
           'Pour commencer : ▶ › Falaise : le dernier site est proposé, « Changer › » en choisit un autre. Choisis le secteur, touche une voie, puis ✓, sec ou ✗.',
           'Tête ou moulinette ? En tête, tu montes la corde avec toi et tu la passes dans les dégaines : si tu tombes, tu tombes jusque sous la dernière. En moulinette, la corde passe déjà par le haut. Une moulinette réussie est notée, mais ton niveau falaise ne compte que la tête.',
@@ -3641,7 +3679,7 @@ export const T = {
           "Ma journée : aujourd'hui, ta semaine, la séance du jour, et ce que tu as noté. Un jour touché s'ouvre dessous.",
           'Journal : tout ce qui est fait, mois par mois. La liste de période montre le récent, une semaine, un mois, une année ou deux dates.',
           '+ ajoute une séance passée, une compétition, une lecture, une rencontre, un stage, une réflexion ou un épisode de blessure. ⌕ cherche un mot dans tout le Carnet, toutes années comprises.',
-          "« Ce que j'en garde », dans Progrès › Bilans : tes phrases, celles de tes lectures et rencontres comme « Ce que j'ai appris » de tes séances.",
+          "« Ce que j'en garde », dans Progrès, « Une saison » : tes phrases, celles de tes lectures et rencontres comme « Ce que j'ai appris » de tes séances.",
           "Moments forts ★ : l'app repère une nouvelle meilleure cote, ta première voie de falaise en tête, un objectif confirmé, un record à un test, une compétition. Toucher ★ le retire. Tu marques les tiens dans le ⋯ d'une séance ou d'une entrée.",
           "Un jour sans séance ni entrée n'apparaît pas. Sa nuit, sa forme ou une douleur se lisent avec le filtre « Corps », et se notent après coup avec +."
         ]
@@ -3649,7 +3687,7 @@ export const T = {
       [
         'Montrer un bilan',
         [
-          'Progrès › Bilans, ou Progrès › Évolution, « Montrer un bilan » : choisis une période et ce que le bilan contient, puis envoie le PDF à un coach, un kiné ou un médecin.',
+          'Progrès, « Une saison » ou « Toute ma carrière », « Montrer un bilan » : choisis une période et ce que le bilan contient, puis envoie le PDF à un coach, un kiné ou un médecin.',
           "Attention : ce fichier n'est pas chiffré, il est lisible par qui le reçoit. La santé (douleurs, forme, nuit, notes) est éteinte à chaque fois ; les noms de tes partenaires et de tes rencontres n'y sont jamais."
         ]
       ],
@@ -3932,7 +3970,6 @@ export const T = {
     options: "Options de l'entrée",
     relieDansJournal: 'Dans ton journal',
     // résumés
-    voir: { saison: 'Par saison', carriere: 'Toute ma carrière' },
     moisParMois: 'Mois par mois',
     saisonParSaison: 'Saison par saison',
     grandesEtapes: 'Mes grandes étapes',
@@ -4079,11 +4116,11 @@ export const T = {
   salles: {
     ajouterBloc: '+ Ajouter un bloc',
     ajouterVoie: '+ Ajouter une voie',
-    regler: 'Régler la salle',
-    cotesSalle: 'Cotes de la salle',
+    // 1.17 (R90) : chaque ligne ouvre sa page
+    cetteSalle: 'Cette salle',
+    cotes: 'Cotes',
     nSecteurs: (/** @type {number} */ n) => (n ? String(n) : 'aucun'),
     sansResultats: 'un fichier, sans tes résultats',
-    nomCouleur: 'Nom, couleur, archives',
     salle: 'Salle',
     monMur: 'Mon mur',
     reussisSur: (/** @type {number} */ n, /** @type {boolean} */ v) => `réussi${v ? 'e' : ''}s sur ${n}`,
@@ -4091,8 +4128,7 @@ export const T = {
     coteSur: (/** @type {string} */ c, /** @type {number} */ ok, /** @type {number} */ n) => `${c} : ${ok} sur ${n}`,
     toutesLesCotes: (/** @type {number} */ n) => `Voir les ${n} cotes`,
     moinsDeCotes: 'Voir moins',
-    legendeMur: (/** @type {boolean} */ v) =>
-      `un carré = ${v ? 'une voie' : 'un bloc'}, à la couleur de ses prises ; vif = réussi${v ? 'e' : ''}, pâle = pas encore`,
+    legendeMur: 'vif = réussi · pâle = pas encore',
     blocsTitre: 'Blocs',
     voiesTitre: 'Voies',
     montrer: 'Montrer',
@@ -4121,12 +4157,15 @@ export const T = {
     blocCree: 'Bloc créé : le suivant reprend ses réglages.',
     salleRetiree: 'Salle retirée.',
     historiqueGardeCourt: "l'historique des essais est gardé",
-    couleurCarte: 'Couleur de la carte',
     couleurN: (/** @type {number} */ n) => `Couleur ${n}`,
     archiver: 'Archiver la salle',
     desarchiver: 'Ressortir la salle',
-    archivee: 'Salle archivée.',
+    archivee: 'Salle archivée : plus proposée, tout est gardé.',
     desarchivee: 'Salle ressortie.',
+    archiverAide: 'elle ne sera plus proposée ; tout est gardé',
+    desarchiverAide: 'elle sera de nouveau proposée',
+    estArchivee: 'Salle archivée : elle n\'est plus proposée au départ d\'une séance. « ⋯ » la ressort.',
+    archivees: 'Archivées',
     demonterSecteur: 'Démonter tous les blocs de ce secteur',
     demonterSecteurAide: "Ils passent dans « Blocs démontés » ; l'historique de tes essais est gardé.",
     demonterSecteurOui: 'Oui, démonter le secteur',
@@ -4152,6 +4191,63 @@ export const T = {
     fichierRefuse: "Ce fichier n'est pas une salle Gᴿ.",
     fichierPret: 'Fichier de la salle enregistré.',
     nouvelle: 'Nouvelle salle',
+    quoiDedans: "Qu'est-ce qu'on y trouve ?",
+    desBlocs: 'Des blocs',
+    desVoies: 'Des voies',
+    cotesDe: (/** @type {string} */ d) => (d === 'bloc' ? 'Cotes des blocs' : 'Cotes des voies'),
+    modeleCourt: { niveaux: '1 à 9', couleurs: 'Couleurs', fontainebleau: '6A, 6B…', francaise: '6a, 6b…' },
+    exempleModele: (/** @type {string} */ n, /** @type {string} */ eq) =>
+      n === eq ? "Les cotes sont écrites telles quelles sur le mur." : `Comme écrit sur le mur. Par exemple : ${n} ≈ ${eq}. Tu pourras ajuster.`,
+    secteursApres: 'Les secteurs, les couleurs et le reste se règlent ensuite, sur la page de la salle.',
+    nomDeja: 'Une salle porte déjà ce nom. Touche encore une fois pour le garder quand même.',
+    // 1.17 (B55) : les cotes changent, les blocs et les essais suivent
+    nomNiveaux: 'Nom des niveaux',
+    devient: (/** @type {string} */ de, /** @type {string} */ vers, /** @type {string} */ eqDe, /** @type {string} */ eqVers) =>
+      de === vers ? `« ${de} » passe de ${eqDe} à ${eqVers}` : `« ${de} » devient « ${vers} »`,
+    suivent: (/** @type {number} */ b, /** @type {number} */ e, /** @type {string} */ d) => {
+      const quoi = [b && `${b} ${d === 'voie' ? 'voie' : 'bloc'}${b > 1 ? 's' : ''}`, e && `${e} essai${e > 1 ? 's' : ''}`].filter(Boolean);
+      return `${quoi.join(' et ')} sui${b + e > 1 ? 'vent' : 't'}`;
+    },
+    autresCotes: (/** @type {number} */ n) => `et ${n} autre${n > 1 ? 's' : ''} cote${n > 1 ? 's' : ''}`,
+    niveauInchange: 'Seul le nom change, pas la difficulté : ton niveau reste le même.',
+    niveauPeutChanger: 'La difficulté change pour ces cotes : ton niveau peut changer.',
+    cotesChangees: 'Cotes changées.',
+    niveauDouble: 'Deux niveaux ont le même nom.',
+    niveauAucun: 'Il faut au moins un niveau.',
+    changerCotes: 'Changer les cotes',
+    garderCotes: (/** @type {string} */ c) => `Garder ${c}`,
+    devientMot: 'devient',
+    modeleExemple: { niveaux: '1 ≈ facile, 9 ≈ dur', couleurs: 'vert, bleu, jaune…', fontainebleau: '6A, 6A+, 6B…', francaise: '6a, 6a+, 6b…' },
+    // 1.17 (B57, B58)
+    retirerSecteurTitre: (/** @type {string} */ n) => `Retirer le secteur ${n} ?`,
+    ouVontLesBlocs: 'Où vont-ils ?',
+    blocsRestent: (/** @type {number} */ n, /** @type {string} */ d) => {
+      const v = d === 'voie';
+      return n > 1
+        ? `${n} ${v ? 'voies' : 'blocs'} y sont. ${v ? 'Elles' : 'Ils'} restent dans la salle, avec leurs essais.`
+        : `${v ? 'Une voie' : 'Un bloc'} y est. ${v ? 'Elle' : 'Il'} reste dans la salle, avec ses essais.`;
+    },
+    secteurVide: "Rien n'y est rangé.",
+    secteurRetire: 'Secteur retiré.',
+    secteursAide: 'Un secteur regroupe les blocs d\'un même endroit de la salle : plus facile à retrouver en séance.',
+    rienChanger: 'Ne rien changer',
+    plusMontres: (/** @type {number} */ n, /** @type {boolean} */ v) =>
+      `${n} ${v ? 'voie' : 'bloc'}${n > 1 ? 's' : ''} ne ${n > 1 ? 'seront' : 'sera'} plus montré${v ? 'e' : ''}${n > 1 ? 's' : ''}. Rien n'est effacé : ${n > 1 ? (v ? 'elles reviennent' : 'ils reviennent') : v ? 'elle revient' : 'il revient'} si tu les remets.`,
+    onYTrouve: 'On y trouve',
+    couleurCarte: 'Couleur',
+    partagerTitre: 'Partager la salle',
+    // 1.17 (N48)
+    murAJour: 'Mettre le mur à jour',
+    murAJourAide: 'blocs partis, blocs nouveaux',
+    touchePartis: (/** @type {boolean} */ v) => (v ? 'Touche les voies qui ne sont plus sur le mur.' : 'Touche les blocs qui ne sont plus sur le mur.'),
+    toutLeMur: 'Tout le mur',
+    toutEstParti: 'tout est parti ?',
+    partisN: (/** @type {number} */ n, /** @type {boolean} */ v) => `${n} parti${v ? 'e' : ''}${n > 1 ? 's' : ''}`,
+    demonterN: (/** @type {number} */ n) => `Démonter (${n})`,
+    demontesN: (/** @type {number} */ n, /** @type {boolean} */ v) =>
+      `${n} ${v ? 'voie' : 'bloc'}${n > 1 ? 's' : ''} démonté${v ? 'e' : ''}${n > 1 ? 's' : ''}.`,
+    essaisGardes: 'Tes essais et tes réussites sont gardés.',
+    blocsEtVoies: 'Blocs et voies',
     nom: 'Nom de la salle',
     nomManquant: 'Donne un nom à la salle.',
     disciplines: 'Disciplines',
@@ -4203,10 +4299,14 @@ export const T = {
     resumeEssais: (/** @type {number} */ n, /** @type {string} */ ok) => `${n} essai${n > 1 ? 's' : ''}${ok ? ` · réussi le ${ok}` : ''}`,
     projet: 'Projet à retenter',
     projetAide: 'revient en tête de la grille dans cette salle',
-    demonter: 'Démonté (archiver)',
+    demonter: 'Démonter',
+    supprimerBloc: (/** @type {string} */ d) => (d === 'voie' ? 'Supprimer la voie' : 'Supprimer le bloc'),
+    supprimerBlocAide: 'créé par erreur : aucun essai dessus',
+    blocSupprime: (/** @type {string} */ d) => (d === 'voie' ? 'Voie supprimée.' : 'Bloc supprimé.'),
+    blocAEssais: 'Il a des essais : démonte-le, ils restent gardés.',
     remettre: 'Remettre au mur',
     estDemonte: "Démonté : il n'apparaît plus dans la grille. Son historique est gardé.",
-    archive: 'Archivé : historique gardé.',
+    archive: 'Démonté : historique gardé.',
     remis: 'Remis au mur.'
   },
   seance: {

@@ -1,4 +1,4 @@
-// Progrès › Évolution : mon niveau, ce qui a changé, ma régularité, ce qu'il y a à travailler, mes projets, mes tests.
+// Progrès, « En ce moment » : mon niveau, ce qui a changé, ma régularité, ce qu'il y a à travailler, mes projets, mes tests.
 
 import { ecrire, valeurs } from '../../noyau/capacites.js';
 import { date, JOUR } from '../../noyau/dates.js';

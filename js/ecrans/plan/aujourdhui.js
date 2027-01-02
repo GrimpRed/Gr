@@ -16,6 +16,7 @@ import { heureCentree } from '../commun/heure.js';
 import { nomSurUneLigne } from '../commun/moments.js';
 import { carteMonJour } from '../corps/monjour.js';
 import { carteNiveauReprise } from '../data/regleniveau.js';
+import { ligneFeuxDuJour, petiteCarteFeux } from '../cycle/cartefeux.js';
 import { ecrans } from '../registre.js';
 import { deplacer, sauter } from './bougerprevue.js';
 import { carteLundi } from './cartelundi.js';
@@ -50,6 +51,7 @@ export function pageAujourdhui(racine, nav) {
   return [
     carteReprise(racine, nav.revenir), // avant la séance du jour : elle peut l'alléger
     carteDuJour(racine, nav),
+    !seanceEnCours() && !seancesDuJour().length && petiteCarteFeux(nav.programme),
     carteNiveauReprise(nav.revenir),
     !dansLaCarte(point) && point,
     pause > 0 &&
@@ -102,6 +104,13 @@ export function pageAujourdhui(racine, nav) {
   ];
 }
 
+/** Les séances encore prévues aujourd'hui. */
+const seancesDuJour = () => {
+  const auj = minuit(Date.now()),
+    seances = mesSeances();
+  return PL.prevuesEntre(mesPrevues(), auj, plusJours(auj, 1)).filter(p => PL.statut(p, seances) === 'aujourdhui');
+};
+
 /**
  * Aujourd'hui en carte nuit (P1) : la séance en cours ; sinon la séance prévue du jour (source,
  * étapes, ce qu'elle sert, ▶ Commencer, Déplacer · Modifier · Sauter) ; sinon ce qui est fait, ou rien.
@@ -112,7 +121,7 @@ export function carteDuJour(racine, nav) {
   const auj = minuit(maintenant);
   const seances = mesSeances();
   const enCours = seanceEnCours();
-  const prevues = PL.prevuesEntre(mesPrevues(), auj, plusJours(auj, 1)).filter(p => PL.statut(p, seances) === 'aujourdhui');
+  const prevues = seancesDuJour();
   const faitesAuj = seances.filter(s => lire(s, 'fin', 0) && Number(lire(s, 'debut', 0)) >= auj);
   if (enCours) {
     const act = String(lire(enCours, 'activite', 'bloc'));
@@ -138,7 +147,8 @@ export function carteDuJour(racine, nav) {
     const src = sourceDe(p);
     const duree = Number(lire(p, 'duree', 0));
     const planB = String(lire(p, 'planB', ''));
-    const sert = cycle ? String(lire(cycle, 'objectif', '')) : '';
+    const sert = cycle ? String(lire(cycle, 'objectif', '')) : '',
+      feux = ligneFeuxDuJour(cycle, nav.programme);
     // 1.8 (STYLE-FINAL §4) : le nom en grand, où on en est, puis trois chiffres ; le lieu et le reste se lisent dans la fiche
     const sous = ec
       ? [
@@ -168,8 +178,9 @@ export function carteDuJour(racine, nav) {
         (duree > 0 || n > 0) &&
           h('span.trois-chiffres', duree > 0 && chiffre(T.dureeTexte(duree), P.dureeMot), fin && chiffre(heureCentree(fin), P.finPrevue)),
         lignesDuJour(parties, etapes),
-        sert && h('span.sert', h('b', P.sert), ` ${sert}`)
+        !feux && sert && h('span.sert', h('b', P.sert), ` ${sert}`)
       ),
+      feux, // 1.17 (R94) : à la place de « Sert à », qui reste dans Plan
       h(
         'div.lancer-jour.a-deux',
         h(

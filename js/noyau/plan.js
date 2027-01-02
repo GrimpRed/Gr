@@ -460,7 +460,8 @@ export function avancementCritere(c, passages, trouver, maintenant = Date.now(),
  * @param {Trouver} trouver
  * @param {number} [maintenant]
  * @param {DuCycle} [cy] 1.6 : le cycle du feu
- * @returns {{atteint: boolean, texte: string, compte: string}}
+ * @returns {{atteint: boolean, texte: string, compte: string, fait?: number, requis?: number, pct?: number|null}} fait sur requis (1.17) :
+ * pour les feux qui se comptent
  */
 export function etatFeu(f, passages, trouver, maintenant = Date.now(), cy) {
   if (f.type === 'seances') {
@@ -471,7 +472,7 @@ export function etatFeu(f, passages, trouver, maintenant = Date.now(), cy) {
           return (f.quoi === 'grimpe' ? a === 'bloc' || a === 'voie' : a !== 'tests') && statut(p, cy.seances, maintenant) === 'faite';
         }).length
       : 0;
-    return { atteint: n >= f.n, texte: '', compte: `${Math.min(n, f.n)}/${f.n}` };
+    return { atteint: n >= f.n, texte: '', compte: `${Math.min(n, f.n)}/${f.n}`, fait: n, requis: f.n };
   }
   if (f.type === 'douleur') {
     // la dernière partie du cycle, ou les dernières semaines s'il est en cours ; tant que rien n'est commencé, rien n'est vert
@@ -514,7 +515,14 @@ export function etatFeu(f, passages, trouver, maintenant = Date.now(), cy) {
     return { atteint: ok, texte: o ? String(lire(o, 'titre', '')) : '', compte: ok ? '✓' : '' };
   }
   const a = avancementCritere(f, passages, trouver, maintenant, cy?.debut ?? 0);
-  return { atteint: a.atteint, texte: '', compte: `${Math.min(a.blocs, a.requis)}/${a.requis}${a.pct !== null ? ` · ${a.pct} %` : ''}` };
+  return {
+    atteint: a.atteint,
+    texte: '',
+    compte: `${Math.min(a.blocs, a.requis)}/${a.requis}${a.pct !== null ? ` · ${a.pct} %` : ''}`,
+    fait: a.blocs,
+    requis: a.requis,
+    pct: a.pct
+  };
 }
 
 /**

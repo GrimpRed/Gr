@@ -1,4 +1,4 @@
-// Mon niveau (Gᴿ 1.7, R46, toile page 33, Y1 et Y3) : la carte de Progrès › Évolution, et sa fiche : la courbe de toute la carrière,
+// Mon niveau (Gᴿ 1.7, R46, toile page 33, Y1 et Y3) : la carte de Progrès, « En ce moment », et sa fiche : la courbe de toute la carrière,
 // les étapes, et ce qu'il manque pour la suite. La règle du niveau reste celle de l'athlète (Q402).
 
 import { etatObjectif } from '../../noyau/cap.js';

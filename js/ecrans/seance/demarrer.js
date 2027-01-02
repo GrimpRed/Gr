@@ -16,7 +16,7 @@ import { commencerPrevue, panneauCompetition } from '../competition/creer.js';
 import { batterie, boutonsForme, cleDuJour, formeDu, noterJour } from '../corps/jourcommun.js';
 import { nouvelleJourneeTests } from '../data/journeetests.js';
 import { mesSites } from '../lieux/falaisecommun.js';
-import { classeSalle, disciplinesDe } from '../lieux/sallecommun.js';
+import { classeSalle, disciplinesDe, sallesEnService } from '../lieux/sallecommun.js';
 import { nouveauSite } from '../lieux/site.js';
 import { choixAssurage } from './assurage.js';
 import { panneauDouleur } from './douleur.js';
@@ -36,7 +36,7 @@ const X = T.seance;
 export function demarrerSeance(fini, prevueChoisie) {
   const profil = coffre.liste('profil').find(p => p.carnet === monCarnet());
   /** 1.2 : le lieu d'une séance de grimpe est une salle ou un site de falaise. */
-  let salles = [...coffre.liste('salle'), ...(affiche('falaise') ? mesSites() : [])];
+  let salles = [...sallesEnService(), ...(affiche('falaise') ? mesSites() : [])];
   const discipline = String(profil ? lire(profil, 'discipline', 'bloc') : 'bloc');
   const auj = minuit(Date.now());
   const toutes = coffre.liste('seance').filter(s => s.carnet === monCarnet());

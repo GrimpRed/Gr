@@ -15,7 +15,6 @@ import { pageCorps } from '../data/pagecorps.js';
 import { mesLieux } from '../lieux/meslieux.js';
 import { ecrans } from '../registre.js';
 import { derniereErreur } from './aide.js';
-import { ouvrirUnFichier } from './ouvrirfichier.js';
 import { etat as etatSauv, rappelDu, sauvegarder } from './sauvegarde.js';
 
 /** `jour` ramène à Ma journée. @typedef {{revenir: () => void, effacer: () => Promise<void>, jour: () => void}} Nav */
@@ -102,7 +101,7 @@ function carteDonnees(racine, ici, o) {
     h(
       'div.rangee',
       h('button.btn', { class: due ? 'principal' : '', 'data-nom': 'sauver', on: { click: () => sauvegarder(racine, ici) } }, O.sauver),
-      h('button.btn', { 'data-nom': 'ouvrir', on: { click: () => ouvrirUnFichier(racine, ici) } }, O.ouvrirPoints)
+      h('button.btn', { 'data-nom': 'ouvrir', on: { click: () => ecrans.ouvrirUnFichier(racine, ici) } }, O.ouvrirPoints)
     ),
     ligneSigne(SIGNE.fiche, O.mesDonneesEnClair, O.toutEffacerSous, () => ecrans.afficherReglages(racine, o, 'donnees'), { nom: 'effacer' })
   );

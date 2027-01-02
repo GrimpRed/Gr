@@ -1,4 +1,4 @@
-// Progrès › Évolution (Gᴿ 1.7, R46, toile page 33, Y1) : ce qui a changé, ma régularité, à travailler. Aucun DOM ; l'écran écrit
+// Progrès, « En ce moment » (Gᴿ 1.7, R46, toile page 33, Y1) : ce qui a changé, ma régularité, à travailler. Aucun DOM ; l'écran écrit
 // les phrases. Tout vient de noyau/stats.js : on ne compare que deux périodes de même durée, et seulement si le carnet couvre
 // la première.
 

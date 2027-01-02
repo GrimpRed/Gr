@@ -1,4 +1,4 @@
-// Progrès › Bilans : par saison, mois par mois, ou toute la carrière.
+// Progrès, « Une saison » ou « Toute ma carrière » : mois par mois, saison par saison.
 
 import { resumer } from '../../mots/souvenirs.js';
 import { periodeAnPasse } from '../../noyau/anpasse.js';
@@ -14,7 +14,6 @@ import { T } from '../../textes.js';
 import { nomSaison } from '../cap/capcommun.js';
 import { classeAct, majuscule } from '../commun/activite.js';
 import { h, picto, PICTOS } from '../commun/dom.js';
-import { listeVoir } from '../commun/filtres.js';
 import { colonnes } from '../commun/graphes.js';
 import { mesActivites, moisSaison, nomAct, touteLaCarriere } from '../commun/mesdonnees.js';
 import { tailleCotes } from '../commun/moments.js';
@@ -270,7 +269,8 @@ function premierInstant() {
 }
 
 /**
- * La page Bilans de Progrès (1.12). @param {HTMLElement} racine @param {{revenir: () => void, versMois: (premier: number) => void}} nav
+ * Une saison, ou toute la carrière (1.12 ; choisies dans la liste « Voir », 1.17).
+ * @param {HTMLElement} racine @param {{revenir: () => void, versMois: (premier: number) => void}} nav
  * @returns {Array<Node|false|null>}
  */
 export function pageBilans(racine, nav) {
@@ -279,18 +279,9 @@ export function pageBilans(racine, nav) {
     ici = nav.revenir,
     v = vueMemoire;
   if (!ouvert) touteLaCarriere('.ecran[data-onglet="data"]', ici);
-  const voir = listeVoir(
-    'voir-bilans',
-    /** @type {const} */ (['saison', 'carriere']).map(k => ({ k, lib: X.voir[k] })),
-    v.vue,
-    k => {
-      Object.assign(v, { vue: k, tous: false });
-      ici();
-    }
-  );
   const moisDebut = moisSaison();
   if (v.vue === 'saison') {
-    if (!ouvert) return [voir, h('p.aide', { role: 'status' }, T.attente)];
+    if (!ouvert) return [h('p.aide', { role: 'status' }, T.attente)];
     const actuelle = saisonDe(maintenant, moisDebut),
       s = v.saison ? saisonNommee(v.saison, moisDebut) : actuelle,
       prem = premierInstant(),
@@ -304,7 +295,7 @@ export function pageBilans(racine, nav) {
       avant: prem && prem < s.debut ? aller(-1) : null,
       apres: s.nom < actuelle.nom ? aller(1) : null
     });
-    if (M.resumeVide(r)) return [voir, carte, vide(), versBilan(racine, ici, { periode: 'saison', nom: s.nom })];
+    if (M.resumeVide(r)) return [carte, vide(), versBilan(racine, ici, { periode: 'saison', nom: s.nom })];
     /** @type {Array<{k: string, de: number, a: number, r: Resume}>} */
     const mois = [];
     for (let d = new Date(s.debut); d.getTime() < Math.min(s.fin, maintenant); d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
@@ -313,7 +304,6 @@ export function pageBilans(racine, nav) {
     }
     const c = mois.find(x => x.k === v.mois) ?? mois.filter(x => !M.resumeVide(x.r)).at(-1) ?? mois[mois.length - 1];
     return [
-      voir,
       carte,
       carteAnPasse(m, s, r),
       h(
@@ -385,9 +375,9 @@ export function pageBilans(racine, nav) {
           }
         })
         .catch(() => {});
-    if (!l.length) return [voir, h('p.aide', { role: 'status' }, T.attente)];
+    if (!l.length) return [h('p.aide', { role: 'status' }, T.attente)];
   }
-  if (!l.length) return [voir, vide(X.videCarriere)];
+  if (!l.length) return [vide(X.videCarriere)];
   const tout = l.map(([, r]) => r),
     somme = (/** @type {(r: Resume) => number} */ f) => tout.reduce((n, r) => n + f(r), 0),
     moments = tout.flatMap(r => r.moments);
@@ -403,7 +393,6 @@ export function pageBilans(racine, nav) {
   const c = l.find(([n]) => n === v.saisonVue) ?? l[l.length - 1],
     debut = ouvert ? premierInstant() : saisonNommee(l[0][0], moisDebut).debut;
   return [
-    voir,
     cartePeriode(X.depuisDate(moisAnnee(debut)), {
       ...tout[0],
       seances: somme(r => r.seances),

@@ -93,8 +93,9 @@ function unMur(g, etat, cotes, toutes, ici) {
  * @param {(b: Element) => string} etat
  * @param {{filtre?: string, cotes?: string[], toutes?: boolean}} vue
  * @param {(v: {filtre?: string, cotes?: string[], toutes?: boolean}) => void} ici
+ * @param {string} [couleur] la classe de couleur de la salle (1.17, R93)
  */
-export function carteMur(groupes, etat, vue, ici) {
+export function carteMur(groupes, etat, vue, ici, couleur = '') {
   const tous = groupes.flatMap(g => g.blocs);
   if (!tous.length) return null;
   const n = (/** @type {string} */ e) => tous.filter(b => etat(b) === e).length,
@@ -108,10 +109,9 @@ export function carteMur(groupes, etat, vue, ici) {
       deux && h('b.titre-mur', g.d === 'bloc' ? S.blocsTitre : S.voiesTitre),
       ...unMur(g, etat, vue.cotes ?? [], !!vue.toutes, ici)
     ]),
-    h('p.petit.legende-mur', S.legendeMur(voie)),
     h(
       'div.trois-etats',
-      { role: 'group', 'aria-label': S.enBref },
+      { class: couleur, role: 'group', 'aria-label': S.enBref },
       .../** @type {const} */ ([
         ['ok', '✓ ', S.reussisCourt],
         ['essaye', '✗ ', S.essayesCourt],
@@ -124,6 +124,7 @@ export function carteMur(groupes, etat, vue, ici) {
           h('span', `${signe}${lib.toLowerCase()}`)
         )
       )
-    )
+    ),
+    h('p.petit.legende-mur', S.legendeMur)
   );
 }

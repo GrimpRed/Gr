@@ -15,6 +15,7 @@ import { nomCompetition } from '../competition/compcommun.js';
 import { cleDuJour, jourDe, signesDuJour } from '../corps/jourcommun.js';
 import { ecrans } from '../registre.js';
 import { passagesDe } from '../seance/passages.js';
+import { EFFORT, encreEffort } from '../seance/piecesbilan.js';
 import { calendrier, panneauJour } from './calendriercarnet.js';
 import { vue } from './etatcarnet.js';
 import { aDesEntrees, ecritEntre, estForte, lignesDuJour, nLignes } from './lignesjour.js';
@@ -38,6 +39,24 @@ const aDesSignes = x => {
   const j = jourDe(cleDuJour(x.d0));
   return Boolean(x.douleurs.length || (j && (Number(lire(j, 'nuit', 0)) > 0 || Number(lire(j, 'forme', 0)) > 0)));
 };
+
+/** L'effort en couleur, du froid au chaud (1.17, N39) ; le chiffre le dit aussi sans la couleur. @param {number} n */
+const caseEffort = n =>
+  h(
+    'b.case-effort',
+    { 'aria-label': T.bilan.effortN(n), role: 'img', style: `background:${EFFORT[n - 1]};color:${encreEffort(n)}` },
+    String(n)
+  );
+
+/** La légende, une fois, au-dessus de la liste. */
+const legendeEffort = () =>
+  h(
+    'div.legende-effort',
+    { 'data-nom': 'legende-effort' },
+    h('b', C.effortCourt),
+    ...[1, 3, 5, 7, 9].map(caseEffort),
+    h('span', C.effortLegende)
+  );
 
 /** Le temps des séances finies. @param {Element[]} l */
 const temps = l => T.dureeTexte(Math.round(l.reduce((n, s) => n + (lire(s, 'fin', 0) ? duree(s) : 0), 0) / 60_000));
@@ -107,7 +126,8 @@ function lignesBreves(racine, nav, { d0, j, douleurs }) {
       salle = coffre.trouver(String(lire(s, 'salle', ''))),
       dur = resume(s, passagesDe(s.id), coffre.trouver).meilleure?.eq,
       titre = act === 'competition' ? nomCompetition(s) : salle ? String(lire(salle, 'nom', '')) : nomAct(act),
-      fin = lire(s, 'fin', 0) ? hm(duree(s)) : C.enCours;
+      fin = lire(s, 'fin', 0) ? hm(duree(s)) : C.enCours,
+      effort = Number(lire(s, 'effort', 0));
     return {
       d0,
       seance: s,
@@ -115,7 +135,7 @@ function lignesBreves(racine, nav, { d0, j, douleurs }) {
         lettreAct(act),
         titre,
         lignes.ouvrir(s),
-        h('span.droite-bref', dur && h('b', dur), dur ? ` · ${fin}` : fin),
+        h('span.droite-bref', dur && h('b', dur), dur ? ` · ${fin}` : fin, h('span.place-effort', effort > 0 && caseEffort(effort))),
         estForte(s) ? '★' : ''
       )
     };
@@ -177,6 +197,7 @@ function listeContinue(racine, nav, jours, debut) {
   }
   const avant = coffre.liste('seance').some(s => s.carnet === monCarnet() && Number(lire(s, 'debut', 0)) < debut);
   return [
+    ...(lignes.some(x => x.seance && Number(lire(x.seance, 'effort', 0)) > 0) ? [legendeEffort()] : []),
     ...[...parMois].map(([k, l]) => carteBreve(majuscule(k), l)),
     ...(vue.periode === 'recent' && avant
       ? [

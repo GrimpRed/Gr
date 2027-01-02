@@ -12,7 +12,7 @@ import { afficher, h } from '../commun/dom.js';
 import { exemples } from '../commun/exemples.js';
 import { activitesProposees } from '../commun/mesdonnees.js';
 import { mesSites } from '../lieux/falaisecommun.js';
-import { disciplinesDe } from '../lieux/sallecommun.js';
+import { disciplinesDe, sallesEnService } from '../lieux/sallecommun.js';
 import { ecrans } from '../registre.js';
 import { assurageDe, choixAssurage } from '../seance/assurage.js';
 
@@ -28,7 +28,7 @@ export function nouvelleSeancePassee(racine, retour, o = {}) {
   const visibles = activitesProposees().map(a => a.cle);
   const etat2 = {
     activite: visibles.includes('bloc') ? 'bloc' : (visibles[0] ?? 'bloc'),
-    salle: coffre.liste('salle')[0]?.id ?? '',
+    salle: sallesEnService()[0]?.id ?? '',
     assurage: '',
     /** 1.12 (CV1) : la séance prévue qu'elle remplit ; '' : aucune ; undefined : pas répondu */
     prevue: /** @type {string|undefined} */ (undefined)
@@ -56,7 +56,7 @@ export function nouvelleSeancePassee(racine, retour, o = {}) {
     dessiner();
   });
   const dessiner = () => {
-    const sallesOk = [...coffre.liste('salle').filter(x => disciplinesDe(x).includes(/** @type {any} */ (etat2.activite))), ...mesSites()];
+    const sallesOk = [...sallesEnService().filter(x => disciplinesDe(x).includes(/** @type {any} */ (etat2.activite))), ...mesSites()];
     if (!sallesOk.some(x => x.id === etat2.salle)) etat2.salle = sallesOk[0]?.id ?? '';
     const grimpe = etat2.activite === 'bloc' || etat2.activite === 'voie';
     zone.replaceChildren(

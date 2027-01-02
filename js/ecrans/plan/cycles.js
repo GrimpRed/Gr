@@ -4,15 +4,14 @@ import { avancement, cyclesDeSaison, saisonDe } from '../../noyau/cap.js';
 import { date, JOUR, jourMois, lundi, plusJours } from '../../noyau/dates.js';
 import { lire } from '../../noyau/modele.js';
 import * as PL from '../../noyau/plan.js';
-import { changer } from '../../session.js';
 import * as coffre from '../../stockage/coffre.js';
-import { T } from '../../textes.js';
 import { butDeSaison, contexte as contexteCap, nomSaison, titreDe } from '../cap/capcommun.js';
 import { C, lettreAct, nomCycle, nomPhase, P, rondSource, sourceDe, titrePrevue } from '../commun/activite.js';
 import { h, message, panneau, picto, PICTOS } from '../commun/dom.js';
 import { mesBilans, mesCycles, mesSeances, moisSaison, prevuesDu } from '../commun/mesdonnees.js';
 import { un } from '../data/analyse.js';
-import { etatsFeux, texteFeu } from '../cycle/feux.js';
+import { carteFeux, resumeFeux } from '../cycle/cartefeux.js';
+import { etatsFeux } from '../cycle/feux.js';
 import { rouvrir } from '../cycle/fincycle.js';
 import { ecrans } from '../registre.js';
 import { etat } from './etatplan.js';
@@ -187,18 +186,17 @@ export function pageCycles(racine, nav) {
         ...e.phases.map((p, i) => h('span', { class: `${p}${genre === 'encours' && i === e.semaine ? ' actuelle' : ''}` }))
       ),
     sert && h('span.sert', h('b', P.sert), ` ${sert}`),
+    x.feux.length > 0 && resumeFeux(x, avenir),
     !vide &&
       h(
-        'span.stats-bloc',
+        'span.stats-bloc.a-deux',
         ...(avenir
           ? [
               h('span', h('b', String(e.total)), h('span.petit', P.seancesPrevues)),
-              h('span', h('b', un(e.total / Math.max(1, e.semaines))), h('span.petit', P.parSemaine)),
-              h('span', h('b', String(x.feux.length)), h('span.petit', P.feuxAAllumer(x.feux.length)))
+              h('span', h('b', un(e.total / Math.max(1, e.semaines))), h('span.petit', P.parSemaine))
             ]
           : [
               h('span', h('b', `${e.faites} / ${e.total}`), h('span.petit', P.seances)),
-              h('span', h('b', x.feux.length ? `${x.verts} / ${x.feux.length}` : '—'), h('span.petit', P.feux)),
               h('span', h('b', effort), h('span.petit', P.effortMoyen))
             ])
       ),
@@ -241,45 +239,9 @@ export function pageCycles(racine, nav) {
         )
       ),
     ...conseils.filter(y => !couvertes.has(y.lundi)).map(y => y.el),
-    !vide && semaineParSemaine(racine, nav, c, e, ps, seances, conseils),
-    x.feux.length > 0 &&
-      h(
-        'section.carte',
-        { 'data-nom': 'feux', style: 'gap:2px' },
-        h('h2', C.etapes[5], h('span.petit', P.surN(x.verts, x.feux.length))),
-        ...x.feux.map((f, i) => {
-          const y = x.etats[i],
-            sous = [
-              f.type !== 'texte' ? y.compte : '',
-              x.feux.length > 1 && x.regle ? (f.obligatoire ? T.programme.obligatoire : T.programme.facultatif) : ''
-            ]
-              .filter(Boolean)
-              .join(' · ');
-          const dedans = [
-            h('span.feu', { class: y.atteint ? 'vert' : '', 'aria-hidden': 'true' }, y.atteint ? '✓' : ''),
-            h('span.lib', texteFeu(f), sous && h('span.petit', sous))
-          ];
-          return f.type === 'texte'
-            ? h(
-                'button.ligne-feu',
-                {
-                  role: 'switch',
-                  'aria-checked': String(y.atteint),
-                  on: {
-                    click: async () => {
-                      const n = x.feux.map((g, j) => (j === i && g.type === 'texte' ? { ...g, fait: !g.fait } : g));
-                      await changer(coffre.trouver(c.id) ?? c, { feux: n });
-                      ici();
-                    }
-                  }
-                },
-                ...dedans
-              )
-            : h('div.ligne-feu', { 'aria-label': `${texteFeu(f)} : ${sous}${y.atteint ? ' ✓' : ''}`, role: 'group' }, ...dedans);
-        }),
-        x.regle && h('span.petit', { 'data-nom': 'regle-tenue' }, x.tenue ? `✓ ${T.programme.regleTenue}` : T.programme.reglePas)
-      ),
-
+    // 1.17 (R94) : les feux juste sous le cycle, avant ses semaines
+    x.feux.length > 0 && carteFeux(racine, c, x, ici),
+    !vide && semaineParSemaine(racine, nav, c, e, ps, seances, conseils, !x.feux.length),
     autres.length > 0 &&
       h(
         'section.carte',
@@ -382,8 +344,9 @@ function panneauFinis(l, ici) {
  * @param {Element[]} ps
  * @param {Element[]} seances
  * @param {ReturnType<typeof conseilsDesSemaines>} conseils
+ * @param {boolean} deuxieme sans feux, le bandeau violet reste ici (1.17, Q579 : un seul par page)
  */
-function semaineParSemaine(racine, nav, c, e, ps, seances, conseils) {
+function semaineParSemaine(racine, nav, c, e, ps, seances, conseils, deuxieme) {
   const debut = Number(lire(c, 'debut', 0)),
     l0 = lundi(Date.now());
   if (etat.semaineDe !== c.id) {
@@ -503,7 +466,8 @@ function semaineParSemaine(racine, nav, c, e, ps, seances, conseils) {
     );
   dessiner();
   return h(
-    'section.carte.semaine-par-semaine.deuxieme',
+    'section.carte.semaine-par-semaine',
+    { class: deuxieme ? 'deuxieme' : '' },
     h('h2', P.semainesDe(nomCycle(c))),
     zone,
     h('div.legende-points', ...Object.entries(P.legendePoints).map(([k, t]) => h('span', h('i', { class: k }), t)))

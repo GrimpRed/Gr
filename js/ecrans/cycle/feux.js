@@ -30,18 +30,21 @@ export function texteFeu(f) {
   );
 }
 
+/** Ce qu'un feu regarde dans un cycle. @param {Element} c */
+export const duCycle = c => ({
+  debut: Number(lire(c, 'debut', 0)),
+  fin: PL.finCycle(c),
+  prevues: prevuesDu(c),
+  seances: mesSeances(),
+  douleurs: mesDouleurs(),
+  mesures: mesMesures()
+});
+
 /** Où en sont les feux d'un cycle. @param {Element} c */
 export function etatsFeux(c) {
   const ps = mesReussites(),
-    feux = /** @type {Feu[]} */ (lire(c, 'feux', []));
-  const cy = {
-    debut: Number(lire(c, 'debut', 0)),
-    fin: PL.finCycle(c),
-    prevues: prevuesDu(c),
-    seances: mesSeances(),
-    douleurs: mesDouleurs(),
-    mesures: mesMesures()
-  };
+    feux = /** @type {Feu[]} */ (lire(c, 'feux', [])),
+    cy = duCycle(c);
   const etats = feux.map(f => PL.etatFeu(f, ps, coffre.trouver, Date.now(), cy)),
     regle = /** @type {{facultatifs: number}|null} */ (lire(c, 'regle', null));
   return {

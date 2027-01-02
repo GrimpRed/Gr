@@ -39,8 +39,6 @@ export const dates = (de, a) => {
 /** 1290 → « 1 290 ». @param {number} v */
 const milliers = v => String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, '\u00A0');
 
-const signe = (/** @type {number} */ v, /** @type {string} */ t) => (v > 0 ? `+${t}` : v < 0 ? `−${t}` : '=');
-
 const tete = (/** @type {string} */ titre, /** @type {Node|null|false} */ mot, /** @type {Array<string|false|null>} */ aide) =>
   h('div.tete-stat', h('b', titre), mot, info(titre, aide));
 
@@ -64,17 +62,16 @@ export function cartesChiffres(x, de, a, quoi) {
    * @param {string} lib
    * @param {string|false|null} delta
    * @param {boolean} [gris]
+   * @param {boolean} [mieux]
    */
-  const tuile = (nom, v, lib, delta, gris) =>
+  const tuile = (nom, v, lib, delta, gris, mieux) =>
     h(
       'div.tuile-chiffre',
       { 'data-chiffre': nom, class: gris ? 'grise' : '' },
       h('b', v),
       h('span', lib),
-      delta ? h('span.delta', delta) : null
+      delta ? h('span.delta', { class: mieux ? 'mieux' : '' }, mieux ? '▲ ' : '', delta) : null
     );
-  const dS = av ? Math.round(c.parSemaine * 10) / 10 - Math.round(av.parSemaine * 10) / 10 : 0,
-    dT = av ? c.temps - av.temps : 0;
   const reussite = c.essais >= 10,
     dR = av && av.essais >= 10 && reussite ? Math.round(c.reussite * 100) - Math.round(av.reussite * 100) : null;
   const pct = av && av.charge ? Math.round((c.charge / av.charge - 1) * 100) : null,
@@ -83,28 +80,31 @@ export function cartesChiffres(x, de, a, quoi) {
     h(
       'div.tuiles-chiffres',
       { 'data-nom': 'chiffres' },
-      tuile('seances', un(c.parSemaine), S.seancesSem(un(c.parSemaine)), av && signe(Math.round(dS * 10), un(Math.abs(dS)))),
-      tuile('temps', hm(c.temps), S.tempsSem, av && signe(Math.round(dT / 60_000), hm(Math.abs(dT)))),
+      tuile(
+        'seances',
+        un(c.parSemaine),
+        S.seancesSem(un(c.parSemaine)),
+        av && (un(av.parSemaine) === un(c.parSemaine) ? S.pareil : S.dhabitude(un(av.parSemaine)))
+      ),
+      tuile('temps', hm(c.temps), S.tempsSem, av && (hm(av.temps) === hm(c.temps) ? S.pareil : S.dhabitude(hm(av.temps)))),
       tuile(
         'reussite',
         c.essais ? `${Math.round(c.reussite * 100)}\u00A0%` : '—',
         S.reussite[quoi],
-        !reussite ? S.peu : dR === null ? null : dR ? S.points(dR) : '=',
-        !reussite
+        !reussite ? S.peu : dR === null ? null : dR ? S.pointsDePlus(dR) : S.pareil,
+        !reussite,
+        Boolean(dR && dR > 0)
       ),
       tuile(
         'charge',
-        milliers(c.charge),
-        S.chargeSem,
-        estimee
-          ? S.estimee
-          : pct === null
-            ? null
-            : `${signe(pct, `${Math.abs(pct)}\u00A0%`)}, ${S.mots[N.ecart(c.charge, av?.charge ?? 0)]}`,
+        pct === null ? milliers(c.charge) : pct ? `${pct > 0 ? '+' : '−'}\u00A0${Math.abs(pct)}\u00A0%` : '=',
+        pct === null ? S.chargeSem : S.chargeMot,
+        estimee ? S.estimee : pct === null ? null : Math.abs(pct) < 10 ? S.pareil : S.plusQue(pct),
         estimee
       )
     ),
-    etat.sorte !== 'tout' && h('p.petit', { style: 'margin:0', 'data-nom': 'compare' }, av ? S.compare[etat.sorte] : S.sansAvant)
+    etat.sorte !== 'tout' &&
+      h('p.petit', { style: 'margin:0', 'data-nom': 'compare' }, av ? `${S.compare[etat.sorte]} ${S.chargeDit}` : S.sansAvant)
   ];
 }
 

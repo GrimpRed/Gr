@@ -16,7 +16,7 @@ import { panneauDecaler } from '../plan/decaler.js';
 import { ecrans } from '../registre.js';
 import { ecrireBilanCycle } from './bilancycle.js';
 import { JOURS3 } from './jours.js';
-import { etatsFeux } from './feux.js';
+import { etatsFeux, texteFeu } from './feux.js';
 import { rouvrir } from './fincycle.js';
 import { enregistrerModele, partagerProgramme } from './modeles.js';
 
@@ -41,7 +41,7 @@ export function ficheCycle(racine, id, retour) {
   const e = PL.etatCycle(c, ps, seances);
   const genre = PL.genreCycle(c);
   const src = sourceDe(c);
-  const { verts } = etatsFeux(c);
+  const { verts, etats } = etatsFeux(c);
   const fin = PL.finCycle(c);
   const modifier = (/** @type {number} */ n) => ecrans.assistant(racine, ici, { cycle: c, etape: n });
   const section = (/** @type {number} */ n, /** @type {...(Node|string|false|null|undefined)} */ ...corps) =>
@@ -50,7 +50,6 @@ export function ficheCycle(racine, id, retour) {
       h(
         'div.ligne-titre-carte',
         h('b', C.etapes[n]),
-        h('span.petit', C.etapeX(n + 1)),
         h(
           'button.btn.petit-btn.crayon-fiche',
           { 'aria-label': `${T.prevue.modifierTitre.split(' ')[0]} : ${C.etapes[n]}`, on: { click: () => modifier(n) } },
@@ -59,9 +58,15 @@ export function ficheCycle(racine, id, retour) {
       ),
       ...corps
     );
-  const compte = PL.PHASES.map(p => [p, b.phases.filter(x => x === p).length])
-    .filter(([, n]) => Number(n) > 0)
-    .map(([p, n]) => `${nomPhase(String(p))} ${n}`)
+  // 1.17 (N43) : dans l'ordre du cycle, avec leurs semaines : « Base S1-S2 · Construction S3-S4 »
+  const suite = b.phases
+    .reduce((l, p, i) => {
+      const d = l[l.length - 1];
+      if (d && d.p === p) d.a = i + 1;
+      else l.push({ p, de: i + 1, a: i + 1 });
+      return l;
+    }, /** @type {Array<{p: string, de: number, a: number}>} */ ([]))
+    .map(x => `${nomPhase(x.p)} S${x.de}${x.a > x.de ? `-S${x.a}` : ''}`)
     .join(' · ');
   const jours = JOURS3.map((n, j) =>
     (b.jours[String(j)] ?? []).length ? `${n} ${(b.jours[String(j)] ?? []).map(a => nomAct(a).toLowerCase()).join(', ')}` : ''
@@ -166,9 +171,24 @@ export function ficheCycle(racine, id, retour) {
           h('span.petit', { 'data-nom': 'decalage' }, T.decaler.trace(d.semaines, jourMois(d.depuis)))
         ),
         section(2, septJours(acts.map(couleurAct)), h('span.petit', C.joursLigne(jours))),
-        section(3, bandePhases(b.phases, genre === 'encours' ? e.semaine : -1), h('span.petit', compte)),
+        section(3, bandePhases(b.phases, genre === 'encours' ? e.semaine : -1), h('span.petit', suite)),
         section(4, h('span', { style: 'font-size:calc(15px*var(--t))' }, C.seancesLigne(PL.parSemaine(b), e.total, e.faites))),
-        section(5, h('span', { style: 'font-size:calc(15px*var(--t))' }, C.feuxLigne(b.feux.length, verts))),
+        section(
+          5,
+          ...(b.feux.length
+            ? b.feux.map((f, i) =>
+                h(
+                  'span.ligne-sert',
+                  h(
+                    'span.feu.petit-feu',
+                    { class: etats[i].atteint ? 'vert' : '', role: 'img', 'aria-label': etats[i].atteint ? C.feuVert : C.feuPasVert },
+                    etats[i].atteint ? '✓' : ''
+                  ),
+                  h('span.lib', texteFeu(f))
+                )
+              )
+            : [h('span', { style: 'font-size:calc(15px*var(--t))' }, C.feuxLigne(0, 0))])
+        ),
         (genre === 'passe' || lire(c, 'bilan', '') || decisionsDe(c).length > 0) &&
           h(
             'section.carte.section-fiche',

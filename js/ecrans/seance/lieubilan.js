@@ -8,7 +8,7 @@ import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { h, message, panneau } from '../commun/dom.js';
 import { mesSites } from '../lieux/falaisecommun.js';
-import { disciplinesDe, echelleDe } from '../lieux/sallecommun.js';
+import { disciplinesDe, echelleDe, sallesEnService } from '../lieux/sallecommun.js';
 import { ecrans } from '../registre.js';
 import { passagesDe } from './passages.js';
 import { ecrire, ligneFin } from './piecesbilan.js';
@@ -39,7 +39,7 @@ function panneauLieu(O) {
   // une journée de falaise reste en falaise ; une séance de salle, en salle
   const lieux = O.falaise
       ? mesSites()
-      : coffre.liste('salle').filter(x => disciplinesDe(x).includes(/** @type {any} */ (O.act)) || x.id === O.salle?.id),
+      : sallesEnService(O.salle?.id).filter(x => disciplinesDe(x).includes(/** @type {any} */ (O.act)) || x.id === O.salle?.id),
     ps = parLaCote(O.ps),
     disc = (/** @type {Element} */ p) => /** @type {any} */ (String(lire(p, 'discipline', O.act)));
   let choisi = O.salle ?? (lieux.length === 1 ? lieux[0] : undefined);

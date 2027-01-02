@@ -16,7 +16,6 @@ import { phraseSignal, titreSignal } from '../corps/signal.js';
 import { nomPrecis } from '../corps/zones.js';
 import { finsADecider } from '../cycle/fincycle.js';
 import { panneauAbimes } from '../depart/panne.js';
-import { ouvrirUnFichier } from '../outils/ouvrirfichier.js';
 import { etat as etatSauv, rappelDu, sauvegarder } from '../outils/sauvegarde.js';
 import { ecrans } from '../registre.js';
 import { phrases as phrasesReco, propositions } from './recoscommun.js';
@@ -38,7 +37,7 @@ export function rappels(racine, nav) {
     r.push({
       titre: T.abimes.titre(abimes),
       sous: T.abimes.sous,
-      f: () => panneauAbimes(abimes, () => ouvrirUnFichier(racine, nav.revenir))
+      f: () => panneauAbimes(abimes, () => ecrans.ouvrirUnFichier(racine, nav.revenir))
     });
   const importants = signaux().filter(x => x.niveau === 'important');
   const demandees = douleursARedemander(coffre.liste('douleur').filter(x => x.carnet === monCarnet()));

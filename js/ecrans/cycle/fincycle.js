@@ -281,7 +281,7 @@ export function ecranFinCycle(racine, id, retour, etat = { semaines: 1, raison: 
             { 'data-nom': 'proposition' },
             h('span.mot.prop', { style: 'align-self:flex-start' }, T.recos.propositionMot),
             h('b', F.propositions[prop.choix]),
-            h('span.petit', F.raisons[prop.raison])
+            h('span.petit', prop.raison === 'verts' && manque ? F.raisons.regle : F.raisons[prop.raison])
           ),
         h(
           'section.carte',

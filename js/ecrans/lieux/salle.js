@@ -12,13 +12,16 @@ import { afficher, h, ligneSigne, message, panneau, PICTOS } from '../commun/dom
 import { barreFiltres, rienQue } from '../commun/filtres.js';
 import { listeRanger, rangementVoulu } from '../commun/rangement.js';
 import { tuile } from '../commun/tuile.js';
-import { ouvrirSection } from '../commun/tuiles.js';
 import { ecrans } from '../registre.js';
 import { grouper } from '../seance/passages.js';
+import { ecranCotes, echelleEnMots } from './cotessalle.js';
 import { panneauBloc } from './editeurbloc.js';
+import { panneauPartager, panneauSalle } from './modifiersalle.js';
 import { carteMur } from './mur.js';
+import { ecranMurAJour } from './murajour.js';
 import { estProjet } from './projet.js';
 import { blocsDe, classeSalle, disciplinesDe, echelleDe, repereDe, secteursDe } from './sallecommun.js';
+import { ecranSecteurs, nomSecteur } from './secteurssalle.js';
 
 /** @typedef {import('../../noyau/modele.js').Element} Element */
 /** @typedef {import('../../noyau/echelles.js').Discipline} Discipline */
@@ -136,8 +139,9 @@ export function ficheSalle(racine, id, retour, vue = {}) {
   };
   const demontes = tous.filter(b => lire(b, 'archive', false));
 
-  // R8 (0.7.1) : ⋯ et ✎ ouvrent « Modifier la salle » (tout au même endroit)
-  const options = () => ecrans.ecranModifierSalle(racine, id, () => ici({}));
+  // 1.17 (R90) : ⋯ et ✎ = nom, couleur, archiver, retirer ; le reste a sa page
+  const revenir = () => ici({}),
+    options = () => panneauSalle(id, revenir, retour);
   // Q107 : démonter tout un secteur d'un coup (l'historique des essais est gardé)
   const demonterSecteur = () =>
     panneau(S.demonterSecteur, fermer => [
@@ -147,29 +151,38 @@ export function ficheSalle(racine, id, retour, vue = {}) {
         {
           on: {
             click: async () => {
-              await ensemble(async () => {
-                for (const b of tous.filter(x => lire(x, 'secteur', '') === secteur && !lire(x, 'archive', false)))
-                  await changer(b, { archive: true });
-              });
+              const l = tous.filter(x => lire(x, 'secteur', '') === secteur && !lire(x, 'archive', false)),
+                mettre = (/** @type {boolean} */ v) =>
+                  ensemble(async () => {
+                    for (const b of l) await changer(b, { archive: v });
+                  });
+              await mettre(true);
               fermer();
-              message(S.secteurDemonte);
               ici({});
+              message(S.secteurDemonte, {
+                annuler: async () => {
+                  await mettre(false);
+                  ici({});
+                }
+              });
             }
           }
         },
         S.demonterSecteurOui
       )
     ]);
-  const enPlace = tous.filter(b => !lire(b, 'archive', false)),
-    reste = (/** @type {string} */ cle) => () => {
-      ouvrirSection(`salle:${id}:${cle}`);
-      options();
-    };
-  const nomSecteur = (/** @type {Element} */ x) => {
-    const r = repereDe(x),
-      n = String(lire(x, 'nom', ''));
-    return n && n !== r ? `${r} · ${n}` : r;
-  };
+  const enPlace = tous.filter(b => !lire(b, 'archive', false));
+  /** « + » un bloc ou une voie ; les deux boutons quand on montre les deux (1.17). */
+  const plus = (/** @type {Discipline} */ x, principal = true) =>
+    h(
+      'button.btn',
+      {
+        class: principal ? 'principal' : '',
+        'data-nom': principal ? 'plus-bloc' : `plus-${x}`,
+        on: { click: () => panneauBloc({ salle, discipline: x, secteur }, () => ici({})) }
+      },
+      x === 'bloc' ? S.ajouterBloc : S.ajouterVoie
+    );
   const ordre = listeRanger(rangement, () => ici({ secteur: '' })),
     combien = (/** @type {string} */ k) => enPlace.filter(FILTRES[k]).length;
   // R10 (0.7.1, Q172 B) : bandeau de l'app sans répéter le nom ; carte à la couleur de la salle avec le graphe
@@ -186,8 +199,9 @@ export function ficheSalle(racine, id, retour, vue = {}) {
       ),
       h(
         'div.contenu',
+        lire(salle, 'archive', false) && h('p.aide', { style: 'margin:0' }, S.estArchivee),
         // 1.11 (RS35) : « Mon mur », la salle en bref
-        carteMur(groupes, etatDe, vue, ici) ??
+        carteMur(groupes, etatDe, vue, ici, classeSalle(salle)) ??
           h(
             'section.entete-salle',
             { class: classeSalle(salle) },
@@ -215,11 +229,6 @@ export function ficheSalle(racine, id, retour, vue = {}) {
                 },
                 x === 'bloc' ? 'Blocs' : 'Voies'
               )
-            ),
-            h(
-              'button',
-              { 'aria-pressed': String(lesDeux), on: { click: () => ici({ discipline: 'deux', secteur: '', cotes: [], filtre: '' }) } },
-              S.lesDeux
             )
           ),
         // 1.11 (RS41) : ce qu'on montre, puis dans quel ordre, ou un seul secteur
@@ -227,14 +236,31 @@ export function ficheSalle(racine, id, retour, vue = {}) {
           barreFiltres({
             aria: S.montrer,
             choix: [
-              { k: '', lib: S.tout, n: enPlace.length },
+              {
+                k: '',
+                lib: S.tout,
+                n: lesDeux ? blocsDe(id).filter(b => discDe(b) === d && !lire(b, 'archive', false)).length : enPlace.length
+              },
+              // 1.17 (Q576) : les deux disciplines ensemble, dans le même choix
+              ...(ds.length > 1
+                ? [
+                    {
+                      k: 'deux',
+                      lib: S.blocsEtVoies,
+                      n: blocsDe(id).filter(b => ds.includes(discDe(b)) && !lire(b, 'archive', false)).length
+                    }
+                  ]
+                : []),
               { k: 'ok', lib: S.reussisCourt, n: combien('ok') },
               { k: 'essaye', lib: S.essayesCourt, n: combien('essaye') },
               { k: 'jamais', lib: S.jamaisTres, n: combien('jamais') },
               { k: 'projets', lib: S.projets, n: combien('projets') }
             ],
-            choisi: vue.filtre ?? '',
-            choisir: k => ici({ filtre: k }),
+            choisi: vue.filtre || (lesDeux ? 'deux' : ''),
+            choisir: k =>
+              k === 'deux'
+                ? ici({ discipline: 'deux', secteur: '', cotes: [], filtre: '' })
+                : ici({ filtre: k, ...(k ? {} : { discipline: d, cotes: [] }) }),
             ranger: lesDeux
               ? null
               : {
@@ -281,11 +307,7 @@ export function ficheSalle(racine, id, retour, vue = {}) {
           : []),
         visibles.length > 0 && !groupe && h('div.grille', ...visibles.map(tuileDe)),
         visibles.length === 0 && h('p.petit', d === 'bloc' ? S.aucunBloc : S.aucuneVoie),
-        h(
-          'button.btn.principal',
-          { 'data-nom': 'plus-bloc', on: { click: () => panneauBloc({ salle, discipline: d, secteur }, () => ici({})) } },
-          d === 'bloc' ? S.ajouterBloc : S.ajouterVoie
-        ),
+        lesDeux ? h('div.rangee-pleine', plus('bloc', false), plus('voie', false)) : plus(d),
         demontes.length > 0 &&
           h(
             'div.repli',
@@ -301,32 +323,26 @@ export function ficheSalle(racine, id, retour, vue = {}) {
           ),
         h(
           'section.carte',
-          { 'data-nom': 'regler-salle' },
-          h('h2', S.regler),
+          { 'data-nom': 'cette-salle' },
+          h('h2', S.cetteSalle),
           ligneSigne(
-            PICTOS.progres,
-            S.cotesSalle,
-            groupes
-              .map(g =>
-                estCommune(g.echelle)
-                  ? g.d === 'bloc'
-                    ? 'Fontainebleau'
-                    : 'Française'
-                  : `${g.echelle[0]?.n ?? ''} à ${g.echelle[g.echelle.length - 1]?.n ?? ''}`
-              )
-              .join(' · '),
-            reste('echelle'),
-            { nom: 'regler-cotes' }
+            'M20 11a8 8 0 0 0-14-4.500L4 8.500M4 4v4.500h4.500M4 13a8 8 0 0 0 14 4.500l2-2M20 20v-4.500h-4.500',
+            S.murAJour,
+            S.murAJourAide,
+            () => ecranMurAJour(racine, id, revenir, { discipline: d }),
+            { nom: 'mur-a-jour' }
           ),
+          ligneSigne(PICTOS.progres, S.cotes, ds.map(x => echelleEnMots(salle, x)).join(' · '), () => ecranCotes(racine, id, revenir, d), {
+            nom: 'regler-cotes'
+          }),
           ligneSigne(
             'M12 4l9 4.500-9 4.500-9-4.500zM3 12.500l9 4.500 9-4.500M3 16.500l9 4.500 9-4.500',
             S.secteurs,
-            S.nSecteurs(secteursDe(id, d).length),
-            reste(`secteurs:${d}`),
+            secteursDe(id, d).map(nomSecteur).join(', ') || S.aucunSecteur,
+            () => ecranSecteurs(racine, id, revenir, d),
             { nom: 'regler-secteurs' }
           ),
-          ligneSigne('M9 9h11v11H9zM5 15H4V4h11v1', S.partager, S.sansResultats, reste('partage'), { nom: 'regler-partage' }),
-          ligneSigne(PICTOS.outils, S.modifierTitre, S.nomCouleur, reste('salle'), { nom: 'regler-salle' })
+          ligneSigne('M9 9h11v11H9zM5 15H4V4h11v1', S.partager, S.sansResultats, () => panneauPartager(id), { nom: 'regler-partage' })
         )
       )
     )

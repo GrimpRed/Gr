@@ -14,6 +14,22 @@ export const disciplinesDe = salle => lire(salle, 'disciplines', /** @type {Disc
 /** @param {Element} salle @param {Discipline} d @returns {Niveau[]} */
 export const echelleDe = (salle, d) => lire(salle, 'echelles', /** @type {Record<string, Niveau[]>} */ ({}))[d] ?? [];
 
+/**
+ * Les salles qu'on propose (1.17, B54) : pas celles qui sont archivées, sauf celle qui sert déjà.
+ * @param {string} [garder] l'identifiant de la salle en cours
+ */
+export const sallesEnService = (garder = '') => coffre.liste('salle').filter(s => !lire(s, 'archive', false) || s.id === garder);
+
+/** Une autre salle porte-t-elle déjà ce nom (1.17, B60) ? @param {string} nom @param {string} [sauf] */
+export const nomPris = (nom, sauf = '') =>
+  coffre.liste('salle').some(
+    s =>
+      s.id !== sauf &&
+      String(lire(s, 'nom', ''))
+        .trim()
+        .toLowerCase() === nom.trim().toLowerCase()
+  );
+
 /** @param {string} idSalle */
 export const blocsDe = idSalle => coffre.liste('bloc').filter(b => lire(b, 'salle') === idSalle);
 

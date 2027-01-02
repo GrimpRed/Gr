@@ -1,5 +1,6 @@
 // Le branchement des écrans : la liste complète, chargée une fois au démarrage (app.js). Un nouvel écran s'ajoute ici et dans registre.js.
 
+import { ouvrirUnFichier } from './outils/ouvrirfichier.js';
 import { ecranAtteint } from './cap/atteint.js';
 import { construireSaison } from './cap/construiresaison.js';
 import { editeurObjectif } from './cap/editeurobjectif.js';
@@ -41,7 +42,6 @@ import { ficheBloc } from './lieux/bloc.js';
 import { ficheLigne } from './lieux/ficheligne.js';
 import { ecranGrandeVoie } from './lieux/grandevoie.js';
 import { ecranMesLieux } from './lieux/meslieux.js';
-import { ecranModifierSalle } from './lieux/modifiersalle.js';
 import { modifierSite } from './lieux/modifiersite.js';
 import { nouvelleSalle } from './lieux/nouvellesalle.js';
 import { ficheSalle } from './lieux/salle.js';
@@ -112,10 +112,10 @@ brancher({
   ficheLigne,
   ecranGrandeVoie,
   ecranMesLieux,
-  ecranModifierSalle,
   modifierSite,
   nouvelleSalle,
   ficheSalle,
+  ouvrirUnFichier,
   ecranSeanceFalaise,
   ficheSite,
   ecranActivites,

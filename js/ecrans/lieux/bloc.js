@@ -6,7 +6,7 @@ import { INCLINAISONS, teinte } from '../../noyau/echelles.js';
 import { lire } from '../../noyau/modele.js';
 import { angleDe } from '../../noyau/pan.js';
 import { hautDe } from '../../noyau/projet.js';
-import { ajouter, changer, monCarnet } from '../../session.js';
+import { ajouter, changer, monCarnet, supprimer } from '../../session.js';
 import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { afficher, h, message, panneau } from '../commun/dom.js';
@@ -124,7 +124,35 @@ export function ficheBloc(racine, id, retour) {
           },
           h('span.lib', archive ? S.remettre : S.demonter, h('span.petit', S.historiqueGardeCourt)),
           h('span.fleche', { 'aria-hidden': 'true' }, '›')
-        )
+        ),
+        // 1.17 (B59) : créé par erreur, il se supprime ; avec un essai, il se démonte
+        !coffre.liste('passage').some(p => lire(p, 'bloc') === id) &&
+          h(
+            'button.ligne',
+            {
+              'data-nom': 'supprimer-bloc',
+              on: {
+                click: async () => {
+                  fermer();
+                  await coffre.toutOuvrir(); // un essai d'une autre année compte aussi
+                  if (coffre.liste('passage').some(p => lire(p, 'bloc') === id)) {
+                    message(S.blocAEssais);
+                    return;
+                  }
+                  const r = await supprimer([...coffre.liste('projet').filter(p => lire(p, 'bloc') === id), bloc]);
+                  retour();
+                  message(S.blocSupprime(d), {
+                    annuler: async () => {
+                      await r();
+                      retour();
+                    }
+                  });
+                }
+              }
+            },
+            h('span.lib.mal', S.supprimerBloc(d), h('span.petit', S.supprimerBlocAide)),
+            h('span.fleche', { 'aria-hidden': 'true' }, '›')
+          )
       )
     ]);
   const incl = String(lire(bloc, 'inclinaison', ''));

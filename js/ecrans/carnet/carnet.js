@@ -12,7 +12,6 @@ import { panneauCompetition } from '../competition/creer.js';
 import { etat as etatPlan, revenirAujourdhui } from '../plan/etatplan.js';
 import { ecrans } from '../registre.js';
 import { choisirJour } from './calendriercarnet.js';
-import { lettreEntree } from './entrees.js';
 import { vue } from './etatcarnet.js';
 import { ailleurs, pageJournee } from './journee.js';
 import { pageJournal } from './pagejournal.js';
@@ -60,17 +59,10 @@ function panneauAjouter(racine, nav) {
         h('span.lib', lib, h('span.petit', sous)),
         h('span.fleche', { 'aria-hidden': 'true' }, '›')
       );
+    // 1.17 (N40) : ce qui sert le plus d'abord ; les quatre façons d'écrire ensemble, à la fin
     return [
       h(
         'div.lignes',
-        vue.page === 'jour' &&
-          ligneAjout(
-            h('span.ico-ajout', '+'),
-            T.ajouterPlan.seule,
-            T.ajouterPlan.seuleAide,
-            () => ecrans.editeurPrevue(racine, nav.revenir, { jour: etatPlan.jour }),
-            'ajout-prevue'
-          ),
         ligneAjout(
           h('span.lettre-act.vie', { 'aria-hidden': 'true' }, '✓'),
           C.seancePassee,
@@ -78,6 +70,14 @@ function panneauAjouter(racine, nav) {
           () => ecrans.nouvelleSeancePassee(racine, nav.revenir, o),
           'ajout-seance'
         ),
+        vue.page === 'jour' &&
+          ligneAjout(
+            h('span.ico-ajout', '+'),
+            T.ajouterPlan.seule,
+            C.prevoirAide,
+            () => ecrans.editeurPrevue(racine, nav.revenir, { jour: etatPlan.jour }),
+            'ajout-prevue'
+          ),
         ligneAjout(
           h('span.lettre-act.jour', picto(PICTOS.lune, { taille: 15, trait: 2.2 })),
           C.unJour,
@@ -94,9 +94,6 @@ function panneauAjouter(racine, nav) {
               panneauCompetition('apres', o, s => ecrans.ecranTours(racine, s.id, () => ecrans.seancePassee(racine, s.id, nav.revenir))),
             'ajout-competition'
           ),
-        ...(affiche('journal') ? SORTES_ENTREE : []).map(s =>
-          ligneAjout(lettreEntree(s), X.sortes[s], X.sortesAide[s], () => ecrans.editeurEntree(racine, s, nav.revenir, o), `ajout-${s}`)
-        ),
         ligneAjout(
           h('span.lettre-act.douleur', '+'),
           T.sante.ouvrirEpisode,
@@ -105,7 +102,30 @@ function panneauAjouter(racine, nav) {
           'ajout-episode'
         )
       ),
-      h('span.petit', C.ajouterAide)
+      affiche('journal') &&
+        h(
+          'div.groupe',
+          h('span.titre', C.ecrireNote),
+          h(
+            'div.boites',
+            { style: 'grid-template-columns:1fr 1fr' },
+            ...SORTES_ENTREE.map(s =>
+              h(
+                'button.boite',
+                {
+                  'data-nom': `ajout-${s}`,
+                  on: {
+                    click: () => {
+                      fermer();
+                      ecrans.editeurEntree(racine, s, nav.revenir, o);
+                    }
+                  }
+                },
+                X.sortes[s]
+              )
+            )
+          )
+        )
     ];
   });
 }

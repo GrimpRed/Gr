@@ -24,10 +24,6 @@ export const mesLieux = () => ({
 
 /** @param {HTMLElement} racine @param {() => void} ici */
 function ajouterLieu(racine, ici) {
-  if (!affiche('falaise')) {
-    ecrans.nouvelleSalle(racine, ici);
-    return;
-  }
   panneau(O.ajouterLieu, fermer => {
     const puis = (/** @type {() => void} */ f) => () => {
       fermer();
@@ -43,14 +39,20 @@ function ajouterLieu(racine, ici) {
           puis(() => ecrans.nouvelleSalle(racine, ici)),
           { nom: 'plus-salle' }
         ),
+        affiche('falaise') &&
+          ligneSigne(
+            ICO.falaise,
+            O.uneFalaise,
+            O.uneFalaiseAide,
+            puis(() => nouveauSite(s => ecrans.ficheSite(racine, s.id, ici))),
+            { nom: 'plus-site' }
+          ),
         ligneSigne(
-          ICO.falaise,
-          O.uneFalaise,
-          O.uneFalaiseAide,
-          puis(() => nouveauSite(s => ecrans.ficheSite(racine, s.id, ici))),
-          {
-            nom: 'plus-site'
-          }
+          'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
+          O.unFichier,
+          O.unFichierAide,
+          puis(() => ecrans.ouvrirUnFichier(racine, ici)),
+          { nom: 'fichier-recu' }
         )
       )
     ];
@@ -60,7 +62,9 @@ function ajouterLieu(racine, ici) {
 /** @param {HTMLElement} racine @param {() => void} retour */
 export function ecranMesLieux(racine, retour) {
   const ici = () => ecranMesLieux(racine, retour),
-    { salles, sites } = mesLieux(),
+    { salles: toutes, sites } = mesLieux(),
+    salles = toutes.filter(s => !lire(s, 'archive', false)),
+    archivees = toutes.filter(s => lire(s, 'archive', false)),
     vide = !salles.length && !sites.length;
   afficher(
     racine,
@@ -76,7 +80,15 @@ export function ecranMesLieux(racine, retour) {
             ? h('p.petit', { style: 'margin:0' }, O.aucunLieu)
             : h('div.mes-lieux', ...salles.map(s => ligneSalle(racine, s, ici)), ...sites.map(s => ligneSite(racine, s, ici))),
           h('button.btn', { 'data-nom': 'plus-lieu', on: { click: () => ajouterLieu(racine, ici) } }, O.plusLieu)
-        )
+        ),
+        // 1.17 (B54) : une salle archivée n'est plus proposée, mais reste à portée
+        archivees.length > 0 &&
+          h(
+            'section.carte',
+            { 'data-nom': 'archivees' },
+            h('h2', T.salles.archivees),
+            h('div.mes-lieux', ...archivees.map(s => ligneSalle(racine, s, ici)))
+          )
       )
     )
   );

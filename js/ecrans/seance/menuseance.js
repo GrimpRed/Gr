@@ -6,7 +6,7 @@ import { changer, ensemble } from '../../session.js';
 import * as coffre from '../../stockage/coffre.js';
 import { T } from '../../textes.js';
 import { h, panneau } from '../commun/dom.js';
-import { classeSalle, disciplinesDe } from '../lieux/sallecommun.js';
+import { classeSalle, disciplinesDe, sallesEnService } from '../lieux/sallecommun.js';
 import { arreterTic } from './bande.js';
 
 /** @typedef {import('./seance.js').SeanceOuverte} SeanceOuverte */
@@ -120,7 +120,7 @@ export const menuSeance = (/** @type {SeanceOuverte} */ O) =>
             on: {
               click: () => {
                 fermer();
-                const salles = coffre.liste('salle').filter(x => disciplinesDe(x).includes(/** @type {any} */ (O.act)));
+                const salles = sallesEnService(O.salle?.id).filter(x => disciplinesDe(x).includes(/** @type {any} */ (O.act)));
                 panneau(X.salle, f2 => [
                   h(
                     'div.mini-salles.grille-salles',

@@ -6,7 +6,7 @@ import { date } from '../../noyau/dates.js';
 const N = 'http://www.w3.org/2000/svg';
 
 /** @param {string} nom @param {Record<string, string|number>} a */
-function el(nom, a) {
+export function el(nom, a) {
   const e = document.createElementNS(N, nom);
   for (const [k, v] of Object.entries(a)) e.setAttribute(k, String(v));
   return e;

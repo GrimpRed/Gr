@@ -17,6 +17,7 @@ import { afficher, h, panneau, PICTOS } from '../commun/dom.js';
 import { activiteDe, nomAct } from '../commun/mesdonnees.js';
 import { nomDuBloc } from '../commun/tuile.js';
 import { carteResultatsComp, ligneClassement, nomCompetition } from '../competition/compcommun.js';
+import { feuxDeLaSeance } from '../cycle/cartefeux.js';
 import { carteResultats } from '../data/resultatstests.js';
 import { carteJournee, carteStyles, journeeDe } from '../lieux/journeefalaise.js';
 import { carteProposition } from '../lieux/projet.js';
@@ -273,6 +274,7 @@ export function ecranBilan(racine, id, retour, o = {}) {
               .join(' · ')
           )
       ),
+      feuxDeLaSeance(seance), // 1.17 (R94) : seulement les feux que la séance a fait avancer
       act === 'tests' && carteResultats(id),
       comp && carteResultatsComp(id),
       comp && ligneClassement(id),
